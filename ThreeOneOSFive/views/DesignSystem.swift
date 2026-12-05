@@ -6,6 +6,9 @@ enum AppTheme {
     static let silver = Color(red: 0.78, green: 0.80, blue: 0.83)
     static let pageBackground = Color(red: 0.025, green: 0.030, blue: 0.035)
     static let consoleBackground = Color(red: 0.075, green: 0.085, blue: 0.095)
+    static let cardBackground = Color(red: 0.085, green: 0.095, blue: 0.105)
+    static let mutedText = Color(red: 0.62, green: 0.66, blue: 0.70)
+    static let neonGlow = accent.opacity(0.16)
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
     static let rowIconFrame: CGFloat = 28
@@ -43,7 +46,7 @@ struct AppRowIcon: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(tint.opacity(0.12))
+                .fill(tint.opacity(0.15))
             Image(systemName: systemName)
                 .font(.system(size: symbolSize, weight: .medium))
                 .foregroundStyle(tint)
@@ -85,13 +88,19 @@ struct AppSearchField: View {
         }
         .padding(.horizontal, 11)
         .frame(minHeight: 36)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 42)
         .background(
-            Color(uiColor: .secondarySystemFill),
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            AppTheme.cardBackground,
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(AppTheme.silver.opacity(0.14), lineWidth: 0.7)
+        }
         .padding(.horizontal, AppTheme.pageInset)
-        .padding(.vertical, 8)
-        .background(.bar)
+        .padding(.vertical, 10)
+        .background(AppTheme.pageBackground)
     }
 }
 
