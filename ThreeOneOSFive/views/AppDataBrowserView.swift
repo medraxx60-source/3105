@@ -54,8 +54,11 @@ struct AppDataBrowserView: View {
     private func navigationContent(tabID: UUID) -> some View {
         NavigationStack(path: navigationPath(for: tabID)) {
             appList
+            .background(AppTheme.pageBackground)
             .navigationTitle(language.text("browser.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     FilesTabToolbarButton(session: $tabSession)
@@ -193,6 +196,8 @@ struct AppDataBrowserView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(AppTheme.pageBackground)
         .environment(\.defaultMinListRowHeight, 48)
         .scrollDismissesKeyboard(.interactively)
         .overlay {
