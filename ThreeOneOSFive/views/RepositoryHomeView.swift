@@ -34,6 +34,8 @@ struct RepositoryHomeView: View {
             }
             .navigationTitle("3105")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 AppUtilityToolbar(
                     language: language,
@@ -390,11 +392,14 @@ struct RepositorySearchView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(AppTheme.pageBackground)
                 .scrollDismissesKeyboard(.interactively)
                 .refreshable {
                     await store.refreshAllAndWait()
                 }
             }
+            .background(AppTheme.pageBackground)
             .navigationTitle(language.text("repository.search"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
