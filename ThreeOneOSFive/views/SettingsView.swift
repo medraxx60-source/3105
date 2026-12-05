@@ -145,12 +145,12 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(AppTheme.pageBackground)
+            .listRowBackground(AppTheme.cardBackground)
             .tint(AppTheme.accent)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .navigationTitle(language.text("settings.title"))
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(language.text("common.done")) { dismiss() }
