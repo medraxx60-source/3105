@@ -154,6 +154,7 @@ struct PatchProjectsView: View {
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 .background(AppTheme.pageBackground)
+                .listRowBackground(AppTheme.cardBackground)
             }
             .background(AppTheme.pageBackground)
             .navigationTitle(language.text("tab.installed"))
