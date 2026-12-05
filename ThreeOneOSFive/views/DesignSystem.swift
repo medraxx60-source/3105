@@ -86,8 +86,6 @@ struct AppSearchField: View {
                 .accessibilityLabel(clearLabel)
             }
         }
-        .padding(.horizontal, 11)
-        .frame(minHeight: 36)
         .padding(.horizontal, 12)
         .frame(minHeight: 42)
         .background(
