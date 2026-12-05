@@ -394,6 +394,7 @@ struct RepositorySearchView: View {
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 .background(AppTheme.pageBackground)
+                .listRowBackground(AppTheme.cardBackground)
                 .scrollDismissesKeyboard(.interactively)
                 .refreshable {
                     await store.refreshAllAndWait()
