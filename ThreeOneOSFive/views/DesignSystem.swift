@@ -1,15 +1,11 @@
 import SwiftUI
 
 enum AppTheme {
-    static let accent = Color(
-        uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 1.00, green: 0.64, blue: 0.42, alpha: 1.00)
-                : UIColor(red: 0.85, green: 0.42, blue: 0.20, alpha: 1.00)
-        }
-    )
-    static let pageBackground = Color(uiColor: .systemBackground)
-    static let consoleBackground = Color(uiColor: .secondarySystemBackground)
+    // PrintSeek-inspired neon identity for the 3105 redesign.
+    static let accent = Color(red: 0.66, green: 1.00, blue: 0.00)
+    static let silver = Color(red: 0.78, green: 0.80, blue: 0.83)
+    static let pageBackground = Color(red: 0.025, green: 0.030, blue: 0.035)
+    static let consoleBackground = Color(red: 0.075, green: 0.085, blue: 0.095)
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
     static let rowIconFrame: CGFloat = 28
@@ -31,7 +27,7 @@ struct AppCardBorder: View {
             style: .continuous
         )
         .strokeBorder(
-            Color(uiColor: .separator).opacity(0.22),
+            AppTheme.silver.opacity(0.18),
             lineWidth: 0.5
         )
         .accessibilityHidden(true)
