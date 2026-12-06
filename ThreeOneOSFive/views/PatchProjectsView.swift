@@ -29,6 +29,7 @@ struct PatchProjectsView: View {
     @State private var isImportingWallpapers = false
     @State private var showSimulatedWallpaperDetail = false
     @State private var simulatedWallpaperDetailGate = OneShotPresentationGate()
+    @State private var showStaticResources = false
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
 
@@ -150,6 +151,29 @@ struct PatchProjectsView: View {
                             cleanerRow
                         }
                     }
+                    Section("Bundle") {
+                        Button {
+                            showStaticResources = true
+                        } label: {
+                            HStack(spacing: 12) {
+                                AppRowIcon(systemName: "shippingbox.fill", tint: AppTheme.accent)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Bundle resources")
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Text("List files included in the app bundle")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "lock.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(AppTheme.accent)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
@@ -225,6 +249,9 @@ struct PatchProjectsView: View {
             }
             .sheet(isPresented: $showCleaner) {
                 CleanerView()
+            }
+            .sheet(isPresented: $showStaticResources) {
+                StaticResourceAccessView()
             }
             .sheet(item: $draftCoordinator.request) { request in
                 PatchProjectEditorView(
