@@ -56,8 +56,8 @@ const url='https://tiaogsfbvxyzfpkvchhs.supabase.co';
 const apikey="sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH";
 const el=id=>document.getElementById(id);
 const status=message=>el('status').textContent=message;
-let lastPage=0;
-function showRetry(visible){el('retry').hidden=!visible;}
+let lastPage=0,retryOperation=null;
+function showRetry(visible,operation=null){retryOperation=visible?operation:null;el('retry').hidden=!visible;}
 const labels={available:'Disponível',active:'Ativa',blocked:'Bloqueada',expired:'Expirada',created:'Criada',activated:'Ativada',block:'Bloqueada',unblock:'Desbloqueada',release_device:'Dispositivo liberado'};
 const date=value=>value?new Date(value).toLocaleString('pt-BR'):'—';
 let token='',offset=0;
@@ -71,7 +71,7 @@ async function call(path,data,session=token){
   try{return await response.json();}catch(error){throw Error('O servidor respondeu em um formato inesperado. Tente atualizar a lista.');}
 }
 const api=(name,data)=>call('/functions/v1/'+name,data);
-async function action(button,run){button.disabled=true;status('');showRetry(false);try{await run()}catch(error){status(error.message||'Ocorreu um erro inesperado.');if(token&&!el('panel').hidden)showRetry(true);}finally{button.disabled=false}}
+async function action(button,run){button.disabled=true;status('');showRetry(false);try{await run()}catch(error){status(error.message||'Ocorreu um erro inesperado.');if(token&&!el('panel').hidden&&el('retry').hidden)showRetry(true,()=>showPage(lastPage));}finally{button.disabled=false}}
 function button(parent,label,run){
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
 }
@@ -79,8 +79,14 @@ function line(parent,text,tag='p'){const n=document.createElement(tag);n.textCon
 function reset(){token='';offset=0;el('rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
 async function showPage(page){
   lastPage=page;
-  const data=await api('list-admin-licenses',{offset:page});
-  if(!data||!Array.isArray(data.rows)||typeof data.has_more!=='boolean')throw Error('A resposta da listagem veio em formato inesperado. Tente atualizar novamente.');
+  let data;
+  try{
+    data=await api('list-admin-licenses',{offset:page});
+    if(!data||!Array.isArray(data.rows)||typeof data.has_more!=='boolean')throw Error('A resposta da listagem veio em formato inesperado.');
+  }catch(error){
+    showRetry(true,()=>showPage(page));
+    throw error;
+  }
   offset=page;lastPage=page;showRetry(false);
   const container=el('rows');container.replaceChildren();
   el('previous').hidden=offset===0;el('next').hidden=!data.has_more;
@@ -103,8 +109,15 @@ async function showPage(page){
     button(card,'Histórico',async()=>{
       const history=card.querySelector('div')||card.appendChild(document.createElement('div'));
       const load=async pos=>{
-        const events=await api('list-admin-licenses',{license_id:row.id,offset:pos});
-        if(!events||!Array.isArray(events.rows)||typeof events.has_more!=='boolean')throw Error('O histórico retornou dados em formato inesperado.');
+        let events;
+        try{
+          events=await api('list-admin-licenses',{license_id:row.id,offset:pos});
+          if(!events||!Array.isArray(events.rows)||typeof events.has_more!=='boolean')throw Error('O histórico retornou dados em formato inesperado.');
+        }catch(error){
+          showRetry(true,()=>load(pos));
+          throw error;
+        }
+        showRetry(false);
         history.replaceChildren();
         for(const event of events.rows)line(history,(labels[event.action]||event.action)+' · '+date(event.created_at));
         if(!events.rows.length)line(history,'Nenhum evento.');
@@ -121,9 +134,10 @@ el('login').onsubmit=event=>{
   action(event.submitter,async()=>{
     const fields=new FormData(form);form.elements.password.value='';
     const auth=await call('/auth/v1/token?grant_type=password',Object.fromEntries(fields),'');
+    if(!auth||typeof auth.access_token!=='string'||!auth.access_token)throw Error('O login retornou uma resposta inválida.');
     token=auth.access_token;
-    try{await showPage(0)}catch(error){reset();throw error}
     form.hidden=true;el('panel').hidden=false;
+    try{await showPage(0)}catch(error){status('Login concluído, mas não foi possível carregar as licenças. Use “Tentar atualizar novamente”.');showRetry(true,()=>showPage(0));}
   });
 };
 el('logout').onclick=()=>action(el('logout'),async()=>{
@@ -144,5 +158,8 @@ el('issue').onsubmit=event=>{
 };
 el('previous').onclick=()=>action(el('previous'),()=>showPage(offset-50));
 el('next').onclick=()=>action(el('next'),()=>showPage(offset+50));
-el('retry').onclick=()=>action(el('retry'),()=>showPage(lastPage));
+el('retry').onclick=()=>{
+  const retry=retryOperation||(()=>showPage(lastPage));
+  action(el('retry'),retry);
+};
 </script></body></html>
