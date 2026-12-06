@@ -1,7 +1,30 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>3105 | Licenças</title>
 <style>
-:root{color-scheme:dark;font:16px system-ui;background:#11151d;color:#edf3fa}body{margin:auto;padding:24px;max-width:880px}header,article,section,form{margin-bottom:16px}section,article,form{background:#1c2430;border:1px solid #394353;border-radius:12px;padding:16px}h1,h2,p{margin-top:0}button,input,select,textarea{font:inherit;padding:10px;margin:4px;border-radius:8px;border:1px solid #526177;background:#17202c;color:inherit}button{cursor:pointer;background:#283e57}label{display:block}textarea{width:90%;min-height:6em}small{overflow-wrap:anywhere}#status{min-height:1.5em}
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#0B0F14;color:#E8E8EA;--accent:#C6FF00;--line:#2A2F36;--surface:#131920;--muted:#aab2bc}
+*{box-sizing:border-box}
+body{margin:auto;padding:clamp(16px,4vw,36px);max-width:920px}
+header{border-bottom:1px solid var(--line);padding:12px 0 20px;margin-bottom:16px}
+h1{margin:0;color:#fff;font-size:clamp(28px,5vw,42px);letter-spacing:-.04em}
+h1::before{content:"";display:inline-block;width:.35em;height:.8em;margin-right:.4em;border-radius:3px;background:var(--accent)}
+h2,h3,p{margin:0 0 12px}
+h2,h3{color:#fff}
+section,article,form{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,22px);margin-bottom:16px}
+article{background:#0F141B}
+#login{max-width:440px}
+button,input,select,textarea{font:inherit;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid #424a55;background:#0B0F14;color:inherit}
+button{cursor:pointer;margin:4px 8px 4px 0;font-weight:650;background:var(--line)}
+button:hover{border-color:var(--accent)}
+#login button,#issue button{background:var(--accent);border-color:var(--accent);color:#0B0F14;margin-top:12px}
+#login label{display:grid;gap:6px}
+label{display:block;margin-bottom:12px}
+input[type=number]{width:105px}
+textarea{display:block;width:100%;min-height:6em;margin-top:6px}
+small{display:block;overflow-wrap:anywhere;color:var(--muted);margin-bottom:8px}
+#status{color:var(--accent);min-height:1.5em}
+#logout{margin:0 0 16px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:disabled{opacity:.6;cursor:wait}
 </style></head><body>
 <header><h1>3105 · Licenças</h1></header>
 <p id="status" role="status"></p>
