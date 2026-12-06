@@ -80,7 +80,7 @@ private struct InstalledPreviewView: View {
                     PreviewHeader(eyebrow: "LOCAL LIBRARY", title: "Installed", symbol: "tray.full.fill")
                     PreviewSectionTitle(title: "YOUR COLLECTION", detail: "03 ITEMS")
                     VStack(spacing: 10) {
-                        ForEach(items, id: \ .0) { item in
+                        ForEach(items, id: \.0) { item in
                             PreviewCard {
                                 HStack(spacing: 13) {
                                     PreviewIcon(symbol: item.2)
