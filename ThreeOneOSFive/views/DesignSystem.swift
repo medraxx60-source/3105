@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum AppTheme {
-    // PrintSeek-inspired neon identity for the 3105 redesign.
+    // Premium graphite interface with restrained neon-lime accents.
     static let accent = Color(red: 0.66, green: 1.00, blue: 0.00)
     static let silver = Color(red: 0.78, green: 0.80, blue: 0.83)
     static let pageBackground = Color(red: 0.025, green: 0.030, blue: 0.035)
-    static let consoleBackground = Color(red: 0.075, green: 0.085, blue: 0.095)
+    static let consoleBackground = Color(red: 0.055, green: 0.065, blue: 0.075)
     static let cardBackground = Color(red: 0.085, green: 0.095, blue: 0.105)
+    static let elevatedCardBackground = Color(red: 0.115, green: 0.125, blue: 0.135)
     static let mutedText = Color(red: 0.62, green: 0.66, blue: 0.70)
     static let neonGlow = accent.opacity(0.16)
     static let pageInset: CGFloat = 16
@@ -30,8 +31,16 @@ struct AppCardBorder: View {
             style: .continuous
         )
         .strokeBorder(
-            AppTheme.silver.opacity(0.18),
-            lineWidth: 0.5
+            LinearGradient(
+                colors: [
+                    AppTheme.silver.opacity(0.24),
+                    AppTheme.silver.opacity(0.08),
+                    AppTheme.accent.opacity(0.12)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            lineWidth: 0.7
         )
         .accessibilityHidden(true)
     }
@@ -45,13 +54,25 @@ struct AppRowIcon: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(tint.opacity(0.15))
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            tint.opacity(0.22),
+                            tint.opacity(0.08)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(tint.opacity(0.22), lineWidth: 0.7)
             Image(systemName: systemName)
-                .font(.system(size: symbolSize, weight: .medium))
+                .font(.system(size: symbolSize, weight: .semibold))
                 .foregroundStyle(tint)
         }
         .frame(width: frameSize, height: frameSize)
+        .shadow(color: tint.opacity(0.10), radius: 7, y: 2)
         .accessibilityHidden(true)
     }
 }
@@ -62,14 +83,15 @@ struct AppSearchField: View {
     let clearLabel: String
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(AppTheme.accent)
                 .accessibilityHidden(true)
 
             TextField(prompt, text: $text)
-                .font(.body)
+                .font(.subheadline)
+                .foregroundStyle(.primary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -79,25 +101,45 @@ struct AppSearchField: View {
                     text = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(AppTheme.mutedText)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(clearLabel)
             }
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 42)
-        .background(
-            AppTheme.cardBackground,
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(AppTheme.silver.opacity(0.14), lineWidth: 0.7)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 46)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            AppTheme.elevatedCardBackground,
+                            AppTheme.cardBackground
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
         }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            AppTheme.silver.opacity(0.20),
+                            AppTheme.accent.opacity(0.16)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.8
+                )
+        }
+        .shadow(color: .black.opacity(0.20), radius: 10, y: 4)
         .padding(.horizontal, AppTheme.pageInset)
-        .padding(.vertical, 10)
+        .padding(.vertical, 11)
         .background(AppTheme.pageBackground)
     }
 }
@@ -123,6 +165,11 @@ struct AppLogo: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                .strokeBorder(AppTheme.silver.opacity(0.20), lineWidth: 0.7)
+        }
+        .shadow(color: AppTheme.neonGlow, radius: 10, y: 3)
         .accessibilityHidden(true)
     }
 }
