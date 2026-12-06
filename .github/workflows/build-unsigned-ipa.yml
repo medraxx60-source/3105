@@ -30,28 +30,29 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf build DerivedData
+          mkdir -p "$PWD/build/Build/Products/Release-iphoneos"
           set -o pipefail
           xcodebuild \
             -project ThreeOneOSFive.xcodeproj \
             -target 3105 \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath "$PWD/DerivedData" \
+            CONFIGURATION_BUILD_DIR="$PWD/build/Build/Products/Release-iphoneos" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee xcodebuild.log
 
           echo "=== Procurando o produto compilado ==="
-          find "$PWD" -name "3105.app" -type d -print
+          find "$PWD/build" -name "3105.app" -type d -print
 
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
-          APP="$PWD/DerivedData/Build/Products/Release-iphoneos/3105.app"
+          APP="$PWD/build/Build/Products/Release-iphoneos/3105.app"
 
           if [ ! -d "$APP" ]; then
-            APP="$(find "$PWD" -name "3105.app" -type d -print -quit)"
+            APP="$(find "$PWD/build" -name "3105.app" -type d -print -quit)"
           fi
 
           if [ -z "${APP:-}" ] || [ ! -d "$APP" ]; then
