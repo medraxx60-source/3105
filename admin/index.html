@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>3105 | Licenças</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#0B0F14;color:#E8E8EA;--accent:#C6FF00;--line:#2A2F36;--surface:#131920;--muted:#aab2bc}
+*{box-sizing:border-box}
+body{margin:auto;padding:clamp(16px,4vw,36px);max-width:920px}
+header{border-bottom:1px solid var(--line);padding:12px 0 20px;margin-bottom:16px}
+h1{margin:0;color:#fff;font-size:clamp(28px,5vw,42px);letter-spacing:-.04em}
+h1::before{content:"";display:inline-block;width:.35em;height:.8em;margin-right:.4em;border-radius:3px;background:var(--accent)}
+h2,h3,p{margin:0 0 12px}
+h2,h3{color:#fff}
+section,article,form{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,22px);margin-bottom:16px}
+article{background:#0F141B}
+#login{max-width:440px}
+button,input,select,textarea{font:inherit;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid #424a55;background:#0B0F14;color:inherit}
+button{cursor:pointer;margin:4px 8px 4px 0;font-weight:650;background:var(--line)}
+button:hover{border-color:var(--accent)}
+#login button,#issue button{background:var(--accent);border-color:var(--accent);color:#0B0F14;margin-top:12px}
+#login label{display:grid;gap:6px}
+label{display:block;margin-bottom:12px}
+input[type=number]{width:105px}
+textarea{display:block;width:100%;min-height:6em;margin-top:6px}
+small{display:block;overflow-wrap:anywhere;color:var(--muted);margin-bottom:8px}
+#status{color:var(--accent);min-height:1.5em}
+#logout{margin:0 0 16px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:disabled{opacity:.6;cursor:wait}
+@media (max-width:600px){
+  body{padding:16px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  header{padding:8px 0 16px;margin-bottom:12px}
+  h1{font-size:clamp(25px,7vw,34px)}
+  #status:empty{display:none}
+  #login,#issue,section,article{width:100%;min-width:0}
+  section{padding:12px}
+  article{padding:14px}
+  #login input,#issue select,#issue input,#login button,#issue button{width:100%}
+  #login input{min-width:0}
+  #issue label{display:grid;gap:6px}
+  article button{display:block;width:100%;margin:6px 0}
+  #previous,#next{margin:4px 6px 4px 0}
+  button,input,select,textarea{min-height:48px;font-size:16px}
+  #keys textarea{min-height:112px;overflow-wrap:anywhere}
+  #status,article p{overflow-wrap:anywhere}
+}
+</style></head><body>
+<header><h1>3105 · Licenças</h1></header>
+<p id="status" role="status"></p><button id="retry" type="button" hidden>Tentar atualizar novamente</button>
+<form id="login"><h2>Entrar</h2><label>E-mail <input name="email" type="email" autocomplete="username" required></label><label>Senha <input name="password" type="password" autocomplete="current-password" required></label><button>Entrar</button></form>
+<main id="panel" hidden>
+<button id="logout">Sair</button>
+<form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label></div></form>
+<section><h2>Licenças</h2><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
+</main>
+<script type="module">
+const url='https://tiaogsfbvxyzfpkvchhs.supabase.co';
+const apikey="sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH";
+const el=id=>document.getElementById(id);
+const status=message=>el('status').textContent=message;
+let lastPage=0;
+function showRetry(visible){el('retry').hidden=!visible;}
+const labels={available:'Disponível',active:'Ativa',blocked:'Bloqueada',expired:'Expirada',created:'Criada',activated:'Ativada',block:'Bloqueada',unblock:'Desbloqueada',release_device:'Dispositivo liberado'};
+const date=value=>value?new Date(value).toLocaleString('pt-BR'):'—';
+let token='',offset=0;
+async function call(path,data,session=token){
+  const headers={apikey,'Content-Type':'application/json'};
+  if(session)headers.Authorization='Bearer '+session;
+  let response;
+  try{response=await fetch(url+path,{method:'POST',headers,body:JSON.stringify(data)});}
+  catch(error){throw Error('Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.');}
+  if(!response.ok)throw Error(response.status===401?'E-mail, senha ou sessão inválida.':response.status===403?'Acesso administrativo necessário.':response.status>=500?'Serviço temporariamente indisponível. Tente novamente em instantes.':'Falha na operação (HTTP '+response.status+').');
+  try{return await response.json();}catch(error){throw Error('O servidor respondeu em um formato inesperado. Tente atualizar a lista.');}
+}
+const api=(name,data)=>call('/functions/v1/'+name,data);
+async function action(button,run){button.disabled=true;status('');showRetry(false);try{await run()}catch(error){status(error.message||'Ocorreu um erro inesperado.');if(token&&!el('panel').hidden)showRetry(true);}finally{button.disabled=false}}
+function button(parent,label,run){
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
+}
+function line(parent,text,tag='p'){const n=document.createElement(tag);n.textContent=text;parent.append(n);}
+function reset(){token='';offset=0;el('rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
+async function showPage(page){
+  lastPage=page;
+  const data=await api('list-admin-licenses',{offset:page});
+  if(!data||!Array.isArray(data.rows)||typeof data.has_more!=='boolean')throw Error('A resposta da listagem veio em formato inesperado. Tente atualizar novamente.');
+  offset=page;lastPage=page;showRetry(false);
+  const container=el('rows');container.replaceChildren();
+  el('previous').hidden=offset===0;el('next').hidden=!data.has_more;
+  if(!data.rows.length)line(container,'Nenhuma licença nesta página.');
+  for(const row of data.rows){
+    const card=document.createElement('article');container.append(card);
+    line(card,labels[row.status]+' · '+row.duration_days+' dia(s)','h3');
+    line(card,'ID '+row.id,'small');
+    line(card,'Ativação '+date(row.activated_at)+' · Vencimento '+date(row.expires_at));
+    line(card,row.device_id?'Dispositivo '+row.device_id.slice(0,12):'Sem dispositivo vinculado');
+    const manage=kind=>async()=>{
+      await api('manage-license',{action:kind,license_id:row.id});
+      status('Ação concluída com sucesso.');
+      try{await showPage(offset);}catch(error){status('A ação foi concluída, mas não foi possível atualizar a lista. Use “Tentar atualizar novamente”.');showRetry(true);}
+    };
+    button(card,row.status==='blocked'?'Desbloquear':'Bloquear',manage(row.status==='blocked'?'unblock':'block'));
+    if(row.device_id)button(card,'Liberar dispositivo',async()=>{
+      if(window.confirm('Liberar este dispositivo e preservar o vencimento atual?')) await manage('release_device')();
+    });
+    button(card,'Histórico',async()=>{
+      const history=card.querySelector('div')||card.appendChild(document.createElement('div'));
+      const load=async pos=>{
+        const events=await api('list-admin-licenses',{license_id:row.id,offset:pos});
+        if(!events||!Array.isArray(events.rows)||typeof events.has_more!=='boolean')throw Error('O histórico retornou dados em formato inesperado.');
+        history.replaceChildren();
+        for(const event of events.rows)line(history,(labels[event.action]||event.action)+' · '+date(event.created_at));
+        if(!events.rows.length)line(history,'Nenhum evento.');
+        if(pos)button(history,'Eventos anteriores',()=>load(pos-50));
+        if(events.has_more)button(history,'Mais eventos',()=>load(pos+50));
+      };
+      await load(0);
+    });
+  }
+}
+el('login').onsubmit=event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  action(event.submitter,async()=>{
+    const fields=new FormData(form);form.elements.password.value='';
+    const auth=await call('/auth/v1/token?grant_type=password',Object.fromEntries(fields),'');
+    token=auth.access_token;
+    try{await showPage(0)}catch(error){reset();throw error}
+    form.hidden=true;el('panel').hidden=false;
+  });
+};
+el('logout').onclick=()=>action(el('logout'),async()=>{
+  const session=token;reset();
+  const response=await fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey,Authorization:'Bearer '+session}});
+  if(!response.ok)status('Sessão removida desta página. O servidor recusou o encerramento.');
+});
+el('issue').onsubmit=event=>{
+  event.preventDefault();const fields=new FormData(event.currentTarget);
+  action(event.submitter,async()=>{
+    const result=await api('generate-licenses',{duration_days:Number(fields.get('days')),count:Number(fields.get('count'))});
+    if(!result||!Array.isArray(result.licenses)||!result.licenses.every(item=>item&&typeof item.key==='string'))throw Error('O servidor não confirmou as chaves em um formato válido. Confira a lista antes de gerar novamente.');
+    el('keys').querySelector('textarea').value=result.licenses.map(item=>item.key).join('\n');
+    el('keys').hidden=false;
+    status('Chaves geradas com sucesso.');
+    try{await showPage(0);}catch(error){status('As chaves foram geradas e estão exibidas acima, mas a lista não atualizou. Não gere novamente. Use “Tentar atualizar novamente”.');showRetry(true);}
+  });
+};
+el('previous').onclick=()=>action(el('previous'),()=>showPage(offset-50));
+el('next').onclick=()=>action(el('next'),()=>showPage(offset+50));
+el('retry').onclick=()=>action(el('retry'),()=>showPage(lastPage));
+</script></body></html>
