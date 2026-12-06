@@ -75,10 +75,16 @@
 		3105A234 /* AppDataBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A105; };
 		3105A228 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3105A120; };
 		3105A211 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3105A031; };
+		3105M101 /* InterfacePreviewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M001; };
+		3105M102 /* InterfacePreviewData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M002; };
+		3105M103 /* InterfacePreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M003; };
+		3105M104 /* DesignSystem.swift in Sources for 3105-Interface */ = {isa = PBXBuildFile; fileRef = 3105A098; };
+		3105M105 /* Assets.xcassets in Resources for 3105-Interface */ = {isa = PBXBuildFile; fileRef = 3105A031; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		3105A010 /* 3105.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "3105.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		3105M010 /* 3105-Interface.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "3105-Interface.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3105A020 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		3105A021 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		3105A023 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -93,6 +99,10 @@
 		3105A041 /* mcm_bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = mcm_bridge.h; sourceTree = "<group>"; };
 		3105A050 /* ThreeOneOSFive-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "ThreeOneOSFive-Bridging-Header.h"; sourceTree = "<group>"; };
 		3105A060 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		3105M001 /* InterfacePreviewApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfacePreviewApp.swift; sourceTree = "<group>"; };
+		3105M002 /* InterfacePreviewData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfacePreviewData.swift; sourceTree = "<group>"; };
+		3105M003 /* InterfacePreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfacePreviewView.swift; sourceTree = "<group>"; };
+		3105M004 /* InterfacePreviewInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = InterfacePreviewInfo.plist; sourceTree = "<group>"; };
 		3105A080 /* kexploit_opa334.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = kexploit_opa334.m; sourceTree = "<group>"; };
 		3105A081 /* offsets.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = offsets.m; sourceTree = "<group>"; };
 		3105A082 /* krw.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = krw.m; sourceTree = "<group>"; };
@@ -174,6 +184,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3105M300 /* Frameworks for 3105-Interface */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -192,6 +209,7 @@
 				3105A060 /* Info.plist */,
 				3105A020 /* App.swift */,
 				3105A021 /* ContentView.swift */,
+				3105M200 /* InterfacePreview */,
 				3105A403 /* exploit */,
 				3105A404 /* views */,
 				3105A405 /* helpers */,
@@ -206,8 +224,20 @@
 			isa = PBXGroup;
 			children = (
 				3105A010 /* 3105.app */,
+				3105M010 /* 3105-Interface.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		3105M200 /* InterfacePreview */ = {
+			isa = PBXGroup;
+			children = (
+				3105M001 /* InterfacePreviewApp.swift */,
+				3105M002 /* InterfacePreviewData.swift */,
+				3105M003 /* InterfacePreviewView.swift */,
+				3105M004 /* InterfacePreviewInfo.plist */,
+			);
+			path = InterfacePreview;
 			sourceTree = "<group>";
 		};
 		3105A403 /* exploit */ = {
@@ -335,6 +365,23 @@
 			productReference = 3105A010;
 			productType = "com.apple.product-type.application";
 		};
+		3105M500 /* 3105-Interface */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3105M600;
+			buildPhases = (
+				3105M700 /* Sources */,
+				3105M300 /* Frameworks */,
+				3105M800 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "3105-Interface";
+			productName = "3105-Interface";
+			productReference = 3105M010;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -361,6 +408,7 @@
 			projectRoot = "";
 			targets = (
 				3105A500,
+				3105M500,
 			);
 		};
 /* End PBXProject section */
@@ -372,6 +420,14 @@
 			files = (
 				3105A211,
 				3105A228,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3105M800 /* Resources for 3105-Interface */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3105M105,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -437,6 +493,17 @@
 				3105L203,
 				3105L204,
 				3105L205,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3105M700 /* Sources for 3105-Interface */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3105M101,
+				3105M102,
+				3105M103,
+				3105M104,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -521,6 +588,60 @@
 				SWIFT_OBJC_BRIDGING_HEADER = "ThreeOneOSFive/ThreeOneOSFive-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		3105M601 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ThreeOneOSFive/InterfacePreview/InterfacePreviewInfo.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.medraxx.3105.interface-preview";
+				PRODUCT_NAME = "3105-Interface";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		3105M602 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ThreeOneOSFive/InterfacePreview/InterfacePreviewInfo.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.medraxx.3105.interface-preview";
+				PRODUCT_NAME = "3105-Interface";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -649,6 +770,15 @@
 			buildConfigurations = (
 				3105A601 /* Debug */,
 				3105A602 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3105M600 /* Build configuration list for PBXNativeTarget "3105-Interface" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3105M601 /* Debug */,
+				3105M602 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

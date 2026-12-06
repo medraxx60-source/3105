@@ -1,0 +1,72 @@
+name: Build 3105 Interface IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - personalizacao/interface-v1
+
+permissions:
+  contents: read
+
+jobs:
+  build-interface:
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout interface branch
+        uses: actions/checkout@v4
+        with:
+          ref: personalizacao/interface-v1
+
+      - name: Show Apple toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Validate target and scheme
+        run: |
+          xcodebuild -list -project ThreeOneOSFive.xcodeproj
+          if ! xcodebuild -list -project ThreeOneOSFive.xcodeproj | grep -q "3105-Interface"; then
+            echo "3105-Interface target or scheme was not found"
+            exit 1
+          fi
+
+      - name: Build unsigned device app
+        run: |
+          xcodebuild clean build \
+            -project ThreeOneOSFive.xcodeproj \
+            -scheme 3105-Interface \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Guard interface artifact contents
+        run: |
+          if find DerivedData/Build/Products/Release-iphoneos/3105-Interface.app \
+            -iname '*kexploit*' -o \
+            -iname '*sandbox_escape*' -o \
+            -iname '*kernel*' | grep -q .; then
+            echo "Forbidden low-level module found in interface artifact"
+            exit 1
+          fi
+
+      - name: Package unsigned IPA
+        run: |
+          rm -rf Payload 3105-Interface-unsigned.ipa
+          mkdir Payload
+          cp -R DerivedData/Build/Products/Release-iphoneos/3105-Interface.app Payload/
+          /usr/bin/zip -qry 3105-Interface-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3105-Interface-unsigned-ipa
+          path: 3105-Interface-unsigned.ipa
+          if-no-files-found: error
