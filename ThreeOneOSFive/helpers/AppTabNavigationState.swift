@@ -1,12 +1,7 @@
 import Foundation
 
 enum AppSection: Int, CaseIterable, Identifiable {
-    case home
-    case new
-    case sources
     case installed
-    case files
-    case search
 
     var id: Int { rawValue }
 }
@@ -43,16 +38,11 @@ struct FeatureVisibility: Equatable {
     }
 
     var visibleSections: [AppSection] {
-        AppSection.allCases.filter(isVisible)
+        [.installed]
     }
 
     func isVisible(_ section: AppSection) -> Bool {
-        switch section {
-        case .files:
-            return developerModeEnabled
-        default:
-            return true
-        }
+        section == .installed
     }
 }
 
@@ -61,17 +51,18 @@ struct AppTabNavigationState: Equatable {
     private(set) var filesTabs: FilesTabSession
 
     init(
-        selectedTab: Int = 0,
+        selectedTab: Int = AppSection.installed.rawValue,
         filesNavigationPath: [FileBrowserDestination] = []
     ) {
-        self.selectedTab = selectedTab
+        self.selectedTab = AppSection.installed.rawValue
         var session = FilesTabSession()
         session.setActiveNavigationPath(filesNavigationPath)
         filesTabs = session
     }
 
     mutating func select(_ tab: Int) {
-        selectedTab = tab
+        guard AppSection(rawValue: tab) == .installed else { return }
+        selectedTab = AppSection.installed.rawValue
     }
 
     mutating func setFilesNavigationPath(_ path: [FileBrowserDestination]) {
@@ -89,7 +80,7 @@ struct AppTabNavigationState: Equatable {
     mutating func reconcileSelection(with visibility: FeatureVisibility) {
         guard let selectedSection = AppSection(rawValue: selectedTab),
               visibility.isVisible(selectedSection) else {
-            selectedTab = AppSection.home.rawValue
+            selectedTab = AppSection.installed.rawValue
             return
         }
     }
