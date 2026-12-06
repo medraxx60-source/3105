@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>3105 | Licenças</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#11151d;color:#edf3fa}body{margin:auto;padding:24px;max-width:880px}header,article,section,form{margin-bottom:16px}section,article,form{background:#1c2430;border:1px solid #394353;border-radius:12px;padding:16px}h1,h2,p{margin-top:0}button,input,select,textarea{font:inherit;padding:10px;margin:4px;border-radius:8px;border:1px solid #526177;background:#17202c;color:inherit}button{cursor:pointer;background:#283e57}label{display:block}textarea{width:90%;min-height:6em}small{overflow-wrap:anywhere}#status{min-height:1.5em}
+</style></head><body>
+<header><h1>3105 · Licenças</h1></header>
+<p id="status" role="status"></p>
+<form id="login"><h2>Entrar</h2><label>E-mail <input name="email" type="email" autocomplete="username" required></label><label>Senha <input name="password" type="password" autocomplete="current-password" required></label><button>Entrar</button></form>
+<main id="panel" hidden>
+<button id="logout">Sair</button>
+<form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label></div></form>
+<section><h2>Licenças</h2><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
+</main>
+<script type="module">
+const url='https://tiaogsfbvxyzfpkvchhs.supabase.co';
+const apikey="sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH";
+const el=id=>document.getElementById(id);
+const status=message=>el('status').textContent=message;
+const labels={available:'Disponível',active:'Ativa',blocked:'Bloqueada',expired:'Expirada',created:'Criada',activated:'Ativada',block:'Bloqueada',unblock:'Desbloqueada',release_device:'Dispositivo liberado'};
+const date=value=>value?new Date(value).toLocaleString('pt-BR'):'—';
+let token='',offset=0;
+async function call(path,data,session=token){
+  const headers={apikey,'Content-Type':'application/json'};
+  if(session)headers.Authorization='Bearer '+session;
+  const response=await fetch(url+path,{method:'POST',headers,body:JSON.stringify(data)});
+  if(!response.ok)throw Error(response.status===401?'E-mail, senha ou sessão inválida.':response.status===403?'Acesso administrativo necessário.':'Falha na operação. Confira a lista antes de repetir uma geração.');
+  return response.json();
+}
+const api=(name,data)=>call('/functions/v1/'+name,data);
+async function action(button,run){button.disabled=true;status('');try{await run()}catch(error){status(error.message)}finally{button.disabled=false}}
+function button(parent,label,run){
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
+}
+function line(parent,text,tag='p'){const n=document.createElement(tag);n.textContent=text;parent.append(n);}
+function reset(){token='';offset=0;el('rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;}
+async function showPage(page){
+  const data=await api('list-admin-licenses',{offset:page});
+  offset=page;
+  const container=el('rows');container.replaceChildren();
+  el('previous').hidden=offset===0;el('next').hidden=!data.has_more;
+  if(!data.rows.length)line(container,'Nenhuma licença nesta página.');
+  for(const row of data.rows){
+    const card=document.createElement('article');container.append(card);
+    line(card,labels[row.status]+' · '+row.duration_days+' dia(s)','h3');
+    line(card,'ID '+row.id,'small');
+    line(card,'Ativação '+date(row.activated_at)+' · Vencimento '+date(row.expires_at));
+    line(card,row.device_id?'Dispositivo '+row.device_id.slice(0,12):'Sem dispositivo vinculado');
+    const manage=kind=>async()=>{await api('manage-license',{action:kind,license_id:row.id});await showPage(offset);};
+    button(card,row.status==='blocked'?'Desbloquear':'Bloquear',manage(row.status==='blocked'?'unblock':'block'));
+    if(row.device_id)button(card,'Liberar dispositivo',async()=>{
+      if(window.confirm('Liberar este dispositivo e preservar o vencimento atual?')) await manage('release_device')();
+    });
+    button(card,'Histórico',async()=>{
+      const history=card.querySelector('div')||card.appendChild(document.createElement('div'));
+      const load=async pos=>{
+        const events=await api('list-admin-licenses',{license_id:row.id,offset:pos});
+        history.replaceChildren();
+        for(const event of events.rows)line(history,(labels[event.action]||event.action)+' · '+date(event.created_at));
+        if(!events.rows.length)line(history,'Nenhum evento.');
+        if(pos)button(history,'Eventos anteriores',()=>load(pos-50));
+        if(events.has_more)button(history,'Mais eventos',()=>load(pos+50));
+      };
+      await load(0);
+    });
+  }
+}
+el('login').onsubmit=event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  action(event.submitter,async()=>{
+    const fields=new FormData(form);form.elements.password.value='';
+    const auth=await call('/auth/v1/token?grant_type=password',Object.fromEntries(fields),'');
+    token=auth.access_token;
+    try{await showPage(0)}catch(error){reset();throw error}
+    form.hidden=true;el('panel').hidden=false;
+  });
+};
+el('logout').onclick=()=>action(el('logout'),async()=>{
+  const session=token;reset();
+  const response=await fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey,Authorization:'Bearer '+session}});
+  if(!response.ok)status('Sessão removida desta página. O servidor recusou o encerramento.');
+});
+el('issue').onsubmit=event=>{
+  event.preventDefault();const fields=new FormData(event.currentTarget);
+  action(event.submitter,async()=>{
+    const result=await api('generate-licenses',{duration_days:Number(fields.get('days')),count:Number(fields.get('count'))});
+    el('keys').querySelector('textarea').value=result.licenses.map(item=>item.key).join('\n');
+    el('keys').hidden=false;await showPage(0);status('Chaves geradas.');
+  });
+};
+el('previous').onclick=()=>action(el('previous'),()=>showPage(offset-50));
+el('next').onclick=()=>action(el('next'),()=>showPage(offset+50));
+</script></body></html>
