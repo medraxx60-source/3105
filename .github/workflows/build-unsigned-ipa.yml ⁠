@@ -1,0 +1,47 @@
+name: Gerar IPA sem assinatura
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@v4
+
+      - name: Compilar o target 3105 sem assinatura
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -target 3105 \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empacotar o IPA
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/3105.app"
+
+          if [ ! -d "$APP" ]; then
+            echo "Não encontrei o app compilado em: $APP"
+            exit 1
+          fi
+
+          mkdir -p package/Payload
+          cp -R "$APP" package/Payload/3105.app
+          cd package
+          zip -r ../3105-unsigned.ipa Payload
+
+      - name: Disponibilizar o IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3105-unsigned-ipa
+          path: 3105-unsigned.ipa
