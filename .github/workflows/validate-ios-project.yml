@@ -1,0 +1,43 @@
+name: Validate iOS Project
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - personalizacao/interface-v1
+
+jobs:
+  validate:
+    name: Validate project with Xcode
+    runs-on: macos-14
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Record macOS and Xcode versions
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Validate project files
+        run: |
+          test -f ThreeOneOSFive.xcodeproj/project.pbxproj
+          test -d ThreeOneOSFive
+          git diff --check
+
+      - name: List project targets and schemes
+        run: |
+          xcodebuild -list -project ThreeOneOSFive.xcodeproj
+
+      - name: Inspect original target settings
+        run: |
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -target 3105 \
+            -configuration Debug \
+            -showBuildSettings \
+            CODE_SIGNING_ALLOWED=NO
+
