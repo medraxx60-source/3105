@@ -71,13 +71,14 @@ async function call(path,data,session=token){
   try{return await response.json();}catch(error){throw Error('O servidor respondeu em um formato inesperado. Tente atualizar a lista.');}
 }
 const api=(name,data)=>call('/functions/v1/'+name,data);
-async function action(button,run){button.disabled=true;status('');showRetry(false);try{await run()}catch(error){status(error.message||'Ocorreu um erro inesperado.');}finally{button.disabled=false}}
+async function action(button,run){button.disabled=true;status('');showRetry(false);try{await run()}catch(error){status(error.message||'Ocorreu um erro inesperado.');if(token&&!el('panel').hidden)showRetry(true);}finally{button.disabled=false}}
 function button(parent,label,run){
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
 }
 function line(parent,text,tag='p'){const n=document.createElement(tag);n.textContent=text;parent.append(n);}
 function reset(){token='';offset=0;el('rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
 async function showPage(page){
+  lastPage=page;
   const data=await api('list-admin-licenses',{offset:page});
   if(!data||!Array.isArray(data.rows)||typeof data.has_more!=='boolean')throw Error('A resposta da listagem veio em formato inesperado. Tente atualizar novamente.');
   offset=page;lastPage=page;showRetry(false);
