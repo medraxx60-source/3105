@@ -1,0 +1,74 @@
+name: Build 3105 Interface test IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - personalizacao/interface-v1
+
+permissions:
+  contents: read
+
+jobs:
+  build-interface-ipa:
+    name: Build unsigned interface IPA
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Record toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Require independent interface target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f ThreeOneOSFive.xcodeproj/project.pbxproj
+          TARGETS_JSON="$(xcodebuild -list -json -project ThreeOneOSFive.xcodeproj)"
+          if ! printf '%s' "$TARGETS_JSON" | /usr/bin/python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          targets = data.get("project", {}).get("targets", [])
+          sys.exit(0 if "3105-Interface" in targets else 1)
+          '; then
+            echo "Required target 3105-Interface is not present. No IPA was built." >&2
+            exit 1
+          fi
+
+      - name: Build unsigned app for iOS device
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -target 3105-Interface \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/3105-interface-derived" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/3105-interface-derived/Build/Products/Release-iphoneos/3105-Interface.app"
+          test -d "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/3105-Interface.app"
+          (cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/3105-Interface-unsigned.ipa" Payload)
+          test -s "$GITHUB_WORKSPACE/3105-Interface-unsigned.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3105-Interface-unsigned-ipa
+          path: 3105-Interface-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
