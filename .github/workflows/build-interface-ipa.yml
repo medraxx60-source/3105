@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - personalizacao/interface-v1
+      - teste/ipa-mais-recente
 
 permissions:
   contents: read
 
 jobs:
   build-interface-preview:
-    name: Build isolated unsigned interface preview
+    name: Build isolated interface preview
     runs-on: macos-14
     timeout-minutes: 30
 
@@ -21,18 +21,56 @@ jobs:
 
       - name: Record toolchain
         run: |
+          set -euo pipefail
           sw_vers
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Verify isolated project and scheme
+      - name: Verify isolated preview sources
         shell: bash
         run: |
           set -euo pipefail
-          test -f 3105-Interface.xcodeproj/project.pbxproj
-          test -f 3105-Interface.xcodeproj/xcshareddata/xcschemes/3105-Interface.xcscheme
           test -f 3105-Interface/InterfacePreviewApp.swift
           test -f 3105-Interface/InterfacePreviewView.swift
+          test -f 3105-Interface/Info.plist
+          if grep -R -n -E 'exploit|sandbox.?escape|kernel.?write|kernel.?read' 3105-Interface --include='*.swift'; then
+            echo "Unexpected privileged/system-modification code in preview target."
+            exit 1
+          fi
+
+      - name: Generate isolated Xcode project
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          cat > project.yml <<'YAML'
+          name: 3105-Interface
+          options:
+            minimumXcodeGenVersion: 2.38.0
+          settings:
+            base:
+              IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+              SWIFT_VERSION: "5.0"
+              TARGETED_DEVICE_FAMILY: "1"
+          targets:
+            3105-Interface:
+              type: application
+              platform: iOS
+              sources:
+                - path: 3105-Interface
+                  excludes:
+                    - Info.plist
+              info:
+                path: 3105-Interface/Info.plist
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.medraxx60.3105-interface-preview
+                  PRODUCT_NAME: "3105 Interface"
+                  GENERATE_INFOPLIST_FILE: NO
+                  INFOPLIST_FILE: 3105-Interface/Info.plist
+                  CODE_SIGNING_ALLOWED: NO
+          YAML
+          xcodegen generate --spec project.yml
           xcodebuild -list -project 3105-Interface.xcodeproj
 
       - name: Build unsigned interface preview
