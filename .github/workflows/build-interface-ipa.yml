@@ -1,0 +1,73 @@
+name: Build 3105 Interface Preview IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - personalizacao/interface-v1
+
+permissions:
+  contents: read
+
+jobs:
+  build-interface-preview:
+    name: Build isolated unsigned interface preview
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Record toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Verify isolated project and scheme
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f 3105-Interface.xcodeproj/project.pbxproj
+          test -f 3105-Interface.xcodeproj/xcshareddata/xcschemes/3105-Interface.xcscheme
+          test -f 3105-Interface/InterfacePreviewApp.swift
+          test -f 3105-Interface/InterfacePreviewView.swift
+          xcodebuild -list -project 3105-Interface.xcodeproj
+
+      - name: Build unsigned interface preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          DERIVED="$RUNNER_TEMP/3105-interface-derived"
+          xcodebuild \
+            -project 3105-Interface.xcodeproj \
+            -scheme 3105-Interface \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$DERIVED" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned preview IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/3105-interface-derived/Build/Products/Release-iphoneos/3105-Interface.app"
+          test -d "$APP_PATH"
+          PACKAGE_DIR="$RUNNER_TEMP/3105-interface-ipa"
+          rm -rf "$PACKAGE_DIR" 3105-Interface-preview-unsigned.ipa
+          mkdir -p "$PACKAGE_DIR/Payload"
+          ditto "$APP_PATH" "$PACKAGE_DIR/Payload/3105-Interface.app"
+          (cd "$PACKAGE_DIR" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/3105-Interface-preview-unsigned.ipa" Payload)
+          test -s 3105-Interface-preview-unsigned.ipa
+
+      - name: Upload unsigned preview IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3105-Interface-preview-unsigned-ipa
+          path: 3105-Interface-preview-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
