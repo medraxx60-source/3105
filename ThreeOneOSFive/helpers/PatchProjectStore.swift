@@ -50,6 +50,53 @@ final class PatchProjectStore: ObservableObject {
         items = PatchProjectLibrary.load()
     }
 
+    func setApplied(_ shouldApply: Bool, for item: PatchLibraryItem) {
+        guard !isBusy else { return }
+        guard let project = item.project else {
+            alert = PatchStoreAlert(titleKey: "common.failed", messageKey: "patch.error.invalid_project")
+            return
+        }
+        if shouldApply, DevicePatchService.latestReceipt(projectID: item.id) != nil { return }
+        guard shouldApply || DevicePatchService.latestReceipt(projectID: item.id) != nil else { return }
+
+        isBusy = true
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                if shouldApply {
+                    _ = try DevicePatchService.apply(project: project)
+                } else if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
+                    try DevicePatchService.restore(receipt: receipt)
+                }
+                await MainActor.run {
+                    guard let self else { return }
+                    self.isBusy = false
+                    self.reload()
+                    self.alert = PatchStoreAlert(
+                        titleKey: "common.done",
+                        messageKey: shouldApply ? "patch.applied_message" : "patch.restored_message"
+                    )
+                }
+            } catch let error as PatchPackageError {
+                await MainActor.run {
+                    self?.isBusy = false
+                    self?.alert = PatchStoreAlert(
+                        titleKey: "common.failed",
+                        messageKey: error.localizationKey,
+                        messageArgument: error.localizationArgument
+                    )
+                }
+            } catch {
+                await MainActor.run {
+                    self?.isBusy = false
+                    self?.alert = PatchStoreAlert(
+                        titleKey: "common.failed",
+                        messageKey: shouldApply ? "patch.error.apply" : "patch.error.restore"
+                    )
+                }
+            }
+        }
+    }
+
     func syncLicensedPackages() {
         guard !isBusy else { return }
         guard let licenseID = try? LicenseSecureStore.loadLicenseID(),
