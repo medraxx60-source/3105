@@ -92,20 +92,36 @@ struct PatchProjectsView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                AppSearchField(
-                    text: $searchText,
-                    prompt: language.text("installed.search"),
-                    clearLabel: language.text("common.clear")
-                )
-                Divider()
-                List {
-                    Section {
-                        deviceStatusCard
-                    }
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
+            VStack(spacing: 14) {
+                deviceStatusCard
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
 
+                HStack {
+                    Spacer()
+                    Text(language.text("tab.installed"))
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.white)
+                    Spacer()
+                }
+                .overlay(alignment: .trailing) {
+                    Button {
+                        showImporter = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 21, weight: .medium))
+                            .foregroundStyle(Color.red)
+                            .frame(width: 52, height: 42)
+                            .background(Color.black.opacity(0.18), in: Capsule())
+                            .overlay(Capsule().stroke(Color.white.opacity(0.09), lineWidth: 1))
+                    }
+                    .disabled(store.isBusy || isImportingWallpapers)
+                    .accessibilityLabel("Import .3105")
+                }
+                .padding(.horizontal, 22)
+                .padding(.vertical, 6)
+
+                List {
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
                             .listRowSeparator(.hidden)
@@ -135,7 +151,7 @@ struct PatchProjectsView: View {
                 .listRowBackground(AppTheme.cardBackground)
             }
             .background(AppTheme.pageBackground)
-            .navigationTitle(language.text("tab.installed"))
+            .toolbar(.hidden, for: .navigationBar)
             .onAppear { store.syncLicensedPackages() }
             .confirmationDialog(
                 pendingPackageToggle?.shouldApply == true ? "Activate .3105 package?" : "Deactivate .3105 package?",
@@ -161,23 +177,6 @@ struct PatchProjectsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        showImporter = true
-                    } label: {
-                        if store.isBusy || isImportingWallpapers {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "plus")
-                                .font(.system(size: 21, weight: .medium))
-                                .foregroundStyle(Color.red)
-                        }
-                    }
-                    .disabled(store.isBusy || isImportingWallpapers)
-                    .accessibilityLabel("Import .3105")
-                }
-            }
             .sheet(isPresented: $showImporter) {
                 FileDocumentPicker(
                     allowedContentTypes: PatchPackagePickerPolicy.allowedContentTypes,
