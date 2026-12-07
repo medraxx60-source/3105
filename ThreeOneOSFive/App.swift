@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import CryptoKit
 import Security
 
 @main
@@ -208,8 +207,7 @@ final class LicenseManager: ObservableObject {
 
     func checkOnLaunch() async {
         guard !isBusy else { return }
-        guard let storedLicenseID = try? LicenseSecureStore.loadLicenseID(),
-              let licenseID = storedLicenseID else {
+        guard let licenseID = try? LicenseSecureStore.loadLicenseID() else {
             isLicensed = false
             return
         }
@@ -226,8 +224,7 @@ final class LicenseManager: ObservableObject {
     }
 
     func retryValidation() async {
-        guard let storedLicenseID = try? LicenseSecureStore.loadLicenseID(),
-              let licenseID = storedLicenseID else { return }
+        guard let licenseID = try? LicenseSecureStore.loadLicenseID() else { return }
         await send(action: "validate", licenseID: licenseID, key: nil)
     }
 
@@ -263,7 +260,13 @@ final class LicenseManager: ObservableObject {
             let result = (try? JSONDecoder().decode(LicenseCheckResponse.self, from: data))
             if http.statusCode == 200, result?.status == "active" {
                 if let returnedID = result?.license_id {
-                    try? LicenseSecureStore.saveLicenseID(returnedID)
+                    do {
+                        try LicenseSecureStore.saveLicenseID(returnedID)
+                    } catch {
+                        isLicensed = false
+                        message = "License could not be saved securely. Please try again."
+                        return
+                    }
                 }
                 isLicensed = true
                 message = nil
