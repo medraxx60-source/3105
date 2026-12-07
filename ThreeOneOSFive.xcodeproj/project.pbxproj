@@ -76,7 +76,6 @@
 		3105A228 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3105A120; };
 		3105A211 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3105A031; };
 		3105M210 /* StaticResourceAccessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M110; };
-		3105M211 /* StaticResources in Resources */ = {isa = PBXBuildFile; fileRef = 3105M111; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -379,7 +378,6 @@
 			files = (
 				3105A211,
 				3105A228,
-				3105M211,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
