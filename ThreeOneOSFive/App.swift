@@ -197,7 +197,7 @@ class AppState: ObservableObject {
 // MARK: - Online license validation
 
 enum LicenseServiceConfiguration {
-    static let baseURL = URL(string: "https://tiaogsfbvxyzfpkvchhs.supabase.co")!
+    static let functionsURL = URL(string: "https://tiaogsfbvxyzfpkvchhs.supabase.co/functions/v1")!
     static let publishableKey = "sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH"
 }
 
@@ -207,7 +207,7 @@ final class LicenseManager: ObservableObject {
     @Published private(set) var isBusy = false
     @Published private(set) var message: String?
 
-    private let projectURL = LicenseServiceConfiguration.baseURL.appendingPathComponent("functions/v1/check-license")
+    private let projectURL = LicenseServiceConfiguration.functionsURL.appendingPathComponent("check-license")
     private let publishableKey = LicenseServiceConfiguration.publishableKey
 
     func checkOnLaunch() async {
