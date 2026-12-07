@@ -206,6 +206,7 @@ final class LicenseManager: ObservableObject {
     @Published private(set) var isLicensed = false
     @Published private(set) var isBusy = false
     @Published private(set) var message: String?
+    @Published private(set) var licenseExpiresAt: Date?
 
     private let projectURL = LicenseServiceConfiguration.functionsURL.appendingPathComponent("check-license")
     private let publishableKey = LicenseServiceConfiguration.publishableKey
@@ -231,6 +232,15 @@ final class LicenseManager: ObservableObject {
     func retryValidation() async {
         guard let licenseID = try? LicenseSecureStore.loadLicenseID() else { return }
         await send(action: "validate", licenseID: licenseID, key: nil)
+    }
+
+    private func parseLicenseExpiry(_ value: String?) -> Date? {
+        guard let value else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: value) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: value)
     }
 
     private func send(action: String, licenseID: String?, key: String?) async {
@@ -274,6 +284,7 @@ final class LicenseManager: ObservableObject {
                     }
                 }
                 isLicensed = true
+                licenseExpiresAt = parseLicenseExpiry(result?.expires_at)
                 message = nil
                 return
             }
