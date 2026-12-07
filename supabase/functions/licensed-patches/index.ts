@@ -57,7 +57,19 @@ Deno.serve(async (request: Request) => {
     );
     if (!packagesResponse.ok) return reply(503, { error: "unavailable" });
     const packages = await packagesResponse.json();
-    return reply(200, { packages });
+    let revokedPackageIDs: string[] = [];
+    if (!packageID) {
+      const revokedResponse = await fetch(
+        url + "/rest/v1/licensed_patch_packages?select=package_id&is_active=eq.false&order=created_at.desc&limit=500",
+        { headers: { apikey: service, authorization: "Bearer " + service } },
+      );
+      if (!revokedResponse.ok) return reply(503, { error: "unavailable" });
+      const revokedRows = await revokedResponse.json();
+      revokedPackageIDs = revokedRows
+        .map((row: { package_id?: unknown }) => row.package_id)
+        .filter((id: unknown): id is string => typeof id === "string");
+    }
+    return reply(200, { packages, revoked_package_ids: revokedPackageIDs });
   } catch {
     return reply(503, { error: "unavailable" });
   }
