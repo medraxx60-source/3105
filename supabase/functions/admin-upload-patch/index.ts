@@ -29,8 +29,10 @@ async function unlockContentKey(
   if (!envelope.isPasswordProtected ||
       envelope.schemaVersion < 1 || envelope.schemaVersion > 3 ||
       !envelope.kdfSalt || envelope.kdfSalt.length !== 16 ||
-      !envelope.kdfIterations || envelope.kdfIterations < 10000 ||
-      envelope.kdfIterations > 2000000 ||
+      !envelope.kdfIterations || envelope.kdfIterations < 100000 ||
+      envelope.kdfIterations > 1000000 ||
+      ((envelope.keyAADVersion ?? envelope.schemaVersion) < 1) ||
+      ((envelope.keyAADVersion ?? envelope.schemaVersion) > 3) ||
       !envelope.wrappedContentKey || envelope.wrappedContentKey.length < 28) {
     throw new Error("invalid_envelope");
   }
