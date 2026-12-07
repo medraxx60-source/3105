@@ -17,6 +17,7 @@ struct PatchProjectsView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var draftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var store: PatchProjectStore
+    @EnvironmentObject private var licenseManager: LicenseManager
     @AppStorage(FeatureVisibility.cleanerStorageKey) private var cleanerEnabled = true
     @State private var showCreate = false
     @State private var showImporter = false
@@ -30,6 +31,7 @@ struct PatchProjectsView: View {
     @State private var showSimulatedWallpaperDetail = false
     @State private var simulatedWallpaperDetailGate = OneShotPresentationGate()
     @State private var showStaticResources = false
+    @State private var pendingPackageToggle: PendingPackageToggle?
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
 
@@ -68,11 +70,11 @@ struct PatchProjectsView: View {
     }
 
     private var hasLocalContent: Bool {
-        !store.items.isEmpty || !wallpaperPackages.isEmpty
+        !store.items.isEmpty
     }
 
     private var hasSearchResults: Bool {
-        !filteredItems.isEmpty || !filteredWallpaperPackages.isEmpty
+        !filteredItems.isEmpty
     }
 
     init(
@@ -98,6 +100,12 @@ struct PatchProjectsView: View {
                 )
                 Divider()
                 List {
+                    Section {
+                        deviceStatusCard
+                    }
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
                             .listRowSeparator(.hidden)
@@ -107,72 +115,18 @@ struct PatchProjectsView: View {
                     } else if !hasSearchResults && !store.isBusy {
                         searchEmptyState
                             .listRowSeparator(.hidden)
-                    } else {
-                        if !filteredItems.isEmpty {
-                            Section(language.text("patch.title")) {
-                                ForEach(filteredItems) { item in
-                                    itemRow(item)
-                                }
-                                .onDelete { offsets in
-                                    offsets.map { filteredItems[$0] }.forEach(store.delete)
-                                }
+                    } else if !filteredItems.isEmpty {
+                        Section {
+                            ForEach(filteredItems) { item in
+                                itemRow(item)
                             }
-                        }
-                        if !filteredWallpaperPackages.isEmpty {
-                            Section(language.text("tab.wallpapers")) {
-                                ForEach(filteredWallpaperPackages) { package in
-                                    NavigationLink {
-                                        InstalledWallpaperPackageDetailView(
-                                            package: package,
-                                            onApplied: reloadWallpaperPackages
-                                        )
-                                    } label: {
-                                        wallpaperRow(package)
-                                    }
-                                    .swipeActions(
-                                        edge: .trailing,
-                                        allowsFullSwipe: false
-                                    ) {
-                                        Button(role: .destructive) {
-                                            wallpaperPendingDeletion = package
-                                        } label: {
-                                            Label(
-                                                language.text("common.delete"),
-                                                systemImage: "trash"
-                                            )
-                                        }
-                                    }
-                                }
+                            .onDelete { offsets in
+                                offsets.map { filteredItems[$0] }.forEach(store.delete)
                             }
+                        } header: {
+                            Text("FILES .3105")
+                                .font(.subheadline.weight(.semibold))
                         }
-                    }
-                    if cleanerEnabled {
-                        Section(language.text("repository.utilities")) {
-                            cleanerRow
-                        }
-                    }
-                    Section("Bundle") {
-                        Button {
-                            showStaticResources = true
-                        } label: {
-                            HStack(spacing: 12) {
-                                AppRowIcon(systemName: "shippingbox.fill", tint: AppTheme.accent)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("Bundle resources")
-                                        .font(.body.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                    Text("List files included in the app bundle")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "lock.fill")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(AppTheme.accent)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
                     }
                 }
                 .listStyle(.insetGrouped)
@@ -183,45 +137,46 @@ struct PatchProjectsView: View {
             .background(AppTheme.pageBackground)
             .navigationTitle(language.text("tab.installed"))
             .onAppear { store.syncLicensedPackages() }
+            .confirmationDialog(
+                pendingPackageToggle?.shouldApply == true ? "Activate .3105 package?" : "Deactivate .3105 package?",
+                isPresented: Binding(
+                    get: { pendingPackageToggle != nil },
+                    set: { if !$0 { pendingPackageToggle = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                if let pendingPackageToggle {
+                    if pendingPackageToggle.shouldApply {
+                        Button("Activate", action: applyPendingPackageToggle)
+                    } else {
+                        Button("Deactivate", role: .destructive, action: applyPendingPackageToggle)
+                    }
+                }
+                Button("Cancel", role: .cancel) { pendingPackageToggle = nil }
+            } message: {
+                Text(pendingPackageToggle?.shouldApply == true
+                    ? "This applies the .3105 package to the device."
+                    : "This restores the original files changed by the package.")
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Menu {
-                        Button {
-                            showCreate = true
-                        } label: {
-                            Label(language.text("patch.new"), systemImage: "doc.badge.plus")
-                        }
-                        Button {
-                            showImporter = true
-                        } label: {
-                            Label(language.text("patch.import"), systemImage: "square.and.arrow.down")
-                        }
-                        Button {
-                            showWallpaperImporter = true
-                        } label: {
-                            Label(
-                                language.text("wallpaper.import"),
-                                systemImage: "photo.badge.plus"
-                            )
-                        }
+                    Button {
+                        showImporter = true
                     } label: {
                         if store.isBusy || isImportingWallpapers {
                             ProgressView()
                         } else {
                             Image(systemName: "plus")
+                                .font(.system(size: 21, weight: .medium))
+                                .foregroundStyle(Color.red)
                         }
                     }
                     .disabled(store.isBusy || isImportingWallpapers)
-                    .accessibilityLabel(language.text("patch.add"))
+                    .accessibilityLabel("Import .3105")
                 }
-                AppUtilityToolbar(
-                    language: language,
-                    onOpenSettings: onOpenSettings,
-                    onOpenLogs: onOpenLogs
-                )
             }
             .sheet(isPresented: $showImporter) {
                 FileDocumentPicker(
@@ -361,6 +316,57 @@ struct PatchProjectsView: View {
         .padding(.vertical, 4)
     }
 
+    private var deviceStatusCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                Image(systemName: "shield.lefthalf.filled")
+                    .foregroundStyle(Color(red: 0.68, green: 0.24, blue: 0.96))
+                Text("DEVICE STATUS")
+                    .font(.caption.weight(.bold))
+                    .tracking(2)
+                    .foregroundStyle(Color(red: 0.72, green: 0.27, blue: 1.0))
+            }
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                HStack(spacing: 10) {
+                    Image(systemName: "key.fill")
+                        .foregroundStyle(Color(red: 0.68, green: 0.24, blue: 0.96))
+                    Text("Key")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(licenseStatusText(at: context.date))
+                        .font(.system(.subheadline, design: .rounded).weight(.bold).monospacedDigit())
+                        .foregroundStyle(.white)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(red: 0.08, green: 0.04, blue: 0.12), in: RoundedRectangle(cornerRadius: 16))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color(red: 0.36, green: 0.14, blue: 0.52).opacity(0.75), lineWidth: 1)
+        }
+    }
+
+    private func licenseStatusText(at date: Date) -> String {
+        guard licenseManager.isLicensed else { return "INACTIVE" }
+        guard let expiry = licenseManager.licenseExpiresAt else { return "ACTIVE" }
+        let total = max(0, Int(expiry.timeIntervalSince(date)))
+        let days = total / 86_400
+        let hours = (total % 86_400) / 3_600
+        let minutes = (total % 3_600) / 60
+        let seconds = total % 60
+        return String(format: "%02dd %02dh %02dm %02ds", days, hours, minutes, seconds)
+    }
+
+    private func applyPendingPackageToggle() {
+        guard let pendingPackageToggle,
+              let item = store.items.first(where: { $0.id == pendingPackageToggle.packageID }) else { return }
+        store.setApplied(pendingPackageToggle.shouldApply, for: item)
+        self.pendingPackageToggle = nil
+    }
+
     private var cleanerRow: some View {
         Button {
             showCleaner = true
@@ -452,20 +458,53 @@ struct PatchProjectsView: View {
         return language.text("wallpaper.error.unknown")
     }
 
-    @ViewBuilder
     private func itemRow(_ item: PatchLibraryItem) -> some View {
-        if item.isLocked {
-            Button { store.requestUnlock(for: item) } label: {
-                PatchProjectRow(item: item, language: language)
+        HStack(spacing: 12) {
+            if item.isLocked {
+                Button { store.requestUnlock(for: item) } label: {
+                    packageRowContent(item)
+                }
+                .buttonStyle(.plain)
+            } else {
+                NavigationLink {
+                    PatchProjectDetailView(store: store, projectID: item.id)
+                } label: {
+                    packageRowContent(item)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
-        } else {
-            NavigationLink {
-                PatchProjectDetailView(store: store, projectID: item.id)
-            } label: {
-                PatchProjectRow(item: item, language: language)
-            }
+
+            Toggle(
+                item.project?.name ?? language.text("patch.locked_project"),
+                isOn: Binding(
+                    get: { DevicePatchService.latestReceipt(projectID: item.id) != nil },
+                    set: { pendingPackageToggle = PendingPackageToggle(packageID: item.id, shouldApply: $0) }
+                )
+            )
+            .labelsHidden()
+            .tint(Color(red: 0.96, green: 0.16, blue: 0.20))
+            .disabled(item.isLocked || store.isBusy)
+            .accessibilityLabel("Activate \\(item.project?.name ?? "3105 package")")
         }
+        .padding(.vertical, 8)
+        .listRowBackground(AppTheme.cardBackground)
+    }
+
+    private func packageRowContent(_ item: PatchLibraryItem) -> some View {
+        HStack(spacing: 12) {
+            AppRowIcon(systemName: item.isLocked ? "lock.doc.fill" : "shippingbox.fill", tint: .red)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.project?.name ?? language.text("patch.locked_project"))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text("Import .3105")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
     }
 
     private var emptyState: some View {
@@ -479,9 +518,6 @@ struct PatchProjectsView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button(language.text("patch.new")) { showCreate = true }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 64)
@@ -1228,6 +1264,12 @@ private struct PatchProjectDetailView: View {
         }
         return nil
     }
+}
+
+private struct PendingPackageToggle: Identifiable {
+    let packageID: UUID
+    let shouldApply: Bool
+    var id: UUID { packageID }
 }
 
 private struct PatchShareRequest: Identifiable {
