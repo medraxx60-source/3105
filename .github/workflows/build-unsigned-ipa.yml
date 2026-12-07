@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/licensed-3105-key-delivery
+      - feat/gamex-palette-contrast
       - teste/ipa-mais-recente
       - teste/integracao-licencas
 
