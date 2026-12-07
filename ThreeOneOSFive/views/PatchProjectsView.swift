@@ -507,7 +507,7 @@ struct PatchProjectsView: View {
                 .labelsHidden()
                 .tint(Color(red: 0.96, green: 0.16, blue: 0.20))
                 .disabled(item.isLocked || store.isBusy)
-                .accessibilityLabel("Activate \\(item.project?.name ?? "3105 package")")
+                .accessibilityLabel("Activate \(item.project?.name ?? "3105 package")")
             }
         }
         .padding(.vertical, 8)
