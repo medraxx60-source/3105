@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import CryptoKit
+import Security
 
 @main
 struct ThreeOneOSFiveApp: App {
@@ -8,6 +10,7 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
     @StateObject private var patchStore = PatchProjectStore()
     @StateObject private var repositoryStore = PackageRepositoryStore()
+    @StateObject private var licenseManager = LicenseManager()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showOnboarding = OnboardingStore.shouldShow()
     @State private var showAttribution = false
@@ -25,8 +28,10 @@ struct ThreeOneOSFiveApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                ContentView()
+            Group {
+                if licenseManager.isLicensed {
+                    ZStack {
+                        ContentView()
                     .environmentObject(appState)
                     .environmentObject(patchDraftCoordinator)
                     .environmentObject(fileOperationCoordinator)
@@ -68,8 +73,16 @@ struct ThreeOneOSFiveApp: App {
                 guard phase == .active, !showOnboarding else { return }
                 appState.detectSupport()
             }
-            .onOpenURL { url in
-                patchDraftCoordinator.presentImport(url)
+                        .onOpenURL { url in
+                            patchDraftCoordinator.presentImport(url)
+                        }
+                    }
+                } else {
+                    LicenseActivationView(manager: licenseManager)
+                }
+            }
+            .task {
+                await licenseManager.checkOnLaunch()
             }
         }
     }
@@ -178,5 +191,217 @@ class AppState: ObservableObject {
                 }
             }
         }
+    }
+}
+
+
+// MARK: - Online license validation
+
+@MainActor
+final class LicenseManager: ObservableObject {
+    @Published private(set) var isLicensed = false
+    @Published private(set) var isBusy = false
+    @Published private(set) var message: String?
+
+    private let projectURL = URL(string: "https://tiaogsfbvxyzfpkvchhs.supabase.co/functions/v1/check-license")!
+    private let publishableKey = "sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH"
+    private let licenseIDKey = "3105.license.id"
+
+    func checkOnLaunch() async {
+        guard !isBusy else { return }
+        guard let licenseID = UserDefaults.standard.string(forKey: licenseIDKey) else {
+            isLicensed = false
+            return
+        }
+        await send(action: "validate", licenseID: licenseID, key: nil)
+    }
+
+    func activate(key: String) async {
+        let normalized = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard normalized.range(of: #"^3105-[A-F0-9]{48}$"#, options: .regularExpression) != nil else {
+            message = "Invalid license key. Check the code and try again."
+            return
+        }
+        await send(action: "activate", licenseID: nil, key: normalized)
+    }
+
+    func retryValidation() async {
+        guard let licenseID = UserDefaults.standard.string(forKey: licenseIDKey) else { return }
+        await send(action: "validate", licenseID: licenseID, key: nil)
+    }
+
+    private func send(action: String, licenseID: String?, key: String?) async {
+        guard !isBusy else { return }
+        isBusy = true
+        message = nil
+        defer { isBusy = false }
+
+        do {
+            let deviceToken = try LicenseSecureStore.deviceToken()
+            var request = URLRequest(url: projectURL)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 20
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(publishableKey)", forHTTPHeaderField: "Authorization")
+
+            var body: [String: String] = [
+                "action": action,
+                "device_token": deviceToken
+            ]
+            if let key { body["key"] = key }
+            if let licenseID { body["license_id"] = licenseID }
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                message = "The server returned an invalid response. Please try again."
+                isLicensed = false
+                return
+            }
+
+            let result = (try? JSONDecoder().decode(LicenseCheckResponse.self, from: data))
+            if http.statusCode == 200, result?.status == "active" {
+                if let returnedID = result?.license_id {
+                    UserDefaults.standard.set(returnedID, forKey: licenseIDKey)
+                }
+                isLicensed = true
+                message = nil
+                return
+            }
+
+            isLicensed = false
+            switch result?.status {
+            case "blocked":
+                message = "This license has been blocked. Contact support."
+                UserDefaults.standard.removeObject(forKey: licenseIDKey)
+            case "expired":
+                message = "This license has expired."
+                UserDefaults.standard.removeObject(forKey: licenseIDKey)
+            case "device_mismatch":
+                message = "This license is already linked to another device."
+            case "invalid":
+                message = "The license is invalid or cannot be used on this device."
+                if action == "validate" {
+                    UserDefaults.standard.removeObject(forKey: licenseIDKey)
+                }
+            default:
+                message = "Could not validate the license (\(http.statusCode)). Please try again."
+            }
+        } catch {
+            isLicensed = false
+            message = "Could not connect to the license server. Check your internet connection and try again."
+        }
+    }
+}
+
+private struct LicenseCheckResponse: Decodable {
+    let status: String
+    let license_id: String?
+    let expires_at: String?
+}
+
+private enum LicenseSecureStore {
+    private static let service = "com.apple.mobile.MobileHouseArrest.license"
+    private static let account = "device-token"
+
+    static func deviceToken() throws -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecSuccess, let data = result as? Data, data.count == 32 {
+            return data.map { String(format: "%02x", $0) }.joined()
+        }
+        guard status == errSecItemNotFound else { throw LicenseStoreError.keychain }
+        var bytes = [UInt8](repeating: 0, count: 32)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            throw LicenseStoreError.keychain
+        }
+        let data = Data(bytes)
+        var item = query
+        item.removeValue(forKey: kSecReturnData as String)
+        item.removeValue(forKey: kSecMatchLimit as String)
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else {
+            throw LicenseStoreError.keychain
+        }
+        return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+private enum LicenseStoreError: Error {
+    case keychain
+}
+
+private struct LicenseActivationView: View {
+    @ObservedObject var manager: LicenseManager
+    @State private var licenseKey = ""
+
+    var body: some View {
+        ZStack {
+            AppTheme.pageBackground.ignoresSafeArea()
+            VStack(spacing: 20) {
+                Spacer()
+                Image(systemName: "key.horizontal.fill")
+                    .font(.system(size: 44, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+                VStack(spacing: 8) {
+                    Text("Activate 3105")
+                        .font(.largeTitle.bold())
+                    Text("Enter your license key to continue.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                TextField("3105-...", text: $licenseKey)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .font(.system(.body, design: .monospaced))
+                    .padding(15)
+                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                    .textFieldStyle(.plain)
+                if let message = manager.message {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.center)
+                }
+                Button {
+                    Task {
+                        if licenseKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            await manager.retryValidation()
+                        } else {
+                            await manager.activate(key: licenseKey)
+                        }
+                    }
+                } label: {
+                    HStack {
+                        if manager.isBusy { ProgressView().tint(.black) }
+                        Text(manager.isBusy ? "Checking..." : "Activate license")
+                            .fontWeight(.semibold)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 15)
+                    .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(.black)
+                }
+                .disabled(manager.isBusy)
+                Text("An internet connection is required for activation and validation.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Spacer()
+            }
+            .padding(24)
+            .frame(maxWidth: 440)
+        }
+        .preferredColorScheme(.dark)
     }
 }
