@@ -667,3 +667,20 @@
 "settings.developer_mode_footer" = "Chế độ nhà phát triển thêm mục Tệp vào thanh điều hướng chính. Tệp có thể duyệt và chỉnh sửa container ứng dụng.";
 "wallpaper.package_details" = "Chi tiết gói";
 "wallpaper.package_files" = "%lld tệp";
+
+"license.language" = "Chọn ngôn ngữ";
+"license.title" = "Kích hoạt GameX";
+"license.subtitle" = "Nhập khóa giấy phép để tiếp tục.";
+"license.placeholder" = "3105-...";
+"license.checking" = "Đang kiểm tra…";
+"license.activate" = "Kích hoạt giấy phép";
+"license.network" = "Cần có kết nối internet để kích hoạt và xác thực.";
+"license.error.invalid_key" = "Khóa giấy phép không hợp lệ. Hãy kiểm tra mã và thử lại.";
+"license.error.invalid_response" = "Máy chủ trả về phản hồi không hợp lệ. Vui lòng thử lại.";
+"license.error.secure_save" = "Không thể lưu giấy phép an toàn. Vui lòng thử lại.";
+"license.error.blocked" = "Giấy phép này đã bị chặn. Hãy liên hệ bộ phận hỗ trợ.";
+"license.error.expired" = "Giấy phép này đã hết hạn.";
+"license.error.device_mismatch" = "Giấy phép này đã được liên kết với một thiết bị khác.";
+"license.error.invalid" = "Giấy phép không hợp lệ hoặc không thể dùng trên thiết bị này.";
+"license.error.status" = "Không thể xác thực giấy phép (%lld). Vui lòng thử lại.";
+"license.error.connection" = "Không thể kết nối máy chủ giấy phép. Hãy kiểm tra internet và thử lại.";

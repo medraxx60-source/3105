@@ -667,3 +667,20 @@
 "settings.developer_mode_footer" = "开发者模式会在主导航中添加“文件”。“文件”可以浏览和修改应用容器。";
 "wallpaper.package_details" = "软件包详情";
 "wallpaper.package_files" = "%lld 个文件";
+
+"license.language" = "选择语言";
+"license.title" = "激活 GameX";
+"license.subtitle" = "输入许可证密钥以继续。";
+"license.placeholder" = "3105-...";
+"license.checking" = "正在检查…";
+"license.activate" = "激活许可证";
+"license.network" = "激活和验证需要互联网连接。";
+"license.error.invalid_key" = "许可证密钥无效。请检查代码后重试。";
+"license.error.invalid_response" = "服务器返回了无效响应。请重试。";
+"license.error.secure_save" = "无法安全保存许可证。请重试。";
+"license.error.blocked" = "此许可证已被封锁。请联系支持人员。";
+"license.error.expired" = "此许可证已过期。";
+"license.error.device_mismatch" = "此许可证已关联到另一台设备。";
+"license.error.invalid" = "许可证无效或无法在此设备上使用。";
+"license.error.status" = "无法验证许可证（%lld）。请重试。";
+"license.error.connection" = "无法连接到许可证服务器。请检查网络连接后重试。";

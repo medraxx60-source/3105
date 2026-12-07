@@ -667,3 +667,20 @@
 "settings.developer_mode_footer" = "Developer Mode adds Files to the main navigation. Files can browse and modify application containers.";
 "wallpaper.package_details" = "Package Details";
 "wallpaper.package_files" = "%lld files";
+
+"license.language" = "Choose language";
+"license.title" = "Activate GameX";
+"license.subtitle" = "Enter your license key to continue.";
+"license.placeholder" = "3105-...";
+"license.checking" = "Checking…";
+"license.activate" = "Activate license";
+"license.network" = "An internet connection is required for activation and validation.";
+"license.error.invalid_key" = "Invalid license key. Check the code and try again.";
+"license.error.invalid_response" = "The server returned an invalid response. Please try again.";
+"license.error.secure_save" = "License could not be saved securely. Please try again.";
+"license.error.blocked" = "This license has been blocked. Contact support.";
+"license.error.expired" = "This license has expired.";
+"license.error.device_mismatch" = "This license is already linked to another device.";
+"license.error.invalid" = "The license is invalid or cannot be used on this device.";
+"license.error.status" = "Could not validate the license (%lld). Please try again.";
+"license.error.connection" = "Could not connect to the license server. Check your internet connection and try again.";

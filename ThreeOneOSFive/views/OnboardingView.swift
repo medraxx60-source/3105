@@ -1,7 +1,7 @@
 import SwiftUI
 
 private enum OnboardingStep: Int, CaseIterable {
-    case language = 0, welcome, versions, install
+    case language = 0, versions, install
 
     var next: OnboardingStep? { Self(rawValue: rawValue + 1) }
     var prev: OnboardingStep? { Self(rawValue: rawValue - 1) }
@@ -102,7 +102,6 @@ struct OnboardingView: View {
     private func page(for s: OnboardingStep) -> some View {
         switch s {
         case .language: languagePage
-        case .welcome: welcomePage
         case .versions: versionsPage
         case .install: installPage
         }

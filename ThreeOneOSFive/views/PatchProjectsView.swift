@@ -684,43 +684,87 @@ struct PatchUnlockView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    SecureField(language.text("patch.password"), text: $password)
-                        .textContentType(.password)
-                        .submitLabel(.done)
-                        .onSubmit(unlock)
-                        .onChange(of: password) { _ in
-                            store.clearUnlockError()
+            ScrollView {
+                VStack(spacing: 22) {
+                    AppRowIcon(systemName: "lock.fill", tint: AppTheme.accent, symbolSize: 22, frameSize: 58)
+                        .padding(.top, 18)
+                    Text(language.text("patch.unlock"))
+                        .font(.title2.weight(.bold))
+                        .foregroundStyle(.white)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(language.text("patch.password"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppTheme.silver)
+                        SecureField(language.text("patch.password"), text: $password)
+                            .textContentType(.password)
+                            .submitLabel(.done)
+                            .onSubmit(unlock)
+                            .onChange(of: password) { _ in store.clearUnlockError() }
+                            .font(.body)
+                            .foregroundStyle(.white)
+                            .padding(15)
+                            .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14)
+                                    .strokeBorder(AppTheme.silver.opacity(0.18), lineWidth: 1)
+                            }
+                        if let errorKey = store.unlockErrorKey {
+                            Text(language.text(errorKey))
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Color.red)
+                                .padding(.top, 2)
                         }
-                    if let errorKey = store.unlockErrorKey {
-                        Text(language.text(errorKey))
-                            .font(.footnote)
-                            .foregroundStyle(.red)
                     }
-                } footer: {
-                    if let origin = request.origin {
-                        Text(language.text(
-                            "patch.password_repo_contact",
-                            origin.repositoryName
-                        ))
-                    } else {
-                        Text(language.text("patch.password_once_message"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .top, spacing: 11) {
+                        Image(systemName: "key.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(AppTheme.accent)
+                            .padding(.top, 2)
+                        Group {
+                            if let origin = request.origin {
+                                Text(language.text("patch.password_repo_contact", origin.repositoryName))
+                            } else {
+                                Text(language.text("patch.password_once_message"))
+                            }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(AppTheme.silver)
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(15)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14)
+                            .strokeBorder(AppTheme.accent.opacity(0.22), lineWidth: 1)
                     }
                 }
+                .padding(20)
+                .frame(maxWidth: 500)
+                .frame(maxWidth: .infinity)
             }
+            .background(AppTheme.pageBackground.ignoresSafeArea())
+            .scrollContentBackground(.hidden)
             .navigationTitle(language.text("patch.unlock"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("common.cancel")) { dismiss() }
+                        .foregroundStyle(AppTheme.silver)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(language.text("patch.unlock"), action: unlock)
+                        .fontWeight(.semibold)
                         .disabled(password.isEmpty || store.isBusy)
                 }
             }
         }
+        .tint(AppTheme.accent)
+        .preferredColorScheme(.dark)
     }
 
     private func unlock() {

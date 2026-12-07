@@ -223,7 +223,7 @@ final class LicenseManager: ObservableObject {
     func activate(key: String) async {
         let normalized = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard normalized.range(of: #"^3105-[A-F0-9]{48}$"#, options: .regularExpression) != nil else {
-            message = "Invalid license key. Check the code and try again."
+            message = "license.error.invalid_key"
             return
         }
         await send(action: "activate", licenseID: nil, key: normalized)
@@ -267,7 +267,7 @@ final class LicenseManager: ObservableObject {
 
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
-                message = "The server returned an invalid response. Please try again."
+                message = "license.error.invalid_response"
                 isLicensed = false
                 return
             }
@@ -279,7 +279,7 @@ final class LicenseManager: ObservableObject {
                         try LicenseSecureStore.saveLicenseID(returnedID)
                     } catch {
                         isLicensed = false
-                        message = "License could not be saved securely. Please try again."
+                        message = "license.error.secure_save"
                         return
                     }
                 }
@@ -292,24 +292,24 @@ final class LicenseManager: ObservableObject {
             isLicensed = false
             switch result?.status {
             case "blocked":
-                message = "This license has been blocked. Contact support."
+                message = "license.error.blocked"
                 try? LicenseSecureStore.deleteLicenseID()
             case "expired":
-                message = "This license has expired."
+                message = "license.error.expired"
                 try? LicenseSecureStore.deleteLicenseID()
             case "device_mismatch":
-                message = "This license is already linked to another device."
+                message = "license.error.device_mismatch"
             case "invalid":
-                message = "The license is invalid or cannot be used on this device."
+                message = "license.error.invalid"
                 if action == "validate" {
                     try? LicenseSecureStore.deleteLicenseID()
                 }
             default:
-                message = "Could not validate the license (\(http.statusCode)). Please try again."
+                message = "license.error.status.\(http.statusCode)"
             }
         } catch {
             isLicensed = false
-            message = "Could not connect to the license server. Check your internet connection and try again."
+            message = "license.error.connection"
         }
     }
 }
@@ -417,37 +417,101 @@ private enum LicenseStoreError: Error {
 
 private struct LicenseActivationView: View {
     @ObservedObject var manager: LicenseManager
+    @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var licenseKey = ""
+
+    private var language: AppLanguage { AppLanguage(rawValue: languageCode) ?? .english }
+
+    private var localizedMessage: String? {
+        guard let message = manager.message else { return nil }
+        let prefix = "license.error.status."
+        if message.hasPrefix(prefix), let status = Int(message.dropFirst(prefix.count)) {
+            return language.text("license.error.status", Int64(status))
+        }
+        return language.text(message)
+    }
 
     var body: some View {
         ZStack {
             AppTheme.pageBackground.ignoresSafeArea()
-            VStack(spacing: 20) {
-                Spacer()
-                Image(systemName: "key.horizontal.fill")
-                    .font(.system(size: 44, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
-                VStack(spacing: 8) {
-                    Text("Activate 3105")
+            VStack(spacing: 22) {
+                HStack {
+                    Spacer()
+                    Menu {
+                        ForEach(AppLanguage.allCases) { option in
+                            Button {
+                                languageCode = option.rawValue
+                            } label: {
+                                if option == language {
+                                    Label(option.displayName, systemImage: "checkmark")
+                                } else {
+                                    Text(option.displayName)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label(language.displayName, systemImage: "globe")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(AppTheme.silver)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(AppTheme.cardBackground, in: Capsule())
+                    }
+                    .accessibilityLabel(language.text("license.language"))
+                }
+
+                Spacer(minLength: 12)
+
+                Image("GameXLogo")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 76, height: 76)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(AppTheme.silver.opacity(0.22), lineWidth: 1)
+                    }
+                    .shadow(color: AppTheme.neonGlow, radius: 16, y: 4)
+                    .accessibilityLabel("GameX")
+
+                VStack(spacing: 9) {
+                    Text(language.text("license.title"))
                         .font(.largeTitle.bold())
-                    Text("Enter your license key to continue.")
+                        .foregroundStyle(.white)
+                    Text(language.text("license.subtitle"))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.mutedText)
                         .multilineTextAlignment(.center)
                 }
-                TextField("3105-...", text: $licenseKey)
+
+                TextField("", text: $licenseKey, prompt: Text(language.text("license.placeholder")).foregroundColor(AppTheme.mutedText))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .font(.system(.body, design: .monospaced))
-                    .padding(15)
-                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(.white)
+                    .padding(16)
+                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14)
+                            .strokeBorder(AppTheme.silver.opacity(0.18), lineWidth: 1)
+                    }
                     .textFieldStyle(.plain)
-                if let message = manager.message {
+
+                if let message = localizedMessage {
                     Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.orange)
                         .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12)
+                                .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
+                        }
                 }
+
                 Button {
                     Task {
                         if licenseKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -457,22 +521,25 @@ private struct LicenseActivationView: View {
                         }
                     }
                 } label: {
-                    HStack {
-                        if manager.isBusy { ProgressView().tint(.black) }
-                        Text(manager.isBusy ? "Checking..." : "Activate license")
+                    HStack(spacing: 9) {
+                        if manager.isBusy { ProgressView().tint(AppTheme.pageBackground) }
+                        Text(manager.isBusy ? language.text("license.checking") : language.text("license.activate"))
                             .fontWeight(.semibold)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-                    .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 12))
-                    .foregroundStyle(.black)
+                    .padding(.vertical, 16)
+                    .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 14))
+                    .foregroundStyle(AppTheme.pageBackground)
                 }
                 .disabled(manager.isBusy)
-                Text("An internet connection is required for activation and validation.")
+                .opacity(manager.isBusy ? 0.72 : 1)
+
+                Text(language.text("license.network"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.mutedText)
                     .multilineTextAlignment(.center)
-                Spacer()
+
+                Spacer(minLength: 12)
             }
             .padding(24)
             .frame(maxWidth: 440)
