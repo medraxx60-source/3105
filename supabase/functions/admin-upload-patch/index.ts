@@ -1,0 +1,139 @@
+import { decodePatchEnvelope, toBase64, toHex } from "../_shared/patch-envelope.ts";
+
+const ADMIN_ID = "762294a1-273c-4d43-9595-2c27d39c0d84";
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Cache-Control": "no-store",
+};
+const reply = (status: number, body: unknown) => Response.json(body, { status, headers: cors });
+
+async function sha256(data: Uint8Array): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+}
+function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+function decodeUUID(value: string): string | null {
+  const normalized = value.toUpperCase();
+  return /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/.test(normalized)
+    ? normalized
+    : null;
+}
+
+async function unlockContentKey(
+  envelope: ReturnType<typeof decodePatchEnvelope>,
+  password: string,
+): Promise<Uint8Array> {
+  if (!envelope.isPasswordProtected ||
+      envelope.schemaVersion < 1 || envelope.schemaVersion > 3 ||
+      !envelope.kdfSalt || envelope.kdfSalt.length !== 16 ||
+      !envelope.kdfIterations || envelope.kdfIterations < 10000 ||
+      envelope.kdfIterations > 2000000 ||
+      !envelope.wrappedContentKey || envelope.wrappedContentKey.length < 28) {
+    throw new Error("invalid_envelope");
+  }
+  const uuid = decodeUUID(envelope.packageID);
+  if (!uuid) throw new Error("invalid_package_id");
+  const passwordBytes = new TextEncoder().encode(password);
+  if (!passwordBytes.length || passwordBytes.length > 1024) throw new Error("invalid_password");
+  const material = await crypto.subtle.importKey("raw", passwordBytes, "PBKDF2", false, ["deriveBits"]);
+  const wrappingKey = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: envelope.kdfSalt, iterations: envelope.kdfIterations },
+    material,
+    256,
+  ));
+  const key = await crypto.subtle.importKey("raw", wrappingKey, "AES-GCM", false, ["decrypt"]);
+  const aadVersion = envelope.keyAADVersion ?? envelope.schemaVersion;
+  const keyAAD = new TextEncoder().encode("3105PATCH/v" + aadVersion + "/key/" + uuid);
+  const wrapped = envelope.wrappedContentKey;
+  const contentKey = new Uint8Array(await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: wrapped.subarray(0, 12), additionalData: keyAAD, tagLength: 128 },
+    key,
+    wrapped.subarray(12),
+  ));
+  if (contentKey.length !== 32 || !equalBytes(await sha256(contentKey), envelope.keyFingerprint)) {
+    throw new Error("key_fingerprint_mismatch");
+  }
+  const contentCryptoKey = await crypto.subtle.importKey("raw", contentKey, "AES-GCM", false, ["decrypt"]);
+  const payloadAAD = new TextEncoder().encode(
+    "3105PATCH/v" + envelope.schemaVersion + "/payload/" + uuid,
+  );
+  const payload = envelope.encryptedPayload;
+  await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: payload.subarray(0, 12), additionalData: payloadAAD, tagLength: 128 },
+    contentCryptoKey,
+    payload.subarray(12),
+  );
+  return contentKey;
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "POST") return reply(405, { error: "method_not_allowed" });
+
+  const authorization = request.headers.get("authorization") ?? "";
+  if (!/^Bearer [^\s]+$/i.test(authorization)) return reply(401, { error: "unauthorized" });
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !service) return reply(503, { error: "unavailable" });
+
+  try {
+    const auth = await fetch(url + "/auth/v1/user", {
+      headers: { apikey: anon, authorization },
+    });
+    if (!auth.ok) return reply(401, { error: "unauthorized" });
+    const user = await auth.json();
+    if (user?.id !== ADMIN_ID) return reply(403, { error: "forbidden" });
+
+    const form = await request.formData();
+    const file = form.get("file");
+    const password = form.get("password");
+    if (!(file instanceof File) || typeof password !== "string" ||
+        !file.name.toLowerCase().endsWith(".3105")) {
+      return reply(400, { error: "invalid_upload" });
+    }
+    if (file.size < 40 || file.size > 5 * 1024 * 1024) {
+      return reply(413, { error: "package_size_limit" });
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const envelope = decodePatchEnvelope(bytes);
+    const packageID = decodeUUID(envelope.packageID);
+    if (!packageID) return reply(400, { error: "invalid_package_id" });
+
+    let contentKey: Uint8Array;
+    try {
+      contentKey = await unlockContentKey(envelope, password);
+    } catch {
+      return reply(400, { error: "package_password_or_integrity_invalid" });
+    }
+
+    const row = {
+      package_id: packageID,
+      filename: file.name,
+      schema_version: envelope.schemaVersion,
+      key_fingerprint: toHex(envelope.keyFingerprint),
+      package_data_base64: toBase64(bytes),
+      content_key_base64: toBase64(contentKey),
+      is_active: true,
+      uploaded_by: user.id,
+    };
+    const result = await fetch(url + "/rest/v1/licensed_patch_packages", {
+      method: "POST",
+      headers: {
+        apikey: service,
+        authorization: "Bearer " + service,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify(row),
+    });
+    if (result.status === 409) return reply(409, { error: "package_already_registered" });
+    if (!result.ok) return reply(503, { error: "registration_failed" });
+    return reply(201, { package_id: packageID, filename: file.name, registered: true });
+  } catch {
+    return reply(400, { error: "invalid_package_or_request" });
+  }
+});
