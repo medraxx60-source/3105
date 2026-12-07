@@ -49,6 +49,7 @@ button:disabled{opacity:.6;cursor:wait}
 <main id="panel" hidden>
 <button id="logout">Sair</button>
 <form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label></div></form>
+<form id="upload-package"><h2>Publicar arquivo .3105</h2><p>O pacote continua criptografado. A senha é usada somente para validar o arquivo e cadastrar a chave de conteúdo; ela não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha atual do pacote <input name="password" type="password" autocomplete="off" required></label><button>Publicar para licenças válidas</button></form>
 <section><h2>Licenças</h2><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
 </main>
 <script type="module">
@@ -131,6 +132,36 @@ el('logout').onclick=()=>action(el('logout'),async()=>{
   const response=await fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey,Authorization:'Bearer '+session}});
   if(!response.ok)status('Sessão removida desta página. O servidor recusou o encerramento.');
 });
+el('upload-package').onsubmit=event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  const fields=new FormData(form);
+  form.elements.password.value='';
+  action(event.submitter,async()=>{
+    let response;
+    try{
+      response=await fetch(url+'/functions/v1/admin-upload-patch',{
+        method:'POST',
+        headers:{apikey,Authorization:'Bearer '+token},
+        body:fields
+      });
+    }catch(error){throw Error('Não foi possível enviar o pacote. Verifique sua internet e tente novamente.');}
+    const result=await response.json().catch(()=>null);
+    if(!response.ok){
+      const messages={
+        package_password_or_integrity_invalid:'A senha não abriu este pacote ou a integridade falhou. Nada foi cadastrado.',
+        package_already_registered:'Este pacote já está cadastrado.',
+        forbidden:'Acesso administrativo necessário.',
+        unauthorized:'Sessão inválida. Entre novamente.',
+        package_size_limit:'O pacote excede o limite permitido.',
+        invalid_upload:'Selecione um arquivo .3105 e informe a senha do pacote.'
+      };
+      throw Error(messages[result?.error]||'Falha ao publicar o pacote (HTTP '+response.status+').');
+    }
+    form.reset();
+    status('Pacote '+result.filename+' publicado para licenças válidas.');
+  });
+};
 el('issue').onsubmit=event=>{
   event.preventDefault();const fields=new FormData(event.currentTarget);
   action(event.submitter,async()=>{
