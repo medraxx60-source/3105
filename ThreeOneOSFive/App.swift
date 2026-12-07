@@ -196,14 +196,19 @@ class AppState: ObservableObject {
 
 // MARK: - Online license validation
 
+enum LicenseServiceConfiguration {
+    static let baseURL = URL(string: "https://tiaogsfbvxyzfpkvchhs.supabase.co")!
+    static let publishableKey = "sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH"
+}
+
 @MainActor
 final class LicenseManager: ObservableObject {
     @Published private(set) var isLicensed = false
     @Published private(set) var isBusy = false
     @Published private(set) var message: String?
 
-    private let projectURL = URL(string: "https://tiaogsfbvxyzfpkvchhs.supabase.co/functions/v1/check-license")!
-    private let publishableKey = "sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH"
+    private let projectURL = LicenseServiceConfiguration.baseURL.appendingPathComponent("functions/v1/check-license")
+    private let publishableKey = LicenseServiceConfiguration.publishableKey
 
     func checkOnLaunch() async {
         guard !isBusy else { return }
@@ -304,7 +309,7 @@ private struct LicenseCheckResponse: Decodable {
     let expires_at: String?
 }
 
-private enum LicenseSecureStore {
+enum LicenseSecureStore {
     private static let service = "com.apple.mobile.MobileHouseArrest.license"
     private static let account = "device-token"
     private static let licenseAccount = "license-id"
