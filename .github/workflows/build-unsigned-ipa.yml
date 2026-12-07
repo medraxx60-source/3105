@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - teste/ipa-mais-recente
+      - teste/integracao-licencas
 
 permissions:
   contents: read
