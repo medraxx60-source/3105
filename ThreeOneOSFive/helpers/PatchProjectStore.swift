@@ -36,6 +36,7 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private var pendingUnlock: PendingUnlock?
+    private var lastLicensedSyncAt: Date?
 
     init() {
         isBusy = true
@@ -49,9 +50,78 @@ final class PatchProjectStore: ObservableObject {
         items = PatchProjectLibrary.load()
     }
 
+    func syncLicensedPackages() {
+        guard !isBusy else { return }
+        guard let licenseID = try? LicenseSecureStore.loadLicenseID(),
+              let deviceToken = try? LicenseSecureStore.deviceToken() else { return }
+        if let lastLicensedSyncAt,
+           Date().timeIntervalSince(lastLicensedSyncAt) < 60 {
+            return
+        }
+        lastLicensedSyncAt = Date()
+        isBusy = true
+
+        Task.detached(priority: .utility) { [weak self] in
+            do {
+                let summaries = try await LicensedPackageDeliveryClient.fetch(
+                    licenseID: licenseID,
+                    deviceToken: deviceToken
+                )
+                for listed in summaries {
+                    guard let packageID = UUID(uuidString: listed.package_id) else { continue }
+                    let response = try await LicensedPackageDeliveryClient.fetch(
+                        licenseID: licenseID,
+                        deviceToken: deviceToken,
+                        packageID: packageID.uuidString
+                    )
+                    guard let delivered = response.first,
+                          let packageData = delivered.package_data_base64.flatMap(Data.init(base64Encoded:)),
+                          let contentKey = delivered.content_key_base64.flatMap(Data.init(base64Encoded:)) else {
+                        continue
+                    }
+                    let summary = try PatchPackageCodec.inspect(packageData)
+                    let fingerprint = summary.keyFingerprint
+                        .map { String(format: "%02x", $0) }
+                        .joined()
+                    guard summary.packageID == packageID,
+                          fingerprint == listed.key_fingerprint.lowercased(),
+                          fingerprint == delivered.key_fingerprint.lowercased(),
+                          contentKey.count == 32 else {
+                        throw PatchPackageError.invalidPasswordOrCorruptedPackage
+                    }
+                    let decoded = try PatchPackageCodec.decode(packageData, contentKey: contentKey)
+                    let existingURL = await self?.existingPackageURL(for: packageID)
+                    if let existingURL,
+                       (try? Data(contentsOf: existingURL)) == packageData {
+                        try PatchKeyStore.store(contentKey, for: summary)
+                        continue
+                    }
+                    try PatchKeyStore.store(contentKey, for: summary)
+                    do {
+                        try PatchProjectLibrary.installImportedPackage(
+                            data: packageData,
+                            decoded: decoded,
+                            summary: summary,
+                            existingURL: existingURL
+                        )
+                    } catch {
+                        try? PatchKeyStore.delete(for: summary)
+                        throw error
+                    }
+                }
+                await self?.finishLicensedPackageSync()
+            } catch {
+                log("patch: licensed package sync failed")
+                await self?.finishLicensedPackageSync()
+            }
+        }
+    }
+
+
     private func finishInitialLoad(_ loadedItems: [PatchLibraryItem]) {
         items = loadedItems
         isBusy = false
+        syncLicensedPackages()
     }
 
     func create(project: PatchProject, password: String?) {
@@ -412,6 +482,11 @@ final class PatchProjectStore: ObservableObject {
         unlockErrorKey = nil
     }
 
+    private func finishLicensedPackageSync() {
+        items = PatchProjectLibrary.load()
+        isBusy = false
+    }
+
     private func finishOperation(successMessageKey: String) {
         reload()
         isBusy = false
@@ -442,3 +517,43 @@ final class PatchProjectStore: ObservableObject {
         )
     }
 }
+private struct LicensedPatchDeliveryRecord: Decodable {
+    let package_id: String
+    let filename: String?
+    let schema_version: Int?
+    let key_fingerprint: String
+    let package_data_base64: String?
+    let content_key_base64: String?
+}
+
+private struct LicensedPatchDeliveryResponse: Decodable {
+    let packages: [LicensedPatchDeliveryRecord]
+}
+
+private enum LicensedPackageDeliveryClient {
+    static func fetch(
+        licenseID: String,
+        deviceToken: String,
+        packageID: String? = nil
+    ) async throws -> [LicensedPatchDeliveryRecord] {
+        let endpoint = LicenseServiceConfiguration.baseURL
+            .appendingPathComponent("functions/v1/licensed-patches")
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(
+            LicenseServiceConfiguration.publishableKey,
+            forHTTPHeaderField: "apikey"
+        )
+        var body = ["license_id": licenseID, "device_token": deviceToken]
+        if let packageID { body["package_id"] = packageID }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw PatchPackageError.remoteImportFailed
+        }
+        return try JSONDecoder().decode(LicensedPatchDeliveryResponse.self, from: data).packages
+    }
+}
+
