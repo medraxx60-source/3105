@@ -332,7 +332,7 @@ struct PatchProjectsView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 HStack(spacing: 10) {
                     Image(systemName: "key.fill")
-                        .foregroundStyle(Color(red: 0.68, green: 0.24, blue: 0.96))
+                        .foregroundStyle(AppTheme.accent)
                     Text("Key")
                         .foregroundStyle(.secondary)
                     Spacer()
