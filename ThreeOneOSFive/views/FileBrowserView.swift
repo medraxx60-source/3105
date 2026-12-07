@@ -1671,7 +1671,7 @@ private struct FilePasteBar: View {
             Button(language.text("common.cancel"), action: onCancel)
                 .buttonStyle(.borderless)
             Button(language.text("browser.paste"), action: onPaste)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(GameXPrimaryButtonStyle())
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)

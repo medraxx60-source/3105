@@ -485,7 +485,7 @@ private struct WallpaperPackageDetailView: View {
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(GameXPrimaryButtonStyle())
                 .disabled(!canInstall)
             } footer: {
                 Text(language.text("wallpaper.after_apply_guide"))

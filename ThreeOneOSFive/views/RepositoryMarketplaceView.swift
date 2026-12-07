@@ -717,7 +717,7 @@ struct RepositoryPackageDetailView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(GameXPrimaryButtonStyle())
         .controlSize(.regular)
         .disabled(
             compatibility != .compatible

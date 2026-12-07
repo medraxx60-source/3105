@@ -289,7 +289,7 @@ struct CleanerView: View {
             HStack(spacing: 8) {
                 if isCleaning {
                     ProgressView()
-                        .tint(.white)
+                        .tint(AppTheme.pageBackground)
                 } else {
                     Image(systemName: "trash")
                 }
@@ -302,7 +302,7 @@ struct CleanerView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(GameXPrimaryButtonStyle())
         .disabled(selectedBundleIDs.isEmpty || isBusy)
         .padding(.vertical, 4)
     }

@@ -2,12 +2,12 @@ import SwiftUI
 
 enum AppTheme {
     // Premium graphite interface with restrained neon-lime accents.
-    static let accent = Color(red: 0.66, green: 1.00, blue: 0.00)
+    static let accent = Color(red: 0.77647, green: 1.00, blue: 0.00) // #C6FF00
     static let silver = Color(red: 0.78, green: 0.80, blue: 0.83)
-    static let pageBackground = Color(red: 0.025, green: 0.030, blue: 0.035)
-    static let consoleBackground = Color(red: 0.055, green: 0.065, blue: 0.075)
-    static let cardBackground = Color(red: 0.085, green: 0.095, blue: 0.105)
-    static let elevatedCardBackground = Color(red: 0.115, green: 0.125, blue: 0.135)
+    static let pageBackground = Color(red: 0.04314, green: 0.05882, blue: 0.07843) // #0B0F14
+    static let consoleBackground = Color(red: 0.07451, green: 0.09804, blue: 0.12549) // #131920
+    static let cardBackground = Color(red: 0.10588, green: 0.12549, blue: 0.16078) // #1B2029
+    static let elevatedCardBackground = Color(red: 0.16471, green: 0.18431, blue: 0.21176) // #2A2F36
     static let mutedText = Color(red: 0.62, green: 0.66, blue: 0.70)
     static let neonGlow = accent.opacity(0.16)
     static let pageInset: CGFloat = 16
@@ -22,6 +22,40 @@ enum AppTheme {
     static let contentCardCornerRadius: CGFloat = 20
     static let contentCardInset: CGFloat = 16
     static let contentCardPadding: CGFloat = 16
+}
+
+struct GameXPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(AppTheme.pageBackground)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .frame(minHeight: 48)
+            .background(AppTheme.accent, in: Capsule())
+            .overlay(Capsule().strokeBorder(AppTheme.accent, lineWidth: 1))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.78 : 1) : 0.48)
+            .contentShape(Capsule())
+    }
+}
+
+struct GameXSecondaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.white)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .frame(minHeight: 48)
+            .background(AppTheme.cardBackground, in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(AppTheme.accent.opacity(0.55), lineWidth: 1)
+            }
+            .opacity(isEnabled ? (configuration.isPressed ? 0.76 : 1) : 0.48)
+            .contentShape(Capsule())
+    }
 }
 
 struct AppCardBorder: View {

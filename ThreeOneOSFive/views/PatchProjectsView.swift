@@ -111,10 +111,10 @@ struct PatchProjectsView: View {
                     } label: {
                         Image(systemName: "plus")
                             .font(.system(size: 21, weight: .medium))
-                            .foregroundStyle(Color.red)
+                            .foregroundStyle(AppTheme.accent)
                             .frame(width: 52, height: 42)
-                            .background(Color.black.opacity(0.18), in: Capsule())
-                            .overlay(Capsule().stroke(Color.white.opacity(0.09), lineWidth: 1))
+                            .background(AppTheme.cardBackground, in: Capsule())
+                            .overlay(Capsule().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
                     }
                     .disabled(store.isBusy || isImportingWallpapers)
                     .accessibilityLabel("Import .3105")
@@ -323,11 +323,11 @@ struct PatchProjectsView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 9) {
                 Image(systemName: "shield.lefthalf.filled")
-                    .foregroundStyle(Color(red: 0.68, green: 0.24, blue: 0.96))
+                    .foregroundStyle(AppTheme.accent)
                 Text("DEVICE STATUS")
                     .font(.caption.weight(.bold))
                     .tracking(2)
-                    .foregroundStyle(Color(red: 0.72, green: 0.27, blue: 1.0))
+                    .foregroundStyle(AppTheme.accent)
             }
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 HStack(spacing: 10) {
@@ -345,10 +345,10 @@ struct PatchProjectsView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(red: 0.08, green: 0.04, blue: 0.12), in: RoundedRectangle(cornerRadius: 16))
+        .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16))
         .overlay {
             RoundedRectangle(cornerRadius: 16)
-                .stroke(Color(red: 0.36, green: 0.14, blue: 0.52).opacity(0.75), lineWidth: 1)
+                .stroke(AppTheme.accent.opacity(0.55), lineWidth: 1)
         }
     }
 
@@ -505,7 +505,7 @@ struct PatchProjectsView: View {
                     )
                 )
                 .labelsHidden()
-                .tint(Color(red: 0.96, green: 0.16, blue: 0.20))
+                .tint(AppTheme.accent)
                 .disabled(item.isLocked || store.isBusy)
                 .accessibilityLabel("Activate \(item.project?.name ?? "3105 package")")
             }
@@ -516,7 +516,7 @@ struct PatchProjectsView: View {
 
     private func packageRowContent(_ item: PatchLibraryItem) -> some View {
         HStack(spacing: 12) {
-            AppRowIcon(systemName: item.isLocked ? "lock.doc.fill" : "shippingbox.fill", tint: .red)
+            AppRowIcon(systemName: item.isLocked ? "lock.doc.fill" : "shippingbox.fill", tint: AppTheme.accent)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.project?.name ?? language.text("patch.locked_project"))
                     .font(.body.weight(.semibold))

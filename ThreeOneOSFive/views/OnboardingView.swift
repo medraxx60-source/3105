@@ -396,7 +396,7 @@ struct OnboardingView: View {
                 Label(language.text("common.back"), systemImage: "chevron.left")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(GameXSecondaryButtonStyle())
             .controlSize(.large)
         }
 
@@ -417,7 +417,7 @@ struct OnboardingView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(GameXPrimaryButtonStyle())
         .controlSize(.large)
     }
 

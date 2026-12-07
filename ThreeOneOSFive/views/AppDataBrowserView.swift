@@ -265,7 +265,7 @@ struct AppDataBrowserView: View {
                 .multilineTextAlignment(.center)
                 .padding()
             Button(language.text("browser.retry")) { reload() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(GameXPrimaryButtonStyle())
         }
         .padding()
     }
