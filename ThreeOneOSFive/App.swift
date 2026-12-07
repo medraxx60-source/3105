@@ -280,7 +280,7 @@ final class LicenseManager: ObservableObject {
                 try? LicenseSecureStore.deleteLicenseID()
             case "expired":
                 message = "This license has expired."
-                UserDefaults.standard.removeObject(forKey: licenseIDKey)
+                try? LicenseSecureStore.deleteLicenseID()
             case "device_mismatch":
                 message = "This license is already linked to another device."
             case "invalid":
