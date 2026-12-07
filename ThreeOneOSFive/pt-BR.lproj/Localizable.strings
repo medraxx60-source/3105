@@ -38,3 +38,11 @@
 "patch.password" = "Senha";
 "patch.password_once_message" = "Após desbloquear com sucesso, este dispositivo memoriza a chave do conteúdo — não a senha.";
 "patch.password_repo_contact" = "Este repositório não compartilha a senha. Entre em contato com %@ para obtê-la. Depois de desbloquear, o dispositivo memoriza somente a chave do conteúdo — não a senha.";
+
+"device_status.title" = "Status do dispositivo";
+"device_status.ios" = "iOS";
+"device_status.device" = "Dispositivo";
+"device_status.support" = "Compatibilidade";
+"device_status.supported" = "Compatível";
+"device_status.unsupported" = "Não compatível";
+"device_status.key" = "Chave";

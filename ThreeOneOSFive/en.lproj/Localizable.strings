@@ -684,3 +684,11 @@
 "license.error.invalid" = "The license is invalid or cannot be used on this device.";
 "license.error.status" = "Could not validate the license (%lld). Please try again.";
 "license.error.connection" = "Could not connect to the license server. Check your internet connection and try again.";
+
+"device_status.title" = "Device Status";
+"device_status.ios" = "iOS";
+"device_status.device" = "Device";
+"device_status.support" = "Support";
+"device_status.supported" = "Supported";
+"device_status.unsupported" = "Unsupported";
+"device_status.key" = "Key";

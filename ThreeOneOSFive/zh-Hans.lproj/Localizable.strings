@@ -684,3 +684,11 @@
 "license.error.invalid" = "许可证无效或无法在此设备上使用。";
 "license.error.status" = "无法验证许可证（%lld）。请重试。";
 "license.error.connection" = "无法连接到许可证服务器。请检查网络连接后重试。";
+
+"device_status.title" = "设备状态";
+"device_status.ios" = "iOS";
+"device_status.device" = "设备";
+"device_status.support" = "支持";
+"device_status.supported" = "受支持";
+"device_status.unsupported" = "不支持";
+"device_status.key" = "密钥";

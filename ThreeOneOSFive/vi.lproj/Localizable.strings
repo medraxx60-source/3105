@@ -684,3 +684,11 @@
 "license.error.invalid" = "Giấy phép không hợp lệ hoặc không thể dùng trên thiết bị này.";
 "license.error.status" = "Không thể xác thực giấy phép (%lld). Vui lòng thử lại.";
 "license.error.connection" = "Không thể kết nối máy chủ giấy phép. Hãy kiểm tra internet và thử lại.";
+
+"device_status.title" = "Trạng thái thiết bị";
+"device_status.ios" = "iOS";
+"device_status.device" = "Thiết bị";
+"device_status.support" = "Hỗ trợ";
+"device_status.supported" = "Được hỗ trợ";
+"device_status.unsupported" = "Không được hỗ trợ";
+"device_status.key" = "Khóa";

@@ -319,27 +319,57 @@ struct PatchProjectsView: View {
         .padding(.vertical, 4)
     }
 
+    private var currentDeviceIsSupported: Bool {
+        let version = AppInfo.versionTuple
+        return ExploitSupportPolicy.isSupported(
+            major: version.major,
+            minor: version.minor,
+            patch: version.patch,
+            build: AppInfo.osBuild
+        )
+    }
+
     private var deviceStatusCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 9) {
                 Image(systemName: "shield.lefthalf.filled")
                     .foregroundStyle(AppTheme.accent)
-                Text("DEVICE STATUS")
+                Text(language.text("device_status.title").uppercased())
                     .font(.caption.weight(.bold))
                     .tracking(2)
                     .foregroundStyle(AppTheme.accent)
             }
+
+            deviceStatusRow(
+                icon: "apple.logo",
+                label: language.text("device_status.ios"),
+                value: AppInfo.osVersion,
+                iconColor: .white
+            )
+            deviceStatusRow(
+                icon: "iphone",
+                label: language.text("device_status.device"),
+                value: AppInfo.displayMachineName,
+                iconColor: .white
+            )
+            deviceStatusRow(
+                icon: "checkmark.seal.fill",
+                label: language.text("device_status.support"),
+                value: language.text(
+                    currentDeviceIsSupported
+                        ? "device_status.supported"
+                        : "device_status.unsupported"
+                ).uppercased(),
+                iconColor: currentDeviceIsSupported ? AppTheme.accent : .orange,
+                valueColor: currentDeviceIsSupported ? AppTheme.accent : .orange
+            )
+
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                HStack(spacing: 10) {
-                    Image(systemName: "key.fill")
-                        .foregroundStyle(AppTheme.accent)
-                    Text("Key")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(licenseStatusText(at: context.date))
-                        .font(.system(.subheadline, design: .rounded).weight(.bold).monospacedDigit())
-                        .foregroundStyle(.white)
-                }
+                deviceStatusRow(
+                    icon: "key.fill",
+                    label: language.text("device_status.key"),
+                    value: licenseStatusText(at: context.date)
+                )
             }
         }
         .padding(.horizontal, 16)
@@ -349,6 +379,32 @@ struct PatchProjectsView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 16)
                 .stroke(AppTheme.accent.opacity(0.55), lineWidth: 1)
+        }
+    }
+
+    private func deviceStatusRow(
+        icon: String,
+        label: String,
+        value: String,
+        iconColor: Color = AppTheme.accent,
+        valueColor: Color = .white
+    ) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(iconColor)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(AppTheme.mutedText)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
+                .foregroundStyle(valueColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .multilineTextAlignment(.trailing)
         }
     }
 
