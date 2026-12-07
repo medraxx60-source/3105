@@ -43,11 +43,7 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if horizontalSizeClass == .regular {
-                regularLayout
-            } else {
-                compactLayout
-            }
+            sectionContent(.installed)
         }
         .tint(AppTheme.accent)
         .preferredColorScheme(.dark)
