@@ -14,9 +14,12 @@ Deno.serve(async (request: Request) => {
     const body = (() => { try { return JSON.parse(text); } catch { return null; } })();
     const device = body?.device_token;
     const licenseID = body?.license_id;
+    const packageID = body?.package_id;
     if (typeof device !== "string" || !/^[a-f0-9]{64}$/.test(device) ||
         typeof licenseID !== "string" ||
-        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(licenseID)) {
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(licenseID) ||
+        (packageID !== undefined && (typeof packageID !== "string" ||
+          !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(packageID)))) {
       return reply(400, { error: "invalid_request" });
     }
     const url = Deno.env.get("SUPABASE_URL");
@@ -38,8 +41,18 @@ Deno.serve(async (request: Request) => {
       return reply(403, { error: state?.status || "invalid_license" });
     }
 
+    const fields = packageID
+      ? "package_id,filename,schema_version,key_fingerprint,package_data_base64,content_key_base64"
+      : "package_id,filename,schema_version,key_fingerprint";
+    const params = new URLSearchParams({
+      select: fields,
+      is_active: "eq.true",
+      order: "created_at.desc",
+      limit: packageID ? "1" : "100",
+    });
+    if (packageID) params.set("package_id", "eq." + packageID);
     const packagesResponse = await fetch(
-      url + "/rest/v1/licensed_patch_packages?select=package_id,filename,schema_version,key_fingerprint,package_data_base64,content_key_base64&is_active=eq.true&order=created_at.desc&limit=100",
+      url + "/rest/v1/licensed_patch_packages?" + params.toString(),
       { headers: { apikey: service, authorization: "Bearer " + service } },
     );
     if (!packagesResponse.ok) return reply(503, { error: "unavailable" });
