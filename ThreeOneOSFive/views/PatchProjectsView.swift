@@ -32,6 +32,7 @@ struct PatchProjectsView: View {
     @State private var simulatedWallpaperDetailGate = OneShotPresentationGate()
     @State private var showStaticResources = false
     @State private var pendingPackageToggle: PendingPackageToggle?
+    @State private var applyingPackageToggle: PendingPackageToggle?
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
 
@@ -153,6 +154,9 @@ struct PatchProjectsView: View {
             .background(AppTheme.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
             .onAppear { store.syncLicensedPackages() }
+            .onChange(of: store.isBusy) { isBusy in
+                if !isBusy { applyingPackageToggle = nil }
+            }
             .confirmationDialog(
                 pendingPackageToggle?.shouldApply == true ? "Activate .3105 package?" : "Deactivate .3105 package?",
                 isPresented: Binding(
@@ -360,10 +364,12 @@ struct PatchProjectsView: View {
     }
 
     private func applyPendingPackageToggle() {
-        guard let pendingPackageToggle,
-              let item = store.items.first(where: { $0.id == pendingPackageToggle.packageID }) else { return }
-        store.setApplied(pendingPackageToggle.shouldApply, for: item)
-        self.pendingPackageToggle = nil
+        guard let operation = pendingPackageToggle,
+              let item = store.items.first(where: { $0.id == operation.packageID }) else { return }
+        pendingPackageToggle = nil
+        applyingPackageToggle = operation
+        store.setApplied(operation.shouldApply, for: item)
+        if !store.isBusy { applyingPackageToggle = nil }
     }
 
     private var cleanerRow: some View {
@@ -473,17 +479,36 @@ struct PatchProjectsView: View {
                 .buttonStyle(.plain)
             }
 
-            Toggle(
-                item.project?.name ?? language.text("patch.locked_project"),
-                isOn: Binding(
-                    get: { DevicePatchService.latestReceipt(projectID: item.id) != nil },
-                    set: { pendingPackageToggle = PendingPackageToggle(packageID: item.id, shouldApply: $0) }
+            if let operation = applyingPackageToggle,
+               operation.packageID == item.id,
+               store.isBusy {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(language.text(operation.shouldApply ? "patch.apply" : "patch.restore"))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.trailing)
+                }
+                .frame(width: 112, alignment: .trailing)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(language.text(
+                    operation.shouldApply ? "patch.apply" : "patch.restore"
+                ))
+            } else {
+                Toggle(
+                    item.project?.name ?? language.text("patch.locked_project"),
+                    isOn: Binding(
+                        get: { DevicePatchService.latestReceipt(projectID: item.id) != nil },
+                        set: { pendingPackageToggle = PendingPackageToggle(packageID: item.id, shouldApply: $0) }
+                    )
                 )
-            )
-            .labelsHidden()
-            .tint(Color(red: 0.96, green: 0.16, blue: 0.20))
-            .disabled(item.isLocked || store.isBusy)
-            .accessibilityLabel("Activate \\(item.project?.name ?? "3105 package")")
+                .labelsHidden()
+                .tint(Color(red: 0.96, green: 0.16, blue: 0.20))
+                .disabled(item.isLocked || store.isBusy)
+                .accessibilityLabel("Activate \\(item.project?.name ?? "3105 package")")
+            }
         }
         .padding(.vertical, 8)
         .listRowBackground(AppTheme.cardBackground)
