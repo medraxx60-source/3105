@@ -110,18 +110,26 @@ final class PatchProjectStore: ObservableObject {
 
         Task.detached(priority: .utility) { [weak self] in
             do {
-                let summaries = try await LicensedPackageDeliveryClient.fetch(
+                let delivery = try await LicensedPackageDeliveryClient.fetch(
                     licenseID: licenseID,
                     deviceToken: deviceToken
                 )
-                for listed in summaries {
+                for rawID in delivery.revoked_package_ids ?? [] {
+                    guard let packageID = UUID(uuidString: rawID) else { continue }
+                    do {
+                        try await self?.removeRevokedPackage(packageID)
+                    } catch {
+                        log("patch: revoked package cleanup deferred")
+                    }
+                }
+                for listed in delivery.packages {
                     guard let packageID = UUID(uuidString: listed.package_id) else { continue }
                     let response = try await LicensedPackageDeliveryClient.fetch(
                         licenseID: licenseID,
                         deviceToken: deviceToken,
                         packageID: packageID.uuidString
                     )
-                    guard let delivered = response.first,
+                    guard let delivered = response.packages.first,
                           let packageDataValue = delivered.package_data_base64,
                           let contentKeyValue = delivered.content_key_base64,
                           let packageData = Data(base64Encoded: packageDataValue),
@@ -471,6 +479,14 @@ final class PatchProjectStore: ObservableObject {
         items.first(where: { $0.id == packageID })?.packageURL
     }
 
+    private func removeRevokedPackage(_ packageID: UUID) throws {
+        guard let item = items.first(where: { $0.id == packageID }) else { return }
+        if let receipt = DevicePatchService.latestReceipt(projectID: packageID) {
+            try DevicePatchService.restore(receipt: receipt)
+        }
+        try PatchProjectLibrary.delete(item)
+    }
+
     private nonisolated static func persistImportedPackage(
         data: Data,
         summary: PatchPackageSummary,
@@ -577,6 +593,7 @@ private struct LicensedPatchDeliveryRecord: Decodable {
 
 private struct LicensedPatchDeliveryResponse: Decodable {
     let packages: [LicensedPatchDeliveryRecord]
+    let revoked_package_ids: [String]?
 }
 
 private enum LicensedPackageDeliveryClient {
@@ -584,7 +601,7 @@ private enum LicensedPackageDeliveryClient {
         licenseID: String,
         deviceToken: String,
         packageID: String? = nil
-    ) async throws -> [LicensedPatchDeliveryRecord] {
+    ) async throws -> LicensedPatchDeliveryResponse {
         let endpoint = LicenseServiceConfiguration.functionsURL
             .appendingPathComponent("licensed-patches")
         var request = URLRequest(url: endpoint)
@@ -602,7 +619,7 @@ private enum LicensedPackageDeliveryClient {
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw PatchPackageError.remoteImportFailed
         }
-        return try JSONDecoder().decode(LicensedPatchDeliveryResponse.self, from: data).packages
+        return try JSONDecoder().decode(LicensedPatchDeliveryResponse.self, from: data)
     }
 }
 
