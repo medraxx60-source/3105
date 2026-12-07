@@ -286,7 +286,7 @@ final class LicenseManager: ObservableObject {
             case "invalid":
                 message = "The license is invalid or cannot be used on this device."
                 if action == "validate" {
-                    UserDefaults.standard.removeObject(forKey: licenseIDKey)
+                    try? LicenseSecureStore.deleteLicenseID()
                 }
             default:
                 message = "Could not validate the license (\(http.statusCode)). Please try again."
