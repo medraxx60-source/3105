@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - feat/licensed-3105-key-delivery
       - teste/ipa-mais-recente
       - teste/integracao-licencas
 
