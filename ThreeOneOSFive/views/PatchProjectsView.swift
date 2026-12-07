@@ -182,6 +182,7 @@ struct PatchProjectsView: View {
             }
             .background(AppTheme.pageBackground)
             .navigationTitle(language.text("tab.installed"))
+            .onAppear { store.syncLicensedPackages() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
