@@ -75,8 +75,10 @@ final class PatchProjectStore: ObservableObject {
                         packageID: packageID.uuidString
                     )
                     guard let delivered = response.first,
-                          let packageData = delivered.package_data_base64.flatMap(Data.init(base64Encoded:)),
-                          let contentKey = delivered.content_key_base64.flatMap(Data.init(base64Encoded:)) else {
+                          let packageDataValue = delivered.package_data_base64,
+                          let contentKeyValue = delivered.content_key_base64,
+                          let packageData = Data(base64Encoded: packageDataValue),
+                          let contentKey = Data(base64Encoded: contentKeyValue) else {
                         continue
                     }
                     let summary = try PatchPackageCodec.inspect(packageData)
@@ -536,8 +538,8 @@ private enum LicensedPackageDeliveryClient {
         deviceToken: String,
         packageID: String? = nil
     ) async throws -> [LicensedPatchDeliveryRecord] {
-        let endpoint = LicenseServiceConfiguration.baseURL
-            .appendingPathComponent("functions/v1/licensed-patches")
+        let endpoint = LicenseServiceConfiguration.functionsURL
+            .appendingPathComponent("licensed-patches")
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = 60
