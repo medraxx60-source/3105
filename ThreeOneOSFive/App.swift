@@ -31,50 +31,50 @@ struct ThreeOneOSFiveApp: App {
                 if licenseManager.isLicensed {
                     ZStack {
                         ContentView()
-                    .environmentObject(appState)
-                    .environmentObject(patchDraftCoordinator)
-                    .environmentObject(fileOperationCoordinator)
-                    .environmentObject(patchStore)
-                    .environmentObject(repositoryStore)
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
-                    .opacity(showOnboarding ? 0 : 1)
-                    .allowsHitTesting(!showOnboarding)
+                            .environmentObject(appState)
+                            .environmentObject(patchDraftCoordinator)
+                            .environmentObject(fileOperationCoordinator)
+                            .environmentObject(patchStore)
+                            .environmentObject(repositoryStore)
+                            .environmentObject(licenseManager)
+                            .environment(\.appLanguage, language)
+                            .environment(\.locale, language.locale)
+                            .opacity(showOnboarding ? 0 : 1)
+                            .allowsHitTesting(!showOnboarding)
 
-                if showOnboarding {
-                    OnboardingView {
-                        OnboardingStore.markCompleted()
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
-                            showOnboarding = false
+                        if showOnboarding {
+                            OnboardingView {
+                                OnboardingStore.markCompleted()
+                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
+                                    showOnboarding = false
+                                }
+                                appState.detectSupport()
+                            }
+                            .environment(\.appLanguage, language)
+                            .environment(\.locale, language.locale)
+                            .transition(
+                                reduceMotion
+                                    ? .opacity
+                                    : .opacity.combined(with: .scale(scale: 0.98))
+                            )
+                            .zIndex(1)
                         }
+                    }
+                    .displayIdentityAttribution(isPresented: $showAttribution, enabled: !showOnboarding)
+                    .sheet(isPresented: $showAttribution) {
+                        DisplayAttributionSheet()
+                    }
+                    .onAppear {
+                        if !showOnboarding {
+                            appState.detectSupport()
+                        }
+                    }
+                    .onChange(of: scenePhase) { phase in
+                        guard phase == .active, !showOnboarding else { return }
                         appState.detectSupport()
                     }
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .opacity.combined(with: .scale(scale: 0.98))
-                    )
-                    .zIndex(1)
-                }
-            }
-            .displayIdentityAttribution(isPresented: $showAttribution, enabled: !showOnboarding)
-            .sheet(isPresented: $showAttribution) {
-                DisplayAttributionSheet()
-            }
-            .onAppear {
-                if !showOnboarding {
-                    appState.detectSupport()
-                }
-            }
-            .onChange(of: scenePhase) { phase in
-                guard phase == .active, !showOnboarding else { return }
-                appState.detectSupport()
-            }
-                        .onOpenURL { url in
-                            patchDraftCoordinator.presentImport(url)
-                        }
+                    .onOpenURL { url in
+                        patchDraftCoordinator.presentImport(url)
                     }
                 } else {
                     LicenseActivationView(manager: licenseManager)
