@@ -145,6 +145,24 @@ struct PatchProjectsView: View {
                                 .font(.subheadline.weight(.semibold))
                         }
                     }
+                    Menu {
+                        ForEach(["WhatsApp", "Discord"], id: \.self) { channel in
+                            if let raw = Bundle.main.object(forInfoDictionaryKey: "GamerX" + channel + "URL") as? String,
+                               let url = URL(string: raw), url.scheme == "https", url.host != nil {
+                                Link(channel, destination: url)
+                            } else {
+                                Button(channel + " · Em breve") {}.disabled(true)
+                            }
+                        }
+                    } label: {
+                        Label("Canais oficiais", systemImage: "bubble.left.and.bubble.right")
+                            .font(.footnote)
+                            .foregroundStyle(Color(white: 0.74))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
