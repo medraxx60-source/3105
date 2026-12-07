@@ -205,11 +205,11 @@ final class LicenseManager: ObservableObject {
 
     private let projectURL = URL(string: "https://tiaogsfbvxyzfpkvchhs.supabase.co/functions/v1/check-license")!
     private let publishableKey = "sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH"
-    private let licenseIDKey = "3105.license.id"
 
     func checkOnLaunch() async {
         guard !isBusy else { return }
-        guard let licenseID = UserDefaults.standard.string(forKey: licenseIDKey) else {
+        guard let storedLicenseID = try? LicenseSecureStore.loadLicenseID(),
+              let licenseID = storedLicenseID else {
             isLicensed = false
             return
         }
@@ -226,7 +226,8 @@ final class LicenseManager: ObservableObject {
     }
 
     func retryValidation() async {
-        guard let licenseID = UserDefaults.standard.string(forKey: licenseIDKey) else { return }
+        guard let storedLicenseID = try? LicenseSecureStore.loadLicenseID(),
+              let licenseID = storedLicenseID else { return }
         await send(action: "validate", licenseID: licenseID, key: nil)
     }
 
@@ -243,7 +244,6 @@ final class LicenseManager: ObservableObject {
             request.timeoutInterval = 20
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
-            request.setValue("Bearer \(publishableKey)", forHTTPHeaderField: "Authorization")
 
             var body: [String: String] = [
                 "action": action,
@@ -263,7 +263,7 @@ final class LicenseManager: ObservableObject {
             let result = (try? JSONDecoder().decode(LicenseCheckResponse.self, from: data))
             if http.statusCode == 200, result?.status == "active" {
                 if let returnedID = result?.license_id {
-                    UserDefaults.standard.set(returnedID, forKey: licenseIDKey)
+                    try? LicenseSecureStore.saveLicenseID(returnedID)
                 }
                 isLicensed = true
                 message = nil
@@ -274,7 +274,7 @@ final class LicenseManager: ObservableObject {
             switch result?.status {
             case "blocked":
                 message = "This license has been blocked. Contact support."
-                UserDefaults.standard.removeObject(forKey: licenseIDKey)
+                try? LicenseSecureStore.deleteLicenseID()
             case "expired":
                 message = "This license has expired."
                 UserDefaults.standard.removeObject(forKey: licenseIDKey)
@@ -304,6 +304,62 @@ private struct LicenseCheckResponse: Decodable {
 private enum LicenseSecureStore {
     private static let service = "com.apple.mobile.MobileHouseArrest.license"
     private static let account = "device-token"
+    private static let licenseAccount = "license-id"
+
+    static func loadLicenseID() throws -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: licenseAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess,
+              let data = result as? Data,
+              let value = String(data: data, encoding: .utf8) else {
+            throw LicenseStoreError.keychain
+        }
+        return value
+    }
+
+    static func saveLicenseID(_ value: String) throws {
+        guard UUID(uuidString: value) != nil,
+              let data = value.data(using: .utf8) else {
+            throw LicenseStoreError.keychain
+        }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: licenseAccount
+        ]
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecSuccess { return }
+        guard status == errSecItemNotFound else { throw LicenseStoreError.keychain }
+        var item = query
+        attributes.forEach { item[$0.key] = $0.value }
+        guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else {
+            throw LicenseStoreError.keychain
+        }
+    }
+
+    static func deleteLicenseID() throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: licenseAccount
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw LicenseStoreError.keychain
+        }
+    }
 
     static func deviceToken() throws -> String {
         let query: [String: Any] = [
