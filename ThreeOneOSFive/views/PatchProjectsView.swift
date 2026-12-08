@@ -140,17 +140,6 @@ struct PatchProjectsView: View {
                         .accessibilityLabel("Import .3105")
                     }
 
-                    if store.catalogFailed || !store.syncFailures.isEmpty {
-                        VStack(alignment: .leading) {
-                            Text(store.catalogFailed ? "Não foi possível carregar os arquivos." : "Arquivos pendentes")
-                            ForEach(Array(store.syncFailures.enumerated()), id: \.offset) { _, name in
-                                Text(verbatim: name)
-                            }
-                            Button("Tentar novamente") { store.syncLicensedPackages(force: true) }
-                                .disabled(store.isBusy || isImportingWallpapers)
-                        }
-                    }
-
                     if !hasLocalContent {
                         if store.isBusy || isImportingWallpapers {
                             loadingState
