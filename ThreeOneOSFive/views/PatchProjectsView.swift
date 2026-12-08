@@ -95,7 +95,11 @@ struct PatchProjectsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    AppLogo(size: 58)
+                    Image("GameXLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 58, height: 58)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .frame(maxWidth: .infinity)
                         .padding(.top, 12)
 
@@ -671,8 +675,8 @@ struct PatchProjectsView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity, minHeight: 380)
-        .padding(24)
+        .frame(maxWidth: .infinity, minHeight: 260)
+        .padding(20)
         .background(
             AppTheme.cardBackground,
             in: RoundedRectangle(cornerRadius: 26, style: .continuous)
