@@ -112,6 +112,19 @@ struct PatchProjectsView: View {
                             .foregroundStyle(.white)
                         Spacer()
                     }
+                    .overlay(alignment: .leading) {
+                        Button { store.syncLicensedPackages(force: true) } label: {
+                            Group {
+                                if store.isSyncing { ProgressView() }
+                                else { Image(systemName: "arrow.clockwise.circle") }
+                            }
+                            .font(.title2)
+                            .frame(width: 44, height: 44)
+                        }
+                        .tint(AppTheme.accent)
+                        .disabled(store.isBusy || isImportingWallpapers)
+                        .accessibilityLabel("Atualizar arquivos")
+                    }
                     .overlay(alignment: .trailing) {
                         Button {
                             showImporter = true
@@ -125,6 +138,17 @@ struct PatchProjectsView: View {
                         }
                         .disabled(store.isBusy || isImportingWallpapers)
                         .accessibilityLabel("Import .3105")
+                    }
+
+                    if store.catalogFailed || !store.syncFailures.isEmpty {
+                        VStack(alignment: .leading) {
+                            Text(store.catalogFailed ? "Não foi possível carregar os arquivos." : "Arquivos pendentes")
+                            ForEach(Array(store.syncFailures.enumerated()), id: \.offset) { _, name in
+                                Text(verbatim: name)
+                            }
+                            Button("Tentar novamente") { store.syncLicensedPackages(force: true) }
+                                .disabled(store.isBusy || isImportingWallpapers)
+                        }
                     }
 
                     if !hasLocalContent {
