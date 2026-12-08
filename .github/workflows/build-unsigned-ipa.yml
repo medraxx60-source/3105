@@ -6,6 +6,7 @@ on:
     branches:
       - feat/licensed-3105-key-delivery
       - feat/gamex-palette-contrast
+      - feat/firesix-installed-screen
       - teste/ipa-mais-recente
       - teste/integracao-licencas
 
