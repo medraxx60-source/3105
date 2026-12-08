@@ -46,3 +46,8 @@
 "device_status.supported" = "Compatível";
 "device_status.unsupported" = "Não compatível";
 "device_status.key" = "Chave";
+
+"common.clear" = "Limpar busca";
+"common.delete" = "Excluir";
+"installed.search" = "Buscar arquivos";
+"installed.patches" = "Patches";
