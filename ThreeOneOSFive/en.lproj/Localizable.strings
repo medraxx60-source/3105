@@ -692,3 +692,5 @@
 "device_status.supported" = "Supported";
 "device_status.unsupported" = "Unsupported";
 "device_status.key" = "Key";
+
+"installed.patches" = "Patches";
