@@ -24,6 +24,9 @@ struct PatchStoreAlert: Identifiable {
 final class PatchProjectStore: ObservableObject {
     @Published private(set) var items: [PatchLibraryItem] = []
     @Published private(set) var isBusy = false
+    @Published private(set) var syncFailures: [String] = []
+    @Published private(set) var catalogFailed = false
+    @Published private(set) var isSyncing = false
     @Published var passwordRequest: PatchPasswordRequest?
     @Published var alert: PatchStoreAlert?
     @Published var unlockErrorKey: String?
@@ -97,14 +100,15 @@ final class PatchProjectStore: ObservableObject {
         }
     }
 
-    func syncLicensedPackages() {
+    func syncLicensedPackages(force: Bool = false) {
         guard !isBusy else { return }
         guard let licenseID = try? LicenseSecureStore.loadLicenseID(),
               let deviceToken = try? LicenseSecureStore.deviceToken() else { return }
-        if let lastLicensedSyncAt,
+        if !force, let lastLicensedSyncAt,
            Date().timeIntervalSince(lastLicensedSyncAt) < 60 {
             return
         }
+        isSyncing = true
         lastLicensedSyncAt = Date()
         isBusy = true
 
@@ -122,54 +126,59 @@ final class PatchProjectStore: ObservableObject {
                         log("patch: revoked package cleanup deferred")
                     }
                 }
+                var failures: [String] = []
                 for listed in delivery.packages {
-                    guard let packageID = UUID(uuidString: listed.package_id) else { continue }
-                    let response = try await LicensedPackageDeliveryClient.fetch(
-                        licenseID: licenseID,
-                        deviceToken: deviceToken,
-                        packageID: packageID.uuidString
-                    )
-                    guard let delivered = response.packages.first,
-                          let packageDataValue = delivered.package_data_base64,
-                          let contentKeyValue = delivered.content_key_base64,
-                          let packageData = Data(base64Encoded: packageDataValue),
-                          let contentKey = Data(base64Encoded: contentKeyValue) else {
-                        continue
-                    }
-                    let summary = try PatchPackageCodec.inspect(packageData)
-                    let fingerprint = summary.keyFingerprint
-                        .map { String(format: "%02x", $0) }
-                        .joined()
-                    guard summary.packageID == packageID,
-                          fingerprint == listed.key_fingerprint.lowercased(),
-                          fingerprint == delivered.key_fingerprint.lowercased(),
-                          contentKey.count == 32 else {
-                        throw PatchPackageError.invalidPasswordOrCorruptedPackage
-                    }
-                    let decoded = try PatchPackageCodec.decode(packageData, contentKey: contentKey)
-                    let existingURL = await self?.existingPackageURL(for: packageID)
-                    if let existingURL,
-                       (try? Data(contentsOf: existingURL)) == packageData {
-                        try PatchKeyStore.store(contentKey, for: summary)
-                        continue
-                    }
-                    try PatchKeyStore.store(contentKey, for: summary)
                     do {
-                        try PatchProjectLibrary.installImportedPackage(
-                            data: packageData,
-                            decoded: decoded,
-                            summary: summary,
-                            existingURL: existingURL
+                        guard let packageID = UUID(uuidString: listed.package_id) else { throw PatchPackageError.remoteImportFailed }
+                        let response = try await LicensedPackageDeliveryClient.fetch(
+                            licenseID: licenseID,
+                            deviceToken: deviceToken,
+                            packageID: packageID.uuidString
                         )
+                        guard let delivered = response.packages.first,
+                              let packageDataValue = delivered.package_data_base64,
+                              let contentKeyValue = delivered.content_key_base64,
+                              let packageData = Data(base64Encoded: packageDataValue),
+                              let contentKey = Data(base64Encoded: contentKeyValue) else {
+                            throw PatchPackageError.remoteImportFailed
+                        }
+                        let summary = try PatchPackageCodec.inspect(packageData)
+                        let fingerprint = summary.keyFingerprint
+                            .map { String(format: "%02x", $0) }
+                            .joined()
+                        guard summary.packageID == packageID,
+                              fingerprint == listed.key_fingerprint.lowercased(),
+                              fingerprint == delivered.key_fingerprint.lowercased(),
+                              contentKey.count == 32 else {
+                            throw PatchPackageError.invalidPasswordOrCorruptedPackage
+                        }
+                        let decoded = try PatchPackageCodec.decode(packageData, contentKey: contentKey)
+                        let existingURL = await self?.existingPackageURL(for: packageID)
+                        if let existingURL,
+                           (try? Data(contentsOf: existingURL)) == packageData {
+                            try PatchKeyStore.store(contentKey, for: summary)
+                            continue
+                        }
+                        try PatchKeyStore.store(contentKey, for: summary)
+                        do {
+                            try PatchProjectLibrary.installImportedPackage(
+                                data: packageData,
+                                decoded: decoded,
+                                summary: summary,
+                                existingURL: existingURL
+                            )
+                        } catch {
+                            try? PatchKeyStore.delete(for: summary)
+                            throw error
+                        }
                     } catch {
-                        try? PatchKeyStore.delete(for: summary)
-                        throw error
+                        failures.append(listed.filename ?? listed.package_id)
                     }
                 }
-                await self?.finishLicensedPackageSync()
+                await self?.finishLicensedPackageSync(failures: failures)
             } catch {
                 log("patch: licensed package sync failed")
-                await self?.finishLicensedPackageSync()
+                await self?.finishLicensedPackageSync(failures: [], catalogFailed: true)
             }
         }
     }
@@ -547,7 +556,10 @@ final class PatchProjectStore: ObservableObject {
         unlockErrorKey = nil
     }
 
-    private func finishLicensedPackageSync() {
+    private func finishLicensedPackageSync(failures: [String], catalogFailed: Bool = false) {
+        syncFailures = failures
+        self.catalogFailed = catalogFailed
+        isSyncing = false
         items = PatchProjectLibrary.load()
         isBusy = false
     }
