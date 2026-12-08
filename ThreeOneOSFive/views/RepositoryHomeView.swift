@@ -32,7 +32,7 @@ struct RepositoryHomeView: View {
                 await store.refreshAllAndWait()
                 rebuildFeed()
             }
-            .navigationTitle("3105")
+            .navigationTitle("FireSiX")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)

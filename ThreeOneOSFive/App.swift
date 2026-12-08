@@ -472,7 +472,7 @@ private struct LicenseActivationView: View {
                             .strokeBorder(AppTheme.silver.opacity(0.22), lineWidth: 1)
                     }
                     .shadow(color: AppTheme.neonGlow, radius: 16, y: 4)
-                    .accessibilityLabel("GameX")
+                    .accessibilityLabel("FireSiX")
 
                 VStack(spacing: 9) {
                     Text(language.text("license.title"))
