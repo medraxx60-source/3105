@@ -146,14 +146,14 @@ struct PatchProjectsView: View {
                         }
                     }
                     Menu {
-                        ForEach(["WhatsApp", "Discord"], id: \.self) { channel in
-                            if let raw = Bundle.main.object(forInfoDictionaryKey: "GamerX" + channel + "URL") as? String,
-                               let url = URL(string: raw), url.scheme == "https", url.host != nil {
-                                Link(channel, destination: url)
-                            } else {
-                                Button(channel + " · Em breve") {}.disabled(true)
-                            }
-                        }
+                        Link(
+                            "Canal de avisos",
+                            destination: URL(string: "https://whatsapp.com/channel/0029Vb9rgVIHrDZdkLsO2629")!
+                        )
+                        Link(
+                            "Grupo aberto",
+                            destination: URL(string: "https://chat.whatsapp.com/IEVijYH87VyHFFsL9REsbG?s=cl&p=a&iam=2")!
+                        )
                     } label: {
                         Label("Canais oficiais", systemImage: "bubble.left.and.bubble.right")
                             .font(.footnote)
