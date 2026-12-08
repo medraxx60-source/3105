@@ -93,83 +93,103 @@ struct PatchProjectsView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 14) {
-                deviceStatusCard
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    AppLogo(size: 58)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 12)
 
-                HStack {
-                    Spacer()
-                    Text(language.text("tab.installed"))
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.white)
-                    Spacer()
-                }
-                .overlay(alignment: .trailing) {
-                    Button {
-                        showImporter = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 21, weight: .medium))
-                            .foregroundStyle(AppTheme.accent)
-                            .frame(width: 52, height: 42)
-                            .background(AppTheme.cardBackground, in: Capsule())
-                            .overlay(Capsule().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
+                    deviceStatusCard
+
+                    HStack {
+                        Spacer()
+                        Text(language.text("tab.installed"))
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(.white)
+                        Spacer()
                     }
-                    .disabled(store.isBusy || isImportingWallpapers)
-                    .accessibilityLabel("Import .3105")
-                }
-                .padding(.horizontal, 22)
-                .padding(.vertical, 6)
+                    .overlay(alignment: .trailing) {
+                        Button {
+                            showImporter = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 21, weight: .medium))
+                                .foregroundStyle(AppTheme.accent)
+                                .frame(width: 52, height: 42)
+                                .background(AppTheme.cardBackground, in: Capsule())
+                                .overlay(Capsule().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
+                        }
+                        .disabled(store.isBusy || isImportingWallpapers)
+                        .accessibilityLabel("Import .3105")
+                    }
 
-                List {
-                    if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
-                        loadingState
-                            .listRowSeparator(.hidden)
-                    } else if !hasLocalContent {
-                        emptyState
-                            .listRowSeparator(.hidden)
-                    } else if !hasSearchResults && !store.isBusy {
-                        searchEmptyState
-                            .listRowSeparator(.hidden)
-                    } else if !filteredItems.isEmpty {
-                        Section {
-                            ForEach(filteredItems) { item in
-                                itemRow(item)
+                    if !hasLocalContent {
+                        if store.isBusy || isImportingWallpapers {
+                            loadingState
+                        } else {
+                            emptyState
+                        }
+                    } else {
+                        HStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(AppTheme.mutedText)
+                            TextField(language.text("installed.search"), text: $searchText)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .foregroundStyle(.white)
+                            if !searchText.isEmpty {
+                                Button {
+                                    searchText = ""
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(AppTheme.mutedText)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(language.text("common.clear"))
                             }
-                            .onDelete { offsets in
-                                offsets.map { filteredItems[$0] }.forEach(store.delete)
+                        }
+                        .font(.body)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 48)
+                        .background(AppTheme.elevatedCardBackground, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+
+                        Text(language.text("installed.patches").uppercased())
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppTheme.mutedText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 2)
+
+                        if !hasSearchResults && !store.isBusy {
+                            searchEmptyState
+                        } else if !filteredItems.isEmpty {
+                            VStack(spacing: 0) {
+                                ForEach(Array(filteredItems.enumerated()), id: \.element.id) { index, item in
+                                    itemRow(item)
+                                    if index < filteredItems.count - 1 {
+                                        Divider()
+                                            .overlay(AppTheme.silver.opacity(0.16))
+                                            .padding(.leading, 68)
+                                    }
+                                }
                             }
-                        } header: {
-                            Text("FILES .3105")
-                                .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 6)
+                            .background(
+                                AppTheme.cardBackground,
+                                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            )
                         }
                     }
-                    Menu {
-                        Link(
-                            "Canal de avisos",
-                            destination: URL(string: "https://whatsapp.com/channel/0029Vb9rgVIHrDZdkLsO2629")!
-                        )
-                        Link(
-                            "Grupo aberto",
-                            destination: URL(string: "https://chat.whatsapp.com/IEVijYH87VyHFFsL9REsbG?s=cl&p=a&iam=2")!
-                        )
-                    } label: {
-                        Label("Canais oficiais", systemImage: "bubble.left.and.bubble.right")
-                            .font(.footnote)
-                            .foregroundStyle(Color(white: 0.74))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
                 }
-                .listStyle(.insetGrouped)
-                .scrollContentBackground(.hidden)
-                .background(AppTheme.pageBackground)
-                .listRowBackground(AppTheme.cardBackground)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 28)
             }
             .background(AppTheme.pageBackground)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                officialChannelsFooter
+            }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear { store.syncLicensedPackages() }
             .onChange(of: store.isBusy) { isBusy in
@@ -304,6 +324,34 @@ struct PatchProjectsView: View {
             .onChange(of: draftCoordinator.importRequest?.id) { _ in
                 consumeExternalImport()
             }
+        }
+    }
+
+    private var officialChannelsFooter: some View {
+        Menu {
+            Link(
+                "Canal de avisos",
+                destination: URL(string: "https://whatsapp.com/channel/0029Vb9rgVIHrDZdkLsO2629")!
+            )
+            Link(
+                "Grupo aberto",
+                destination: URL(string: "https://chat.whatsapp.com/IEVijYH87VyHFFsL9REsbG?s=cl&p=a&iam=2")!
+            )
+        } label: {
+            Label("Canais oficiais", systemImage: "bubble.left.and.bubble.right")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(AppTheme.silver)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .padding(.top, 5)
+        .background(AppTheme.pageBackground)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(AppTheme.silver.opacity(0.12))
+                .frame(height: 0.5)
         }
     }
 
@@ -584,8 +632,14 @@ struct PatchProjectsView: View {
                 .accessibilityLabel("Activate \(item.project?.name ?? "3105 package")")
             }
         }
-        .padding(.vertical, 8)
-        .listRowBackground(AppTheme.cardBackground)
+        .padding(.vertical, 10)
+        .contextMenu {
+            Button(role: .destructive) {
+                store.delete(item)
+            } label: {
+                Label(language.text("common.delete"), systemImage: "trash")
+            }
+        }
     }
 
     private func packageRowContent(_ item: PatchLibraryItem) -> some View {
@@ -617,8 +671,13 @@ struct PatchProjectsView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
+        .frame(maxWidth: .infinity, minHeight: 380)
+        .padding(24)
+        .background(
+            AppTheme.cardBackground,
+            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+        )
+        .padding(.top, 12)
     }
 
     private var loadingState: some View {
@@ -628,8 +687,12 @@ struct PatchProjectsView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
+        .frame(maxWidth: .infinity, minHeight: 300)
+        .padding(24)
+        .background(
+            AppTheme.cardBackground,
+            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+        )
     }
 
     private var searchEmptyState: some View {
@@ -644,8 +707,12 @@ struct PatchProjectsView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
+        .frame(maxWidth: .infinity, minHeight: 260)
+        .padding(24)
+        .background(
+            AppTheme.cardBackground,
+            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+        )
     }
 }
 
