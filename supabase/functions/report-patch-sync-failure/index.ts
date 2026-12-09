@@ -56,7 +56,7 @@ Deno.serve(async (request: Request) => {
       headers: { ...headers, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({
         license_id: licenseID, package_id: packageID, filename, error_message: message,
-        occurrence_count: 1, last_seen_at: new Date().toISOString(),
+        occurrence_count: 1, last_seen_at: new Date().toISOString(), app_version: appVersion,
       }),
     });
     if (!result.ok) return reply(503, { error: "unavailable" });
