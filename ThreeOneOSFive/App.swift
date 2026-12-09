@@ -274,15 +274,22 @@ final class LicenseManager: ObservableObject {
 
             let result = (try? JSONDecoder().decode(LicenseCheckResponse.self, from: data))
             if http.statusCode == 200, result?.status == "active" {
-                if let returnedID = result?.license_id {
-                    do {
-                        try LicenseSecureStore.saveLicenseID(returnedID)
-                    } catch {
-                        isLicensed = false
-                        message = "license.error.secure_save"
-                        return
-                    }
+                guard let returnedID = result?.license_id,
+                      UUID(uuidString: returnedID) != nil else {
+                    isLicensed = false
+                    try? LicenseSecureStore.deleteLicenseID()
+                    message = "license.error.invalid_response"
+                    return
                 }
+
+                do {
+                    try LicenseSecureStore.saveLicenseID(returnedID)
+                } catch {
+                    isLicensed = false
+                    message = "license.error.secure_save"
+                    return
+                }
+
                 isLicensed = true
                 licenseExpiresAt = parseLicenseExpiry(result?.expires_at)
                 message = nil
