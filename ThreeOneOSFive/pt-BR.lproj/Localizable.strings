@@ -46,3 +46,18 @@
 "device_status.supported" = "Compatível";
 "device_status.unsupported" = "Não compatível";
 "device_status.key" = "Chave";
+
+"sync.settings_title" = "Sincronização";
+"sync.status" = "Status";
+"sync.last_success" = "Última sincronização concluída";
+"sync.never" = "Ainda não realizada";
+"sync.failed_packages" = "Arquivos com falha";
+"sync.refresh" = "Sincronizar agora";
+"sync.settings_footer" = "Se o servidor estiver temporariamente indisponível, seus arquivos locais serão preservados.";
+"sync.syncing" = "Sincronizando…";
+"sync.status_error" = "Erro de conexão ou catálogo";
+"sync.status_partial" = "Concluída com falhas em arquivos";
+"sync.status_ok" = "Tudo atualizado";
+"sync.status_waiting" = "Aguardando primeira sincronização";
+"sync.error_catalog" = "Não foi possível acessar o catálogo. Seus arquivos locais foram preservados. Verifique a conexão e tente novamente.";
+"sync.error_packages" = "Alguns arquivos não puderam ser atualizados. Os demais continuam disponíveis; tente sincronizar novamente.";
