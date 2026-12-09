@@ -28,6 +28,45 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
                 }
 
+                Section(language.text("sync.settings_title")) {
+                    LabeledContent(language.text("sync.status")) {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(syncStatusColor)
+                                .frame(width: 8, height: 8)
+                            Text(syncStatusText)
+                                .foregroundStyle(syncStatusColor)
+                        }
+                    }
+                    if let lastSync = patchStore.lastLicensedSyncSucceededAt {
+                        LabeledContent(
+                            language.text("sync.last_success"),
+                            value: lastSync.formatted(date: .abbreviated, time: .shortened)
+                        )
+                    } else {
+                        LabeledContent(language.text("sync.last_success"), value: language.text("sync.never"))
+                    }
+                    if !patchStore.licensedPackageFailures.isEmpty {
+                        LabeledContent(
+                            language.text("sync.failed_packages"),
+                            value: String(patchStore.licensedPackageFailures.count)
+                        )
+                    }
+                    Button {
+                        patchStore.syncLicensedPackages(force: true)
+                    } label: {
+                        Label(language.text("sync.refresh"), systemImage: "arrow.clockwise")
+                    }
+                    .disabled(patchStore.isBusy || !licenseManager.isLicensed)
+                    if let error = patchStore.lastLicensedSyncError {
+                        Text(language.text(error == "catalog_unavailable" ? "sync.error_catalog" : "sync.error_packages"))
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                } footer: {
+                    Text(language.text("sync.settings_footer"))
+                }
+
                 Section(language.text("settings.language")) {
                     Picker(language.text("settings.language"), selection: $languageCode) {
                         ForEach(AppLanguage.allCases) { option in
