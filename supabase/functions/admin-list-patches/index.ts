@@ -13,7 +13,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return reply(405, { error: "method_not_allowed" });
 
   const authorization = request.headers.get("authorization") ?? "";
-  if (!/^Bearer [^\\s]+$/i.test(authorization)) return reply(401, { error: "unauthorized" });
+  if (!/^Bearer\s+\S+$/i.test(authorization)) return reply(401, { error: "unauthorized" });
 
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
