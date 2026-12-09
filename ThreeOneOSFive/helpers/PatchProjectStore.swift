@@ -161,6 +161,12 @@ final class PatchProjectStore: ObservableObject {
                         if let existingURL,
                            (try? Data(contentsOf: existingURL)) == packageData {
                             try PatchKeyStore.store(contentKey, for: summary)
+                            if let originalFilename = delivered.filename ?? listed.filename {
+                                try? PatchProjectLibrary.saveOriginalFilename(
+                                    originalFilename, packageID: packageID
+                                )
+                            }
+                            await self?.clearLicensedPackageFailure(listed.package_id)
                             continue
                         }
                         try PatchKeyStore.store(contentKey, for: summary)
