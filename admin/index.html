@@ -31,6 +31,7 @@ button:disabled{opacity:.6;cursor:wait}
   h1{font-size:clamp(25px,7vw,34px)}
   #status:empty{display:none}
   #login,#issue,section,article{width:100%;min-width:0}
+  #sync-failures button{width:100%}
   section{padding:12px}
   article{padding:14px}
   #login input,#issue select,#issue input,#login button,#issue button{width:100%}
@@ -50,6 +51,7 @@ button:disabled{opacity:.6;cursor:wait}
 <button id="logout">Sair</button>
 <form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label></div></form>
 <form id="upload-package"><h2>Publicar arquivo .3105</h2><p>O pacote continua criptografado. A senha é usada somente para validar o arquivo e cadastrar a chave de conteúdo; ela não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha atual do pacote <input name="password" type="password" autocomplete="off" required></label><button>Publicar para licenças válidas</button></form>
+<section id="sync-failures"><h2>Falhas de sincronização</h2><p>Erros individuais informados pelos aplicativos durante a sincronização dos pacotes.</p><div id="sync-failure-rows"></div><button id="sync-failure-refresh" type="button">Atualizar falhas</button></section>
 <section><h2>Licenças</h2><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
 </main>
 <script type="module">
@@ -78,6 +80,22 @@ function button(parent,label,run){
 }
 function line(parent,text,tag='p'){const n=document.createElement(tag);n.textContent=text;parent.append(n);}
 function reset(){token='';offset=0;el('rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
+async function loadSyncFailures(){
+  const data=await api('list-admin-sync-failures',{offset:0});
+  if(!data||!Array.isArray(data.rows))throw Error('Não foi possível carregar as falhas de sincronização.');
+  const container=el('sync-failure-rows');container.replaceChildren();
+  if(!data.rows.length)line(container,'Nenhuma falha de sincronização registrada.');
+  for(const failure of data.rows){
+    const card=document.createElement('article');container.append(card);
+    line(card,failure.filename||failure.package_id,'h3');
+    line(card,'Pacote '+failure.package_id,'small');
+    line(card,'Licença '+failure.license_id,'small');
+    line(card,'Erro: '+failure.error_message);
+    line(card,'Primeira ocorrência: '+date(failure.first_seen_at));
+    line(card,'Última ocorrência: '+date(failure.last_seen_at));
+  }
+  if(data.has_more)line(container,'Há mais registros. A listagem inicial mostra os 50 mais recentes.','small');
+}
 async function showPage(page){
   lastPage=page;
   const data=await api('list-admin-licenses',{offset:page});
@@ -125,6 +143,7 @@ el('login').onsubmit=event=>{
     token=auth.access_token;
     try{await showPage(0)}catch(error){reset();throw error}
     form.hidden=true;el('panel').hidden=false;
+    try{await loadSyncFailures();}catch(error){status('Painel aberto, mas as falhas não carregaram: '+error.message);showRetry(true);}
   });
 };
 el('logout').onclick=()=>action(el('logout'),async()=>{
@@ -176,4 +195,5 @@ el('issue').onsubmit=event=>{
 el('previous').onclick=()=>action(el('previous'),()=>showPage(offset-50));
 el('next').onclick=()=>action(el('next'),()=>showPage(offset+50));
 el('retry').onclick=()=>action(el('retry'),()=>showPage(lastPage));
+el('sync-failure-refresh').onclick=()=>action(el('sync-failure-refresh'),loadSyncFailures);
 </script></body></html>
