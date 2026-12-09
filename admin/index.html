@@ -59,12 +59,21 @@ form button{white-space:normal;overflow-wrap:anywhere}
   #panel form input[type=file]{padding-inline:8px;font-size:16px}
 }
 
+/* Visual alignment and placement of existing notices. */
+body{display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{min-width:0;overflow-wrap:anywhere}
+header #logout{flex:none;margin:0;padding:8px 12px;font-size:14px;min-height:44px;background:transparent;color:var(--muted)}
+body:not(:has(#panel:not([hidden]))) header #logout{display:none}
+body:has(#panel:not([hidden]) #view-files:not([hidden])) #status{order:2;min-height:0;margin:-4px 0 12px;padding:10px 12px;overflow-wrap:anywhere}
+body:has(#panel:not([hidden]) #view-files:not([hidden])) #status:empty{display:none}
+body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-self:flex-start;margin:0 0 12px}
+
 </style></head><body>
-<header><h1>3105 · Painel</h1></header>
+<header><h1>3105 · Painel</h1><button id="logout" type="button">Sair</button></header>
 <p id="status" role="status"></p><button id="retry" type="button" hidden>Tentar atualizar novamente</button>
 <form id="login"><h2>Entrar</h2><label>E-mail <input name="email" type="email" autocomplete="username" required></label><label>Senha <input name="password" type="password" autocomplete="current-password" required></label><button>Entrar</button></form>
 <main id="panel" hidden>
-<button id="logout">Sair</button>
 <nav class="panel-nav" aria-label="Seções do painel"><button id="tab-licenses" type="button" aria-pressed="true" aria-controls="view-licenses">Licenças</button><button id="tab-files" type="button" aria-pressed="false" aria-controls="view-files">Arquivos</button></nav>
 <div id="view-licenses">
 <form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label></div></form>
