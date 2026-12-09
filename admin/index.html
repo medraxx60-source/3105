@@ -46,6 +46,19 @@ button:disabled{opacity:.6;cursor:wait}
   #keys textarea{min-height:112px;overflow-wrap:anywhere}
   #status,article p{overflow-wrap:anywhere}
 }
+/* Keep native form controls within the available viewport, including iOS Safari. */
+main,main>div,form,label{min-width:0;max-width:100%}
+input,select,textarea,button{max-width:100%;min-width:0}
+input[type=file]{display:block;width:100%;max-width:100%;min-width:0;overflow:hidden}
+form input[type=password]{display:block;width:100%}
+form button{white-space:normal;overflow-wrap:anywhere}
+@media (max-width:600px){
+  #panel form{width:100%}
+  #panel form label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+  #panel form>button{width:100%;margin:4px 0}
+  #panel form input[type=file]{padding-inline:8px;font-size:16px}
+}
+
 </style></head><body>
 <header><h1>3105 · Painel</h1></header>
 <p id="status" role="status"></p><button id="retry" type="button" hidden>Tentar atualizar novamente</button>
