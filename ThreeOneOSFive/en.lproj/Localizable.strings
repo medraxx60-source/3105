@@ -692,3 +692,18 @@
 "device_status.supported" = "Supported";
 "device_status.unsupported" = "Unsupported";
 "device_status.key" = "Key";
+
+"sync.settings_title" = "Synchronization";
+"sync.status" = "Status";
+"sync.last_success" = "Last successful sync";
+"sync.never" = "Not yet";
+"sync.failed_packages" = "Files with errors";
+"sync.refresh" = "Sync now";
+"sync.settings_footer" = "Your installed files stay on this device if the server is temporarily unavailable.";
+"sync.syncing" = "Synchronizing…";
+"sync.status_error" = "Connection or catalog error";
+"sync.status_partial" = "Completed with file errors";
+"sync.status_ok" = "Up to date";
+"sync.status_waiting" = "Waiting for first sync";
+"sync.error_catalog" = "The catalog could not be reached. Your local files were preserved. Check your connection and try again.";
+"sync.error_packages" = "Some files could not be updated. Other files remain available; try syncing again.";
