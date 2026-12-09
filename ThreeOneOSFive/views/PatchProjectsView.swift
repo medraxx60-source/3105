@@ -120,6 +120,16 @@ struct PatchProjectsView: View {
                         .disabled(store.isBusy || isImportingWallpapers)
                         .accessibilityLabel("Refresh installed files")
 
+                        Button(action: onOpenSettings) {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 20, weight: .medium))
+                                .foregroundStyle(AppTheme.accent)
+                                .frame(width: 42, height: 42)
+                                .background(AppTheme.cardBackground, in: Circle())
+                                .overlay(Circle().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
+                        }
+                        .accessibilityLabel(language.text("settings.title"))
+
                         Button {
                             showImporter = true
                         } label: {
