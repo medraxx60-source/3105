@@ -644,9 +644,10 @@ final class PatchProjectStore: ObservableObject {
                 await self?.finishLicensedPackageSync(catalogSucceeded: true)
             } catch {
                 await self?.recordLicensedPackageFailure(rawID, message: error.localizedDescription)
+                let failedFilename = await self?.licensedFilename(for: rawID) ?? rawID + ".3105"
                 try? await LicensedPackageDeliveryClient.reportSyncFailure(
                     licenseID: licenseID, deviceToken: deviceToken,
-                    packageID: rawID, filename: self?.licensedFilename(for: rawID) ?? rawID + ".3105",
+                    packageID: rawID, filename: failedFilename,
                     errorMessage: error.localizedDescription
                 )
                 await self?.finishLicensedPackageSync(catalogSucceeded: false)
