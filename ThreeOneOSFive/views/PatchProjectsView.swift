@@ -106,18 +106,33 @@ struct PatchProjectsView: View {
                     Spacer()
                 }
                 .overlay(alignment: .trailing) {
-                    Button {
-                        showImporter = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 21, weight: .medium))
-                            .foregroundStyle(AppTheme.accent)
-                            .frame(width: 52, height: 42)
-                            .background(AppTheme.cardBackground, in: Capsule())
-                            .overlay(Capsule().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
+                    HStack(spacing: 8) {
+                        Button {
+                            store.syncLicensedPackages(force: true)
+                        } label: {
+                            Image(systemName: "arrow.clockwise.circle")
+                                .font(.system(size: 23, weight: .medium))
+                                .foregroundStyle(AppTheme.accent)
+                                .frame(width: 42, height: 42)
+                                .background(AppTheme.cardBackground, in: Circle())
+                                .overlay(Circle().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
+                        }
+                        .disabled(store.isBusy || isImportingWallpapers)
+                        .accessibilityLabel("Refresh installed files")
+
+                        Button {
+                            showImporter = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 21, weight: .medium))
+                                .foregroundStyle(AppTheme.accent)
+                                .frame(width: 52, height: 42)
+                                .background(AppTheme.cardBackground, in: Capsule())
+                                .overlay(Capsule().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
+                        }
+                        .disabled(store.isBusy || isImportingWallpapers)
+                        .accessibilityLabel("Import .3105")
                     }
-                    .disabled(store.isBusy || isImportingWallpapers)
-                    .accessibilityLabel("Import .3105")
                 }
                 .padding(.horizontal, 22)
                 .padding(.vertical, 6)
