@@ -201,6 +201,21 @@ struct SettingsView: View {
         }
     }
 
+    private var syncStatusText: String {
+        if patchStore.isBusy { return language.text("sync.syncing") }
+        if patchStore.lastLicensedSyncError == "catalog_unavailable" { return language.text("sync.status_error") }
+        if !patchStore.licensedPackageFailures.isEmpty { return language.text("sync.status_partial") }
+        if patchStore.lastLicensedSyncSucceededAt != nil { return language.text("sync.status_ok") }
+        return language.text("sync.status_waiting")
+    }
+
+    private var syncStatusColor: Color {
+        if patchStore.isBusy { return .yellow }
+        if patchStore.lastLicensedSyncError != nil { return .orange }
+        if patchStore.lastLicensedSyncSucceededAt != nil { return .green }
+        return .secondary
+    }
+
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
             ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
