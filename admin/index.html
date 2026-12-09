@@ -90,6 +90,7 @@ async function loadSyncFailures(){
     line(card,failure.filename||failure.package_id,'h3');
     line(card,'Pacote '+failure.package_id,'small');
     line(card,'Licença '+failure.license_id,'small');
+    line(card,'Ocorrências: '+(failure.occurrence_count||1));
     line(card,'Erro: '+failure.error_message);
     line(card,'Primeira ocorrência: '+date(failure.first_seen_at));
     line(card,'Última ocorrência: '+date(failure.last_seen_at));
