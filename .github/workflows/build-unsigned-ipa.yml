@@ -8,6 +8,7 @@ on:
       - feat/gamex-palette-contrast
       - teste/ipa-mais-recente
       - teste/integracao-licencas
+      - feat/firesix-branding
 
 permissions:
   contents: read
