@@ -29,7 +29,7 @@ Deno.serve(async (request: Request) => {
       return reply(400, { error: "invalid_offset" });
     }
     const query = new URLSearchParams({
-      select: "id,license_id,package_id,filename,error_message,occurrence_count,first_seen_at,last_seen_at",
+      select: "id,license_id,package_id,filename,error_message,app_version,occurrence_count,first_seen_at,last_seen_at",
       order: "last_seen_at.desc,id.desc", limit: "51", offset: String(offset),
     });
     const result = await fetch(url + "/rest/v1/licensed_patch_sync_failures?" + query, {
