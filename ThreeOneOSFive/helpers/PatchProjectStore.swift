@@ -167,6 +167,12 @@ final class PatchProjectStore: ObservableObject {
                                 )
                             }
                             await self?.clearLicensedPackageFailure(listed.package_id)
+                            try? await LicensedPackageDeliveryClient.reportSyncFailure(
+                                licenseID: licenseID, deviceToken: deviceToken,
+                                packageID: listed.package_id,
+                                filename: delivered.filename ?? listed.filename ?? listed.package_id + ".3105",
+                                errorMessage: nil
+                            )
                             continue
                         }
                         try PatchKeyStore.store(contentKey, for: summary)
@@ -183,8 +189,20 @@ final class PatchProjectStore: ObservableObject {
                             throw error
                         }
                         await self?.clearLicensedPackageFailure(listed.package_id)
+                        try? await LicensedPackageDeliveryClient.reportSyncFailure(
+                            licenseID: licenseID, deviceToken: deviceToken,
+                            packageID: listed.package_id,
+                            filename: delivered.filename ?? listed.filename ?? listed.package_id + ".3105",
+                            errorMessage: nil
+                        )
                     } catch {
                         await self?.recordLicensedPackageFailure(listed.package_id, message: error.localizedDescription)
+                        try? await LicensedPackageDeliveryClient.reportSyncFailure(
+                            licenseID: licenseID, deviceToken: deviceToken,
+                            packageID: listed.package_id,
+                            filename: listed.filename ?? listed.package_id + ".3105",
+                            errorMessage: error.localizedDescription
+                        )
                         log("patch: package sync failed for \\(listed.package_id): \\(error.localizedDescription)")
                         continue
                     }
@@ -618,9 +636,19 @@ final class PatchProjectStore: ObservableObject {
                     throw error
                 }
                 await self?.clearLicensedPackageFailure(rawID)
+                try? await LicensedPackageDeliveryClient.reportSyncFailure(
+                    licenseID: licenseID, deviceToken: deviceToken,
+                    packageID: rawID, filename: delivered.filename ?? rawID + ".3105",
+                    errorMessage: nil
+                )
                 await self?.finishLicensedPackageSync(catalogSucceeded: true)
             } catch {
                 await self?.recordLicensedPackageFailure(rawID, message: error.localizedDescription)
+                try? await LicensedPackageDeliveryClient.reportSyncFailure(
+                    licenseID: licenseID, deviceToken: deviceToken,
+                    packageID: rawID, filename: self?.licensedFilename(for: rawID) ?? rawID + ".3105",
+                    errorMessage: error.localizedDescription
+                )
                 await self?.finishLicensedPackageSync(catalogSucceeded: false)
             }
         }
@@ -709,6 +737,39 @@ private enum LicensedPackageDeliveryClient {
             throw PatchPackageError.remoteImportFailed
         }
         return try JSONDecoder().decode(LicensedPatchDeliveryResponse.self, from: data)
+    }
+
+    static func reportSyncFailure(
+        licenseID: String,
+        deviceToken: String,
+        packageID: String,
+        filename: String,
+        errorMessage: String?
+    ) async throws {
+        guard UUID(uuidString: packageID) != nil else { return }
+        let endpoint = LicenseServiceConfiguration.functionsURL
+            .appendingPathComponent("report-patch-sync-failure")
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(
+            LicenseServiceConfiguration.publishableKey,
+            forHTTPHeaderField: "apikey"
+        )
+        let body: [String: Any] = [
+            "license_id": licenseID,
+            "device_token": deviceToken,
+            "package_id": packageID,
+            "filename": filename,
+            "error_message": errorMessage ?? "",
+            "resolved": errorMessage == nil
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw PatchPackageError.remoteImportFailed
+        }
     }
 }
 
