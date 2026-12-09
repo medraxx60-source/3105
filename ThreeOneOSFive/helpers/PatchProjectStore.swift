@@ -27,6 +27,8 @@ final class PatchProjectStore: ObservableObject {
     @Published var passwordRequest: PatchPasswordRequest?
     @Published var alert: PatchStoreAlert?
     @Published var unlockErrorKey: String?
+    @Published private(set) var licensedPackageFailures: [String: String] = [:]
+    @Published private(set) var licensedPackageFilenames: [String: String] = [:]
 
     private struct PendingUnlock {
         let data: Data
@@ -115,6 +117,7 @@ final class PatchProjectStore: ObservableObject {
                     deviceToken: deviceToken
                 )
 
+                await self?.recordLicensedCatalog(delivery.packages)
                 // Só processa revogações depois de receber o catálogo completo.
                 for rawID in delivery.revoked_package_ids ?? [] {
                     guard let packageID = UUID(uuidString: rawID) else { continue }
@@ -166,21 +169,24 @@ final class PatchProjectStore: ObservableObject {
                                 data: packageData,
                                 decoded: decoded,
                                 summary: summary,
-                                existingURL: existingURL
+                                existingURL: existingURL,
+                                originalFilename: delivered.filename ?? listed.filename
                             )
                         } catch {
                             try? PatchKeyStore.delete(for: summary)
                             throw error
                         }
+                        await self?.clearLicensedPackageFailure(listed.package_id)
                     } catch {
+                        await self?.recordLicensedPackageFailure(listed.package_id, message: error.localizedDescription)
                         log("patch: package sync failed for \\(listed.package_id): \\(error.localizedDescription)")
                         continue
                     }
                 }
-                await self?.finishLicensedPackageSync()
+                await self?.finishLicensedPackageSync(catalogSucceeded: true)
             } catch {
                 log("patch: licensed package catalog sync failed; local files preserved")
-                await self?.finishLicensedPackageSync()
+                await self?.finishLicensedPackageSync(catalogSucceeded: false)
             }
         }
     }
@@ -558,10 +564,75 @@ final class PatchProjectStore: ObservableObject {
         unlockErrorKey = nil
     }
 
-    private func finishLicensedPackageSync() {
+    private func finishLicensedPackageSync(catalogSucceeded: Bool) {
         items = PatchProjectLibrary.load()
-        lastLicensedSyncAt = Date()
+        if catalogSucceeded { lastLicensedSyncAt = Date() }
         isBusy = false
+    }
+
+    func licensedFilename(for packageID: String) -> String {
+        licensedPackageFilenames[packageID] ?? packageID
+    }
+
+    func retryLicensedPackage(_ rawID: String) {
+        guard !isBusy,
+              let packageID = UUID(uuidString: rawID),
+              let licenseID = try? LicenseSecureStore.loadLicenseID(),
+              let deviceToken = try? LicenseSecureStore.deviceToken() else { return }
+        isBusy = true
+        Task.detached(priority: .utility) { [weak self] in
+            do {
+                let response = try await LicensedPackageDeliveryClient.fetch(
+                    licenseID: licenseID, deviceToken: deviceToken, packageID: packageID.uuidString
+                )
+                guard let delivered = response.packages.first,
+                      let packageDataValue = delivered.package_data_base64,
+                      let contentKeyValue = delivered.content_key_base64,
+                      let packageData = Data(base64Encoded: packageDataValue),
+                      let contentKey = Data(base64Encoded: contentKeyValue) else {
+                    throw PatchPackageError.remoteImportFailed
+                }
+                let summary = try PatchPackageCodec.inspect(packageData)
+                let fingerprint = summary.keyFingerprint.map { String(format: "%02x", $0) }.joined()
+                guard summary.packageID == packageID,
+                      fingerprint == delivered.key_fingerprint.lowercased(),
+                      contentKey.count == 32 else {
+                    throw PatchPackageError.invalidPasswordOrCorruptedPackage
+                }
+                let decoded = try PatchPackageCodec.decode(packageData, contentKey: contentKey)
+                let existingURL = await self?.existingPackageURL(for: packageID)
+                try PatchKeyStore.store(contentKey, for: summary)
+                do {
+                    try PatchProjectLibrary.installImportedPackage(
+                        data: packageData, decoded: decoded, summary: summary,
+                        existingURL: existingURL, originalFilename: delivered.filename
+                    )
+                } catch {
+                    try? PatchKeyStore.delete(for: summary)
+                    throw error
+                }
+                await self?.clearLicensedPackageFailure(rawID)
+                await self?.finishLicensedPackageSync(catalogSucceeded: true)
+            } catch {
+                await self?.recordLicensedPackageFailure(rawID, message: error.localizedDescription)
+                await self?.finishLicensedPackageSync(catalogSucceeded: false)
+            }
+        }
+    }
+
+    private func recordLicensedCatalog(_ records: [LicensedPatchDeliveryRecord]) {
+        licensedPackageFilenames = Dictionary(
+            records.map { ($0.package_id, $0.filename ?? $0.package_id + ".3105") },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    private func recordLicensedPackageFailure(_ id: String, message: String) {
+        licensedPackageFailures[id] = message
+    }
+
+    private func clearLicensedPackageFailure(_ id: String) {
+        licensedPackageFailures.removeValue(forKey: id)
     }
 
     private func finishOperation(successMessageKey: String) {
@@ -594,7 +665,7 @@ final class PatchProjectStore: ObservableObject {
         )
     }
 }
-private struct LicensedPatchDeliveryRecord: Decodable {
+struct LicensedPatchDeliveryRecord: Decodable {
     let package_id: String
     let filename: String?
     let schema_version: Int?
