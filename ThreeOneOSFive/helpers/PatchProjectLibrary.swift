@@ -7,6 +7,7 @@ struct PatchLibraryItem: Identifiable {
     var packageURL: URL
     let isAuthorCopy: Bool
     let origin: PatchPackageOrigin?
+    let originalFilename: String?
 
     var id: UUID { summary.packageID }
     var isLocked: Bool { project == nil }
@@ -89,6 +90,10 @@ enum PatchProjectLibrary {
                     packageURL: url,
                     isAuthorCopy: isAuthorCopy,
                     origin: loadOrigin(
+                        packageID: summary.packageID,
+                        fileManager: fileManager
+                    ),
+                    originalFilename: loadOriginalFilename(
                         packageID: summary.packageID,
                         fileManager: fileManager
                     )
@@ -204,6 +209,7 @@ enum PatchProjectLibrary {
         summary: PatchPackageSummary,
         existingURL: URL?,
         origin: PatchPackageOrigin? = nil,
+        originalFilename: String? = nil,
         fileManager: FileManager = .default
     ) throws {
         let authorCopy = isAuthorCopy(
@@ -237,6 +243,9 @@ enum PatchProjectLibrary {
                 existingURL: existingURL,
                 fileManager: fileManager
             )
+            if let originalFilename {
+                try saveOriginalFilename(originalFilename, packageID: summary.packageID, fileManager: fileManager)
+            }
             if summary.schemaVersion >= 2 {
                 if PatchProjectAccessPolicy.shouldMaterializeWorkspace(
                     project: decoded.project,
@@ -288,6 +297,7 @@ enum PatchProjectLibrary {
         ) == nil else {
             throw PatchPackageError.activePatchCannotBeDeleted
         }
+        try? fileManager.removeItem(at: originalFilenameURL(packageID: item.id, fileManager: fileManager))
         if fileManager.fileExists(atPath: item.packageURL.path) {
             try fileManager.removeItem(at: item.packageURL)
         }
@@ -382,6 +392,23 @@ enum PatchProjectLibrary {
         try originsRootURL(fileManager: fileManager)
             .appendingPathComponent(packageID.uuidString)
             .appendingPathExtension("plist")
+    }
+
+    private static func originalFilenameURL(packageID: UUID, fileManager: FileManager) -> URL {
+        let root = (try? packageRootURL(fileManager: fileManager)) ?? fileManager.temporaryDirectory
+        return root.appendingPathComponent(".original-\(packageID.uuidString).plist")
+    }
+
+    static func saveOriginalFilename(_ filename: String, packageID: UUID, fileManager: FileManager = .default) throws {
+        let data = try PropertyListEncoder().encode(filename)
+        try data.write(to: originalFilenameURL(packageID: packageID, fileManager: fileManager),
+                       options: [.atomic, .completeFileProtection])
+    }
+
+    private static func loadOriginalFilename(packageID: UUID, fileManager: FileManager) -> String? {
+        let url = originalFilenameURL(packageID: packageID, fileManager: fileManager)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? PropertyListDecoder().decode(String.self, from: data)
     }
 
     private static func loadOrigin(
