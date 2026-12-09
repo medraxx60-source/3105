@@ -138,38 +138,6 @@ struct PatchProjectsView: View {
                 .padding(.vertical, 6)
 
                 List {
-                    if !store.licensedPackageFailures.isEmpty {
-                        Section {
-                            ForEach(store.licensedPackageFailures.keys.sorted(), id: \\.self) { packageID in
-                                HStack(spacing: 10) {
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .foregroundStyle(.orange)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(store.licensedFilename(for: packageID))
-                                            .font(.subheadline.weight(.semibold))
-                                            .lineLimit(2)
-                                        Text(store.licensedPackageFailures[packageID] ?? "Falha ao sincronizar")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(2)
-                                    }
-                                    Spacer(minLength: 4)
-                                    Button {
-                                        store.retryLicensedPackage(packageID)
-                                    } label: {
-                                        Image(systemName: "arrow.clockwise")
-                                            .font(.system(size: 17, weight: .semibold))
-                                    }
-                                    .disabled(store.isBusy)
-                                    .accessibilityLabel("Tentar novamente")
-                                }
-                                .padding(.vertical, 5)
-                            }
-                        } header: {
-                            Text("FALHAS DE SINCRONIZAÇÃO")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                    }
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
                             .listRowSeparator(.hidden)
