@@ -49,6 +49,7 @@ Deno.serve(async (request: Request) => {
     }
     const filename = typeof body?.filename === "string" ? body.filename.trim().slice(0, 255) : "";
     const message = typeof body?.error_message === "string" ? body.error_message.trim().slice(0, 1000) : "";
+    const appVersion = typeof body?.app_version === "string" ? body.app_version.trim().slice(0, 40) : null;
     if (!filename || !message) return reply(400, { error: "invalid_failure_details" });
     const result = await fetch(base + "?on_conflict=license_id,package_id", {
       method: "POST",
