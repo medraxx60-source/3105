@@ -593,7 +593,15 @@ final class PatchProjectStore: ObservableObject {
 
     private func finishLicensedPackageSync(catalogSucceeded: Bool) {
         items = PatchProjectLibrary.load()
-        if catalogSucceeded { lastLicensedSyncAt = Date() }
+        let now = Date()
+        lastLicensedSyncAttemptAt = now
+        if catalogSucceeded {
+            lastLicensedSyncAt = now
+            lastLicensedSyncSucceededAt = now
+            lastLicensedSyncError = licensedPackageFailures.isEmpty ? nil : "package_failures"
+        } else {
+            lastLicensedSyncError = "catalog_unavailable"
+        }
         isBusy = false
     }
 
