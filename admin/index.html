@@ -117,7 +117,7 @@ function button(parent,label,run){
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
 }
 function line(parent,text,tag='p'){const n=document.createElement(tag);n.textContent=text;parent.append(n);}
-function reset(){token='';offset=0;lastPage=0;el('rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('upload-package').reset();el('login').elements.password.value='';selectView('licenses');el('panel').hidden=true;el('login').hidden=false;status('');showRetry(false);}
+function reset(){token='';offset=0;el('rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
 async function showPage(page){
   lastPage=page;
   const data=await api('list-admin-licenses',{offset:page});
