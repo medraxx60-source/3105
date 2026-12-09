@@ -560,6 +560,7 @@ final class PatchProjectStore: ObservableObject {
 
     private func finishLicensedPackageSync() {
         items = PatchProjectLibrary.load()
+        lastLicensedSyncAt = Date()
         isBusy = false
     }
 
