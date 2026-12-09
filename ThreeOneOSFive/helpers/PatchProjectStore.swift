@@ -29,6 +29,9 @@ final class PatchProjectStore: ObservableObject {
     @Published var unlockErrorKey: String?
     @Published private(set) var licensedPackageFailures: [String: String] = [:]
     @Published private(set) var licensedPackageFilenames: [String: String] = [:]
+    @Published private(set) var lastLicensedSyncAttemptAt: Date?
+    @Published private(set) var lastLicensedSyncSucceededAt: Date?
+    @Published private(set) var lastLicensedSyncError: String?
 
     private struct PendingUnlock {
         let data: Data
