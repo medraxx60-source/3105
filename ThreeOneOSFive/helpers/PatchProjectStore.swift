@@ -775,6 +775,7 @@ private enum LicensedPackageDeliveryClient {
             "package_id": packageID,
             "filename": filename,
             "error_message": errorMessage ?? "",
+            "app_version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
             "resolved": errorMessage == nil
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
