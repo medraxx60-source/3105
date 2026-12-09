@@ -80,8 +80,8 @@ body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-se
 <section><h2>Licenças</h2><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
 </div>
 <div id="view-files" hidden>
-<section id="file-management"><h2>Pacotes publicados</h2><p>Consulte e altere a disponibilidade dos pacotes cadastrados.</p><button id="refresh-files" type="button">Atualizar lista</button><div id="file-rows" aria-live="polite"></div><button id="file-previous" type="button" hidden>Anterior</button><button id="file-next" type="button" hidden>Próxima</button></section>
-<form id="upload-package"><h2>Publicar arquivo .3105</h2><p>O pacote continua criptografado. A senha é usada somente para validar o arquivo e cadastrar a chave de conteúdo; ela não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha atual do pacote <input name="password" type="password" autocomplete="off" required></label><button>Publicar para licenças válidas</button></form>
+<section id="file-management"><h2>Arquivos .3105 enviados</h2><p>Confira os pacotes enviados, seus status e informações de identificação.</p><button id="refresh-files" type="button">Atualizar lista</button><div id="file-rows" aria-live="polite"></div><button id="file-previous" type="button" hidden>Anterior</button><button id="file-next" type="button" hidden>Próxima</button></section>
+<form id="upload-package"><h2>Publicar arquivo .3105</h2><p>O pacote continua criptografado. A senha é usada somente para validar o arquivo e cadastrar a chave de conteúdo; ela não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha atual do pacote <input name="password" type="password" autocomplete="off" required></label><button>Publicar para licenças válidas</button></form><p id="upload-status" role="status" aria-live="polite"></p>
 </div>
 </main>
 <script type="module">
@@ -114,7 +114,7 @@ async function call(path,data,session=token){
   try{return await response.json();}catch(error){throw Error('O servidor respondeu em um formato inesperado. Tente atualizar a lista.');}
 }
 const api=(name,data)=>call('/functions/v1/'+name,data);
-async function action(button,run){button.disabled=true;status('');showRetry(false);try{await run()}catch(error){status(error.message||'Ocorreu um erro inesperado.');if(token&&!el('panel').hidden&&el('retry').hidden)showRetry(true,()=>el('view-files').hidden?showPage(lastPage):showFilesPage(fileOffset));}finally{button.disabled=false}}
+async function action(button,run,messageTarget=el('status')){button.disabled=true;messageTarget.textContent='';showRetry(false);try{await run()}catch(error){messageTarget.textContent=error.message||'Ocorreu um erro inesperado.';if(token&&!el('panel').hidden&&el('retry').hidden)showRetry(true,()=>el('view-files').hidden?showPage(lastPage):showFilesPage(fileOffset));}finally{button.disabled=false}}
 function button(parent,label,run){
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
 }
@@ -171,13 +171,20 @@ async function showFilesPage(page){
     const card=document.createElement('article');container.append(card);
     line(card,row.filename||'Arquivo sem nome','h3');
     line(card,'Status: '+(row.is_active?'Ativo':'Inativo'));
-    line(card,'Publicado em '+date(row.created_at)+' · Versão '+row.schema_version);
     line(card,'ID '+row.package_id,'small');
-    line(card,'Impressão digital '+String(row.key_fingerprint||'—').slice(0,16)+'…','small');
+    line(card,'Versão do pacote: '+row.schema_version);
+    line(card,'Data de envio: '+date(row.created_at));
+    line(card,'Fingerprint: '+String(row.key_fingerprint||'—'),'small');
     button(card,row.is_active?'Desativar':'Ativar',async()=>{
       if(!window.confirm((row.is_active?'Desativar':'Ativar')+' o pacote '+row.filename+'?'))return;
       await api('admin-set-patch-status',{package_id:row.package_id,is_active:!row.is_active});
       status('Status do pacote atualizado.');
+      await showFilesPage(fileOffset);
+    });
+    button(card,'Remover',async()=>{
+      if(!window.confirm('Remover definitivamente o arquivo '+row.filename+'? Essa ação não pode ser desfeita.'))return;
+      await api('admin-remove-patch',{package_id:row.package_id});
+      status('Arquivo removido com sucesso.');
       await showFilesPage(fileOffset);
     });
   }
@@ -231,8 +238,9 @@ el('upload-package').onsubmit=event=>{
       throw Error(messages[result?.error]||'Falha ao publicar o pacote (HTTP '+response.status+').');
     }
     form.reset();
-    status('Pacote '+result.filename+' publicado para licenças válidas.');
-  });
+    el('upload-status').textContent='Pacote '+result.filename+' publicado para licenças válidas.';
+    if(!el('view-files').hidden) await showFilesPage(0);
+  },el('upload-status'));
 };
 el('issue').onsubmit=event=>{
   event.preventDefault();const fields=new FormData(event.currentTarget);
