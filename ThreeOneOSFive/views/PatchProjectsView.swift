@@ -184,6 +184,15 @@ struct PatchProjectsView: View {
             .background(AppTheme.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
             .onAppear { store.syncLicensedPackages() }
+            .task {
+                // Keep Installed in sync while the screen remains visible.
+                // The store enforces its own 60-second throttle.
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 65_000_000_000)
+                    guard !Task.isCancelled else { break }
+                    store.syncLicensedPackages()
+                }
+            }
             .onChange(of: store.isBusy) { isBusy in
                 if !isBusy { applyingPackageToggle = nil }
             }
