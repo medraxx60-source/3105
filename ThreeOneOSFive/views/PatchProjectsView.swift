@@ -82,13 +82,11 @@ struct PatchProjectsView: View {
     }
 
     private var syncStatusMessage: String? {
+        if let key = store.syncNoticeKey { return language.text(key) }
         if !store.licensedPackageFailures.isEmpty || store.lastLicensedSyncError != nil {
-            return "Arquivo desatualizado — aguardando sincronização ou correção."
+            return language.text("sync.notice_stale")
         }
-        if store.lastLicensedSyncSucceededAt != nil {
-            return "Sincronização concluída"
-        }
-        return store.isBusy ? "Sincronizando arquivos…" : nil
+        return store.isBusy ? language.text("sync.syncing") : nil
     }
 
     init(
@@ -173,11 +171,11 @@ struct PatchProjectsView: View {
 
                 if let syncMessage = syncStatusMessage {
                     HStack(spacing: 8) {
-                        Image(systemName: store.lastLicensedSyncError == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                            .foregroundStyle(store.lastLicensedSyncError == nil ? AppTheme.accent : Color.orange)
+                        Image(systemName: store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                            .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? Color.orange : AppTheme.accent)
                         Text(syncMessage)
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(store.lastLicensedSyncError == nil ? AppTheme.mutedText : Color.orange)
+                            .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? Color.orange : AppTheme.mutedText)
                             .lineLimit(2)
                         Spacer(minLength: 0)
                     }
