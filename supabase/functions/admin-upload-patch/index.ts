@@ -192,6 +192,7 @@ Deno.serve(async (request: Request) => {
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anon || !service) return reply(503, { error: "unavailable" });
 
+  let stage = "authentication";
   try {
     const auth = await fetch(url + "/auth/v1/user", {
       headers: { apikey: anon, authorization },
@@ -200,6 +201,7 @@ Deno.serve(async (request: Request) => {
     const user = await auth.json();
     if (user?.id !== ADMIN_ID) return reply(403, { error: "forbidden" });
 
+    stage = "upload_form";
     const form = await request.formData();
     const file = form.get("file");
     const passwordValue = form.get("password");
@@ -210,8 +212,14 @@ Deno.serve(async (request: Request) => {
       return reply(400, { error: "invalid_upload" });
     }
     if (file.size < 40) return reply(400, { error: "invalid_package_size" });
+    stage = "package_decode";
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const envelope = decodePatchEnvelope(bytes);
+    let envelope: ReturnType<typeof decodePatchEnvelope>;
+    try {
+      envelope = decodePatchEnvelope(bytes);
+    } catch {
+      return reply(400, { error: "invalid_package_format" });
+    }
     const packageID = decodeUUID(envelope.packageID);
     if (!packageID) return reply(400, { error: "invalid_package_id" });
 
@@ -241,6 +249,7 @@ Deno.serve(async (request: Request) => {
       });
     }
     if (mode !== "publish") return reply(400, { error: "invalid_mode" });
+    stage = "database_registration";
     const contentKey = unlocked.contentKey;
     const contentHash = await sha256(bytes);
     const contentHashHex = toHex(contentHash);
@@ -270,7 +279,18 @@ Deno.serve(async (request: Request) => {
       },
       body: JSON.stringify(row),
     });
-    if (!result.ok) return reply(503, { error: "registration_failed" });
+    if (!result.ok) {
+      let diagnosticCode = "database_rejected_request";
+      try {
+        const databaseError = await result.json();
+        if (typeof databaseError?.code === "string" && /^[A-Z0-9]{2,10}$/.test(databaseError.code)) {
+          diagnosticCode = databaseError.code;
+        }
+      } catch {
+        // Do not expose raw database response content.
+      }
+      return reply(503, { error: "registration_failed", diagnostic_code: diagnosticCode });
+    }
     const rows = await result.json();
     const saved = Array.isArray(rows) ? rows[0] : null;
     if (!saved || saved.package_id?.toLowerCase() !== packageID.toLowerCase()) {
@@ -287,6 +307,10 @@ Deno.serve(async (request: Request) => {
       updated_at: saved.updated_at,
     });
   } catch {
-    return reply(400, { error: "invalid_package_or_request" });
+    // Diagnostic stage is safe to expose; exception text may contain sensitive request data.
+    return reply(stage === "package_decode" || stage === "upload_form" ? 400 : 500, {
+      error: stage === "package_decode" ? "invalid_package_format" : "processing_failed",
+      diagnostic_code: stage,
+    });
   }
 });
