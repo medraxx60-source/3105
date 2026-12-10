@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Network
 
 struct PatchStoreAlert: Identifiable {
     let id = UUID()
@@ -43,6 +44,8 @@ final class PatchProjectStore: ObservableObject {
 
     private var pendingUnlock: PendingUnlock?
     private var lastLicensedSyncAt: Date?
+    private let networkMonitor = NWPathMonitor()
+    private let networkMonitorQueue = DispatchQueue(label: "FireSiX.NetworkMonitor")
 
     init() {
         isBusy = true
@@ -50,6 +53,17 @@ final class PatchProjectStore: ObservableObject {
             let loadedItems = PatchProjectLibrary.load()
             await self?.finishInitialLoad(loadedItems)
         }
+        networkMonitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor [weak self] in
+                self?.syncLicensedPackages(force: true)
+            }
+        }
+        networkMonitor.start(queue: networkMonitorQueue)
+    }
+
+    deinit {
+        networkMonitor.cancel()
     }
 
     func reload() {
