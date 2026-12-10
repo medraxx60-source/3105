@@ -194,7 +194,7 @@ async function showPage(page){
     });
     const actions=document.createElement('div');actions.className='license-actions';card.append(actions);
     const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='icon-action danger';deleteButton.textContent='⌫';deleteButton.title='Apagar licença';deleteButton.setAttribute('aria-label','Apagar licença');deleteButton.onclick=()=>action(deleteButton,async()=>{
-      if(!window.confirm(`Apagar definitivamente esta licença? Esta ação não pode ser desfeita.\n\nID: ${row.id}\nStatus: ${labels[row.status]||row.status}`)return;
+      if(!window.confirm(`Apagar definitivamente esta licença? Esta ação não pode ser desfeita.\n\nID: ${row.id}\nStatus: ${labels[row.status]||row.status}`))return;
       await api('manage-license',{action:'delete',license_id:row.id});
       status('Licença apagada com sucesso.');
       await showPage(offset);
