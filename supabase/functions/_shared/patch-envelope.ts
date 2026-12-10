@@ -83,7 +83,7 @@ export function parseBinaryPlist(bytes: Uint8Array): Record<string, unknown> {
         else throw new Error("unsupported_simple");
       } else if (kind === 1) {
         const length = 1 << info;
-        if (length > 6) throw new Error("integer_too_large");
+        if (length > 6 || pos + length > offsetTable) throw new Error("integer_too_large");
         value = readInteger(bytes, pos, length);
       } else if (kind === 3 && info === 3) {
         if (pos + 8 > offsetTable) throw new Error("invalid_date");
