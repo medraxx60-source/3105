@@ -77,6 +77,12 @@ body:has(#panel:not([hidden]) #view-files:not([hidden])) #status{order:2;min-hei
 body:has(#panel:not([hidden]) #view-files:not([hidden])) #status:empty{display:none}
 body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-self:flex-start;margin:0 0 12px}
 
+
+.license-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+.icon-action{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;margin:0;border-radius:9px;font-size:17px;line-height:1;background:#171e27;color:var(--muted);border:1px solid var(--line)}
+.icon-action.danger{color:#ff8585}
+.copy-actions{display:flex;justify-content:flex-end;margin-top:8px}
+.copy-actions button{width:auto;min-height:36px;padding:6px 10px;font-size:13px}
 </style></head><body>
 <header><h1>3105 · Painel</h1><button id="logout" type="button">Sair</button></header>
 <p id="status" role="status"></p><button id="retry" type="button" hidden>Tentar atualizar novamente</button>
@@ -172,7 +178,7 @@ async function showPage(page){
       if(window.confirm('Liberar este dispositivo e preservar o vencimento atual?')) await manage('release_device')();
     });
     button(card,'Histórico',async()=>{
-      const history=card.querySelector('div')||card.appendChild(document.createElement('div'));
+      const history=card.querySelector('.license-history')||card.appendChild(Object.assign(document.createElement('div'),{className:'license-history'}));
       const load=async pos=>{
         let events;
         try{events=await api('list-admin-licenses',{license_id:row.id,offset:pos});
