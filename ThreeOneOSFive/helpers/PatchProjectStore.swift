@@ -700,6 +700,11 @@ final class PatchProjectStore: ObservableObject {
             lastLicensedSyncAt = now
             lastLicensedSyncSucceededAt = now
             lastLicensedSyncError = licensedPackageFailures.isEmpty ? nil : "package_failures"
+            if licensedPackageFailures.isEmpty && syncNoticeKey == "sync.notice_stale" {
+                syncNoticeTask?.cancel()
+                syncNoticeKey = nil
+                syncNoticeIsWarning = false
+            }
         } else {
             lastLicensedSyncError = "catalog_unavailable"
             showSyncNotice("sync.notice_stale", warning: true, persistent: true)
