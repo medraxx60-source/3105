@@ -675,19 +675,35 @@ struct PatchProjectsView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "shippingbox")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(AppTheme.accent)
+        VStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(AppTheme.accent.opacity(0.10))
+                    .frame(width: 76, height: 76)
+                Image(systemName: "shippingbox")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(AppTheme.accent)
+                    .shadow(color: AppTheme.neonGlow.opacity(0.35), radius: 12, y: 3)
+            }
             Text(language.text("installed.empty_title"))
-                .font(.headline)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(.white)
             Text(language.text("installed.empty_message"))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.mutedText)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 30)
+        .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppTheme.accent.opacity(0.28), lineWidth: 1)
+        }
+        .shadow(color: AppTheme.neonGlow.opacity(0.10), radius: 18, y: 5)
+        .listRowBackground(Color.clear)
     }
 
     private var loadingState: some View {
