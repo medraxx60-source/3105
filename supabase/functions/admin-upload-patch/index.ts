@@ -74,6 +74,10 @@ async function unlockContentKey(
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value) && !(value instanceof Uint8Array) && !(value instanceof Date);
 }
+function validUUID(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
 function validBundleID(value: unknown): value is string {
   if (typeof value !== "string" || !value || value.trim() !== value ||
       new TextEncoder().encode(value).length > 255 || value.includes("/") || value.includes("\\") ||
@@ -125,8 +129,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   const directoryIDs = new Set<string>();
   const directoryTargets = new Set<string>();
   for (const directory of directories) {
-    if (!isRecord(directory) || typeof directory.id !== "string" ||
-        !/^[0-9a-f-]{36}$/i.test(directory.id) ||
+    if (!isRecord(directory) || !validUUID(directory.id) ||
         !validBundleID(directory.bundleID) || !validRelativePath(directory.relativePath) ||
         directoryIDs.has(directory.id)) throw new Error("invalid_project_directory");
     if (bundles.size && !bundles.has(directory.bundleID)) throw new Error("directory_bundle_mismatch");
@@ -138,8 +141,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   const ruleIDs = new Set<string>();
   const targets = new Set<string>();
   for (const rule of project.rules) {
-    if (!isRecord(rule) || typeof rule.id !== "string" ||
-        !/^[0-9a-f-]{36}$/i.test(rule.id) ||
+    if (!isRecord(rule) || !validUUID(rule.id) ||
         !validBundleID(rule.bundleID) || !validRelativePath(rule.relativePath) ||
         typeof rule.replacementFilename !== "string" || !rule.replacementFilename ||
         new TextEncoder().encode(rule.replacementFilename).length > 255 ||
