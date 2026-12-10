@@ -344,8 +344,15 @@ enum PatchProjectLibrary {
             for candidate in candidates where candidate.pathExtension.lowercased() == "3105" {
                 let values = try candidate.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
                 guard values.isRegularFile == true, values.isSymbolicLink != true else { throw PatchPackageError.invalidProject }
-                if let summary = try? PatchPackageCodec.inspect(readPackage(at: candidate)), summary.packageID == packageID {
+                // An unreadable local package cannot be safely attributed to an ID.
+                // Fail closed so the server is not told cleanup completed while an
+                // unidentifiable encrypted file may still belong to this package.
+                let summary = try PatchPackageCodec.inspect(readPackage(at: candidate))
+                if summary.packageID == packageID {
                     try fileManager.removeItem(at: candidate)
+                    guard !fileManager.fileExists(atPath: candidate.path) else {
+                        throw PatchPackageError.invalidProject
+                    }
                 }
             }
         }
