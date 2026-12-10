@@ -288,33 +288,90 @@ enum PatchProjectLibrary {
         }
     }
 
-    static func delete(_ item: PatchLibraryItem, fileManager: FileManager = .default) throws {
+    private struct PendingRevokedRemoval: Codable, Equatable {
+        let packageID: UUID
+        var keyFingerprints: [Data]
+    }
+
+    private static let pendingRevokedRemovalsFilename = ".pending-revoked-removals.plist"
+
+    static func enqueueRevokedRemoval(packageID: UUID, keyFingerprint: Data? = nil, fileManager: FileManager = .default) throws {
+        var pending = try loadPendingRevokedRemovals(fileManager: fileManager)
+        if let index = pending.firstIndex(where: { $0.packageID == packageID }) {
+            if let keyFingerprint, !pending[index].keyFingerprints.contains(keyFingerprint) {
+                pending[index].keyFingerprints.append(keyFingerprint)
+            }
+        } else {
+            pending.append(PendingRevokedRemoval(packageID: packageID, keyFingerprints: keyFingerprint.map { [$0] } ?? []))
+        }
+        try savePendingRevokedRemovals(pending, fileManager: fileManager)
+    }
+
+    static func pendingRevokedRemovalIDs(fileManager: FileManager = .default) throws -> [UUID] {
+        try loadPendingRevokedRemovals(fileManager: fileManager).map(\.packageID)
+    }
+
+    static func completeRevokedRemoval(packageID: UUID, packageURL: URL?, fileManager: FileManager = .default) throws {
         let backupRoot = try backupRootURL(fileManager: fileManager)
-        guard PatchTransaction.latestReceipt(
-            projectID: item.id,
-            backupRoot: backupRoot,
-            fileManager: fileManager
-        ) == nil else {
+        guard PatchTransaction.latestReceipt(projectID: packageID, backupRoot: backupRoot, fileManager: fileManager) == nil else {
             throw PatchPackageError.activePatchCannotBeDeleted
         }
-        try? fileManager.removeItem(at: originalFilenameURL(packageID: item.id, fileManager: fileManager))
-        if fileManager.fileExists(atPath: item.packageURL.path) {
-            try fileManager.removeItem(at: item.packageURL)
+        var pending = try loadPendingRevokedRemovals(fileManager: fileManager)
+        guard let index = pending.firstIndex(where: { $0.packageID == packageID }) else {
+            throw PatchPackageError.invalidProject
         }
-        try? PatchWorkspaceService.deleteWorkspace(projectID: item.id, fileManager: fileManager)
-        try? PatchKeyStore.delete(for: item.summary)
-        if let originURL = try? originFileURL(
-            packageID: item.id,
-            fileManager: fileManager
-        ), fileManager.fileExists(atPath: originURL.path) {
-            try? fileManager.removeItem(at: originURL)
+
+        let root = try packageRootURL(fileManager: fileManager)
+        try removeIfPresent(root.appendingPathComponent(".original-\(packageID.uuidString).plist"), fileManager: fileManager)
+        try PatchWorkspaceService.deleteWorkspace(projectID: packageID, fileManager: fileManager)
+        try removeIfPresent(try originFileURL(packageID: packageID, fileManager: fileManager), fileManager: fileManager)
+        try removeIfPresent(try authorCopyMarkerURL(packageID: packageID, fileManager: fileManager), fileManager: fileManager)
+
+        if let packageURL {
+            try removeIfPresent(packageURL, fileManager: fileManager)
+        } else {
+            let candidates = try fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants])
+            for candidate in candidates where candidate.pathExtension.lowercased() == "3105" {
+                let values = try candidate.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                guard values.isRegularFile == true, values.isSymbolicLink != true else { throw PatchPackageError.invalidProject }
+                if let summary = try? PatchPackageCodec.inspect(readPackage(at: candidate)), summary.packageID == packageID {
+                    try fileManager.removeItem(at: candidate)
+                }
+            }
         }
-        if let marker = try? authorCopyMarkerURL(
-            packageID: item.id,
-            fileManager: fileManager
-        ), fileManager.fileExists(atPath: marker.path) {
-            try? fileManager.removeItem(at: marker)
+
+        for fingerprint in pending[index].keyFingerprints {
+            let summary = PatchPackageSummary(packageID: packageID, schemaVersion: 1, isPasswordProtected: true, keyFingerprint: fingerprint)
+            try PatchKeyStore.delete(for: summary)
         }
+        pending.remove(at: index)
+        try savePendingRevokedRemovals(pending, fileManager: fileManager)
+    }
+
+    static func delete(_ item: PatchLibraryItem, fileManager: FileManager = .default) throws {
+        try enqueueRevokedRemoval(packageID: item.id, keyFingerprint: item.summary.keyFingerprint, fileManager: fileManager)
+        try completeRevokedRemoval(packageID: item.id, packageURL: item.packageURL, fileManager: fileManager)
+    }
+
+    private static func loadPendingRevokedRemovals(fileManager: FileManager) throws -> [PendingRevokedRemoval] {
+        let url = try packageRootURL(fileManager: fileManager).appendingPathComponent(pendingRevokedRemovalsFilename)
+        guard fileManager.fileExists(atPath: url.path) else { return [] }
+        return try PropertyListDecoder().decode([PendingRevokedRemoval].self, from: Data(contentsOf: url))
+    }
+
+    private static func savePendingRevokedRemovals(_ pending: [PendingRevokedRemoval], fileManager: FileManager) throws {
+        let url = try packageRootURL(fileManager: fileManager).appendingPathComponent(pendingRevokedRemovalsFilename)
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        try encoder.encode(pending).write(to: url, options: [.atomic, .completeFileProtection])
+    }
+
+    private static func removeIfPresent(_ url: URL, fileManager: FileManager) throws {
+        guard fileManager.fileExists(atPath: url.path) else { return }
+        let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey])
+        guard values.isSymbolicLink != true else { throw PatchPackageError.invalidProject }
+        try fileManager.removeItem(at: url)
+        guard !fileManager.fileExists(atPath: url.path) else { throw PatchPackageError.invalidProject }
     }
 
     static func synchronizeWorkspace(
