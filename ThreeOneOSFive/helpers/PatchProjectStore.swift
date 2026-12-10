@@ -574,7 +574,7 @@ final class PatchProjectStore: ObservableObject {
         if let receipt = DevicePatchService.latestReceipt(projectID: packageID) {
             try DevicePatchService.restore(receipt: receipt)
         }
-        guard DevicePatchService.latestReceipt(projectID: packageID) == nil else {
+        guard try !DevicePatchService.hasActiveReceipt(projectID: packageID) else {
             throw PatchPackageError.activePatchCannotBeDeleted
         }
 
