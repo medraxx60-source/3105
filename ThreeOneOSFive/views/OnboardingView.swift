@@ -28,6 +28,13 @@ struct OnboardingView: View {
         ZStack {
             AppTheme.pageBackground
                 .ignoresSafeArea()
+            RadialGradient(
+                colors: [AppTheme.accent.opacity(0.10), .clear],
+                center: .top,
+                startRadius: 8,
+                endRadius: 460
+            )
+            .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 header
@@ -149,10 +156,10 @@ struct OnboardingView: View {
                         .frame(minHeight: 56)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color(uiColor: .secondarySystemBackground))
+                                .fill(AppTheme.cardBackground)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(isSelected ? AppTheme.accent : Color.secondary.opacity(0.12), lineWidth: 1)
+                                        .stroke(isSelected ? AppTheme.accent : Color.secondary.opacity(0.16), lineWidth: isSelected ? 1.5 : 1)
                                 )
                         )
                         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -292,8 +299,8 @@ struct OnboardingView: View {
             }
             .padding(14)
             .background(
-                Color(uiColor: .secondarySystemBackground),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                AppTheme.cardBackground,
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
             )
 
             Text(language.text("onboarding.install_footer"))
@@ -308,7 +315,7 @@ struct OnboardingView: View {
     private func featureIcon(systemName: String, color: Color) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemBackground))
+                .fill(AppTheme.cardBackground)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(color.opacity(0.3), lineWidth: 1)
@@ -317,7 +324,8 @@ struct OnboardingView: View {
                 .font(.system(size: 28, weight: .medium))
                 .foregroundStyle(color)
         }
-        .frame(width: 72, height: 72)
+        .frame(width: 76, height: 76)
+        .shadow(color: AppTheme.neonGlow.opacity(0.22), radius: 18, y: 5)
         .accessibilityHidden(true)
     }
 
@@ -377,10 +385,10 @@ struct OnboardingView: View {
             .frame(maxWidth: 560)
             .padding(.horizontal, 20)
         }
-        .padding(.top, 12)
-        .padding(.bottom, 10)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        .background(AppTheme.pageBackground.opacity(0.96))
         .overlay(alignment: .top) {
             Divider()
         }
