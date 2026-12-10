@@ -80,8 +80,10 @@ Deno.serve(async (request: Request) => {
       const acknowledgements = await ackResponse.json();
       if (!Array.isArray(acknowledgements)) return reply(503, { error: "unavailable" });
       const acknowledgedIDs = new Set(acknowledgements.map((row: { package_id: string }) => row.package_id.toLowerCase()));
-      revokedPackages = allRevoked.filter((row: { package_id?: unknown }) =>
-        typeof row?.package_id === "string" && !acknowledgedIDs.has(row.package_id.toLowerCase())
+      revokedPackages = allRevoked.filter((row: { package_id?: unknown; reason?: unknown }) =>
+        typeof row?.package_id === "string" &&
+        (row.reason === "disabled" || row.reason === "removed") &&
+        !acknowledgedIDs.has(row.package_id.toLowerCase())
       );
     }
     return reply(200, { packages, revoked_packages: revokedPackages });
