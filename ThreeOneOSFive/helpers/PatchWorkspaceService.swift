@@ -323,10 +323,27 @@ enum PatchWorkspaceService {
         projectID: UUID,
         fileManager: FileManager = .default
     ) throws {
-        guard let workspace = workspaceURL(projectID: projectID, fileManager: fileManager) else {
-            return
+        let root = try patchesRootURL(fileManager: fileManager)
+        let candidates = try fileManager.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        )
+        for candidate in candidates {
+            let values = try candidate.resourceValues(
+                forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+            )
+            guard values.isDirectory == true, values.isSymbolicLink != true else { continue }
+            let manifestURL = candidate.appendingPathComponent(manifestFilename)
+            guard fileManager.fileExists(atPath: manifestURL.path) else { continue }
+            let manifest = try readManifest(workspaceURL: candidate)
+            guard manifest.schemaVersion == manifestSchemaVersion,
+                  manifest.projectID == projectID else { continue }
+            try fileManager.removeItem(at: candidate)
+            guard !fileManager.fileExists(atPath: candidate.path) else {
+                throw PatchPackageError.invalidProject
+            }
         }
-        try fileManager.removeItem(at: workspace)
     }
 
     private static func workspaceTarget(
