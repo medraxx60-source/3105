@@ -66,14 +66,14 @@ jobs:
             exit 1
           fi
 
-          rm -rf Payload 3105-unsigned.ipa
+          rm -rf Payload FireSiX-unsigned.ipa
           mkdir -p Payload
-          cp -R "$APP" Payload/3105.app
-          /usr/bin/zip -qry 3105-unsigned.ipa Payload
+          cp -R "$APP" Payload/FireSiX.app
+          /usr/bin/zip -qry FireSiX-unsigned.ipa Payload
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: 3105-unsigned-ipa
-          path: 3105-unsigned.ipa
+          name: FireSiX-unsigned-ipa
+          path: FireSiX-unsigned.ipa
           if-no-files-found: error
