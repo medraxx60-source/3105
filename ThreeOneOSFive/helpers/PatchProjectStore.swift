@@ -609,6 +609,10 @@ final class PatchProjectStore: ObservableObject {
         licensedPackageFilenames[packageID] ?? packageID
     }
 
+    func isLicensedPackage(_ packageID: UUID) -> Bool {
+        licensedPackageFilenames[packageID.uuidString] != nil
+    }
+
     func retryLicensedPackage(_ rawID: String) {
         guard !isBusy,
               let packageID = UUID(uuidString: rawID),
