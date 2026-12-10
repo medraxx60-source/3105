@@ -60,14 +60,11 @@ Deno.serve(async (request: Request) => {
     let revokedPackageIDs: string[] = [];
     if (!packageID) {
       const revokedResponse = await fetch(
-        url + "/rest/v1/licensed_patch_packages?select=package_id&is_active=eq.false&order=created_at.desc&limit=500",
+        url + "/rest/v1/rpc/revoked_patch_ids_for_sync",
         { headers: { apikey: service, authorization: "Bearer " + service } },
       );
       if (!revokedResponse.ok) return reply(503, { error: "unavailable" });
-      const revokedRows = await revokedResponse.json();
-      revokedPackageIDs = revokedRows
-        .map((row: { package_id?: unknown }) => row.package_id)
-        .filter((id: unknown): id is string => typeof id === "string");
+      revokedPackageIDs = await revokedResponse.json();
     }
     return reply(200, { packages, revoked_package_ids: revokedPackageIDs });
   } catch {
