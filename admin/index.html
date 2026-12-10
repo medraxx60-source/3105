@@ -84,7 +84,7 @@ body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-se
 </div>
 <div id="view-files" hidden>
 <section id="file-management"><h2>Arquivos .3105 enviados</h2><p>Confira os pacotes enviados, seus status e informações de identificação.</p><button id="refresh-files" type="button">Atualizar lista</button><div id="file-rows" aria-live="polite"></div><button id="file-previous" type="button" hidden>Anterior</button><button id="file-next" type="button" hidden>Próxima</button></section>
-<form id="upload-package"><h2>Publicar arquivo .3105</h2><p>O pacote continua criptografado. A senha é usada somente para validar o arquivo e cadastrar a chave de conteúdo; ela não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha atual do pacote <input name="password" type="password" autocomplete="off" required></label><button>Publicar para licenças válidas</button></form><p id="upload-status" role="status" aria-live="polite"></p>
+<form id="upload-package"><h2>Adicionar arquivo .3105</h2><p>Primeiro analise o pacote. A análise verifica o formato, a versão, a chave, a descriptografia, a estrutura do projeto e os hashes. A senha não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha do pacote (somente se ele for protegido) <input name="password" type="password" autocomplete="off"></label><button id="analyze-package" type="button">Analisar arquivo</button><section id="package-analysis" hidden aria-live="polite"><h3>Resultado da análise</h3><div id="package-analysis-details"></div></section><button id="publish-package" type="submit" disabled>Publicar para licenças válidas</button></form><p id="upload-status" role="status" aria-live="polite"></p>
 </div>
 </main>
 <script type="module">
@@ -234,37 +234,104 @@ el('logout').onclick=()=>action(el('logout'),async()=>{
   const response=await fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey,Authorization:'Bearer '+session}});
   if(!response.ok)status('Sessão removida desta página. O servidor recusou o encerramento.');
 });
+let analyzedPackageSignature=null;
+function packageSignature(){
+  const file=el('upload-package').elements.file.files[0];
+  const password=el('upload-package').elements.password.value;
+  return file ? [file.name,file.size,file.lastModified,password].join('|') : '';
+}
+function clearPackageAnalysis(){
+  analyzedPackageSignature=null;
+  el('publish-package').disabled=true;
+  el('package-analysis').hidden=true;
+  el('package-analysis-details').replaceChildren();
+  el('upload-status').textContent='';
+}
+for(const field of [el('upload-package').elements.file,el('upload-package').elements.password]){
+  field.addEventListener('change',clearPackageAnalysis);
+  field.addEventListener('input',clearPackageAnalysis);
+}
+async function analyzePackage(){
+  const form=el('upload-package');
+  const file=form.elements.file.files[0];
+  if(!file){throw Error('Selecione um arquivo .3105 para analisar.');}
+  const fields=new FormData(form);
+  fields.set('mode','analyze');
+  const response=await fetch(url+'/functions/v1/admin-upload-patch',{
+    method:'POST',headers:{apikey,Authorization:'Bearer '+token},body:fields
+  });
+  const result=await response.json().catch(()=>null);
+  if(!response.ok){
+    const messages={
+      password_required:'Este pacote é protegido. Informe a senha atual para validar.',
+      key_fingerprint_mismatch:'A chave de conteúdo não corresponde à impressão digital do pacote.',
+      invalid_project_payload:'A estrutura interna não corresponde ao modelo aceito pelo IPA.',
+      replacement_digest_mismatch:'A integridade de um ou mais arquivos internos falhou.',
+      invalid_bundle_identifier:'O pacote contém um identificador de aplicativo inválido.',
+      invalid_project_directory:'O pacote contém uma pasta com dados inválidos.',
+      invalid_project_rule:'O pacote contém uma regra ou arquivo de substituição inválido.',
+      package_password_or_integrity_invalid:'Não foi possível validar a senha ou a integridade do pacote.',
+      invalid_package_or_request:'O arquivo não corresponde a um pacote .3105 válido.'
+    };
+    throw Error(messages[result?.error]||'Falha na análise (HTTP '+response.status+'). Nenhum dado foi cadastrado.');
+  }
+  if(!result||result.analyzed!==true||result.payload_integrity!=='verified')throw Error('O servidor não confirmou a análise completa.');
+  const details=el('package-analysis-details');details.replaceChildren();
+  const rows=[
+    ['Arquivo',result.filename],
+    ['Tamanho',Math.round(result.file_size/1024)+' KB'],
+    ['Versão',result.schema_version],
+    ['Proteção',result.password_protected?'Protegido por senha':'Sem senha'],
+    ['ID do pacote',result.package_id],
+    ['Projeto',result.projectName],
+    ['Autor',result.author||'Não informado'],
+    ['Privado',result.isPrivate?'Sim':'Não'],
+    ['Identificadores de aplicativos',result.bundleIdentifierCount],
+    ['Pastas',result.directoryCount],
+    ['Regras/arquivos',result.ruleCount],
+    ['Dados de substituição',Math.round(result.replacementBytes/1024)+' KB'],
+    ['Fingerprint da chave','Verificado'],
+    ['Integridade AES-GCM e SHA-256','Verificada']
+  ];
+  for(const [label,value] of rows){const p=document.createElement('p');p.textContent=label+': '+String(value);details.append(p);}
+  const ok=document.createElement('p');ok.textContent='Análise concluída. O pacote pode seguir para publicação.';details.append(ok);
+  el('package-analysis').hidden=false;
+  analyzedPackageSignature=packageSignature();
+  el('publish-package').disabled=false;
+  el('upload-status').textContent='Arquivo analisado. Nenhum registro foi criado ainda.';
+}
+el('analyze-package').onclick=()=>action(el('analyze-package'),analyzePackage,el('upload-status'));
 el('upload-package').onsubmit=event=>{
   event.preventDefault();
+  if(!analyzedPackageSignature||analyzedPackageSignature!==packageSignature()){
+    clearPackageAnalysis();
+    el('upload-status').textContent='Analise novamente o arquivo e a senha antes de publicar.';
+    return;
+  }
   const form=event.currentTarget;
   const fields=new FormData(form);
-  form.elements.password.value='';
+  fields.set('mode','publish');
   action(event.submitter,async()=>{
-    let response;
-    try{
-      response=await fetch(url+'/functions/v1/admin-upload-patch',{
-        method:'POST',
-        headers:{apikey,Authorization:'Bearer '+token},
-        body:fields
-      });
-    }catch(error){throw Error('Não foi possível enviar o pacote. Verifique sua internet e tente novamente.');}
+    const response=await fetch(url+'/functions/v1/admin-upload-patch',{
+      method:'POST',headers:{apikey,Authorization:'Bearer '+token},body:fields
+    });
     const result=await response.json().catch(()=>null);
     if(!response.ok){
       const messages={
-        package_password_or_integrity_invalid:'A senha não abriu este pacote ou a integridade falhou. Nada foi cadastrado.',
+        password_required:'Informe a senha atual do pacote protegido.',
         package_already_registered:'Este pacote já está cadastrado.',
         forbidden:'Acesso administrativo necessário.',
         unauthorized:'Sessão inválida. Entre novamente.',
-        package_size_limit:'O pacote excede o limite permitido.',
-        invalid_upload:'Selecione um arquivo .3105 e informe a senha do pacote.'
+        package_password_or_integrity_invalid:'A validação falhou. Nenhum registro foi cadastrado.'
       };
       throw Error(messages[result?.error]||'Falha ao publicar o pacote (HTTP '+response.status+').');
     }
-    form.reset();
+    form.reset();clearPackageAnalysis();
     el('upload-status').textContent='Pacote '+result.filename+' publicado para licenças válidas.';
     if(!el('view-files').hidden) await showFilesPage(0);
   },el('upload-status'));
 };
+
 el('issue').onsubmit=event=>{
   event.preventDefault();const fields=new FormData(event.currentTarget);
   action(event.submitter,async()=>{
