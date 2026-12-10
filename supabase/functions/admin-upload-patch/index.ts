@@ -132,9 +132,9 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   for (const directory of directories) {
     if (!isRecord(directory) || !validUUID(directory.id) ||
         !validBundleID(directory.bundleID) || !validRelativePath(directory.relativePath) ||
-        directoryIDs.has(directory.id)) throw new Error("invalid_project_directory");
+        directoryIDs.has(directory.id.toUpperCase())) throw new Error("invalid_project_directory");
     if (bundles.size && !bundles.has(directory.bundleID)) throw new Error("directory_bundle_mismatch");
-    directoryIDs.add(directory.id);
+    directoryIDs.add(directory.id.toUpperCase());
     const target = directory.bundleID + "\0" + directory.relativePath;
     if (directoryTargets.has(target)) throw new Error("duplicate_directory_target");
     directoryTargets.add(target);
@@ -148,13 +148,13 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
         new TextEncoder().encode(rule.replacementFilename).length > 255 ||
         rule.replacementFilename.includes("/") || rule.replacementFilename.includes("\\") ||
         /[\u0000-\u001f\u007f-\u009f]/.test(rule.replacementFilename) ||
-        !(rule.replacementData instanceof Uint8Array) || ruleIDs.has(rule.id)) {
+        !(rule.replacementData instanceof Uint8Array) || ruleIDs.has(rule.id.toUpperCase())) {
       throw new Error("invalid_project_rule");
     }
     if (bundles.size && !bundles.has(rule.bundleID)) throw new Error("rule_bundle_mismatch");
     const target = rule.bundleID + "\0" + rule.relativePath;
     if (targets.has(target) || directoryTargets.has(target)) throw new Error("duplicate_rule_target");
-    ruleIDs.add(rule.id);
+    ruleIDs.add(rule.id.toUpperCase());
     targets.add(target);
     const digest = digests[rule.id.toUpperCase()];
     if (!(digest instanceof Uint8Array) || !equalBytes(await sha256(rule.replacementData), digest)) {
