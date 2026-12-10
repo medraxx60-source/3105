@@ -91,7 +91,7 @@ function validBundleID(value: unknown): value is string {
 function validRelativePath(value: unknown): value is string {
   if (typeof value !== "string" || !value || value.trim() !== value ||
       new TextEncoder().encode(value).length > 4096 || value.startsWith("/") ||
-      value.includes("\\") || value.includes("//") || /[\u0000-\u001f\u007f]/.test(value)) return false;
+      value.includes("\\") || value.includes("//") || /[\u0000-\u001f\u007f-\u009f]/.test(value)) return false;
   return value.split("/").every(part => !!part && part !== "." && part !== "..");
 }
 async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string, schemaVersion: number): Promise<Record<string, unknown>> {
@@ -114,7 +114,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
       typeof project.name !== "string" || !project.name.trim() ||
       new TextEncoder().encode(project.name).length > 120 ||
       typeof author !== "string" || new TextEncoder().encode(author).length > 160 ||
-      /[\u0000-\u001f\u007f]/.test(author) ||
+      /[\u0000-\u001f\u007f-\u009f]/.test(author) ||
       typeof isPrivate !== "boolean" ||
       (isPrivate && schemaVersion < 3) ||
       !(project.createdAt instanceof Date) || !(project.updatedAt instanceof Date) ||
@@ -147,7 +147,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
         typeof rule.replacementFilename !== "string" || !rule.replacementFilename ||
         new TextEncoder().encode(rule.replacementFilename).length > 255 ||
         rule.replacementFilename.includes("/") || rule.replacementFilename.includes("\\") ||
-        /[\u0000-\u001f\u007f]/.test(rule.replacementFilename) ||
+        /[\u0000-\u001f\u007f-\u009f]/.test(rule.replacementFilename) ||
         !(rule.replacementData instanceof Uint8Array) || ruleIDs.has(rule.id)) {
       throw new Error("invalid_project_rule");
     }
