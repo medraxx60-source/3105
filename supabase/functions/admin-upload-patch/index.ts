@@ -1,4 +1,4 @@
-import { decodePatchEnvelope, toBase64, toHex } from "../_shared/patch-envelope.ts";
+import { decodePatchEnvelope, parseBinaryPlist, toBase64, toHex } from "../_shared/patch-envelope.ts";
 
 const ADMIN_ID = "762294a1-273c-4d43-9595-2c27d39c0d84";
 const cors = {
@@ -63,12 +63,96 @@ async function unlockContentKey(
     "3105PATCH/v" + envelope.schemaVersion + "/payload/" + uuid,
   );
   const payload = envelope.encryptedPayload;
-  await crypto.subtle.decrypt(
+  const plaintext = new Uint8Array(await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: payload.subarray(0, 12), additionalData: payloadAAD, tagLength: 128 },
     contentCryptoKey,
     payload.subarray(12),
-  );
+  ));
+  await validateDecryptedPayload(plaintext, uuid);
   return contentKey;
+}
+
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value) && !(value instanceof Uint8Array) && !(value instanceof Date);
+}
+function validBundleID(value: unknown): value is string {
+  if (typeof value !== "string" || !value || value.trim() !== value ||
+      new TextEncoder().encode(value).length > 255 || value.includes("/") || value.includes("\\") ||
+      /[\u0000-\u001f\u007f]/.test(value)) return false;
+  const parts = value.split(".");
+  return parts.length >= 2 && parts.every(part =>
+    !!part && /^[A-Za-z0-9-]+$/.test(part) && !part.startsWith("-") && !part.endsWith("-")
+  );
+}
+function validRelativePath(value: unknown): value is string {
+  if (typeof value !== "string" || !value || value.trim() !== value ||
+      new TextEncoder().encode(value).length > 4096 || value.startsWith("/") ||
+      value.includes("\\") || value.includes("//") || /[\u0000-\u001f\u007f]/.test(value)) return false;
+  return value.split("/").every(part => !!part && part !== "." && part !== "..");
+}
+async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string): Promise<void> {
+  const payload = parseBinaryPlist(plaintext);
+  const project = payload.project;
+  const digests = payload.replacementDigests;
+  if (!isRecord(project) || !isRecord(digests) ||
+      typeof project.id !== "string" || project.id.toLowerCase() !== packageID.toLowerCase() ||
+      typeof project.name !== "string" || !project.name.trim() ||
+      new TextEncoder().encode(project.name).length > 120 ||
+      typeof project.author !== "string" || new TextEncoder().encode(project.author).length > 160 ||
+      /[\u0000-\u001f\u007f]/.test(project.author) ||
+      typeof project.isPrivate !== "boolean" ||
+      !(project.createdAt instanceof Date) || !(project.updatedAt instanceof Date) ||
+      !Array.isArray(project.bundleIdentifiers) ||
+      !Array.isArray(project.directories) || !Array.isArray(project.rules)) {
+    throw new Error("invalid_project_payload");
+  }
+  const bundles = new Set<string>();
+  for (const id of project.bundleIdentifiers) {
+    if (!validBundleID(id) || bundles.has(id)) throw new Error("invalid_bundle_identifier");
+    bundles.add(id);
+  }
+  const directoryIDs = new Set<string>();
+  const directoryTargets = new Set<string>();
+  for (const directory of project.directories) {
+    if (!isRecord(directory) || typeof directory.id !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(directory.id) ||
+        !validBundleID(directory.bundleID) || !validRelativePath(directory.relativePath) ||
+        directoryIDs.has(directory.id)) throw new Error("invalid_project_directory");
+    if (bundles.size && !bundles.has(directory.bundleID)) throw new Error("directory_bundle_mismatch");
+    directoryIDs.add(directory.id);
+    const target = directory.bundleID + "\0" + directory.relativePath;
+    if (directoryTargets.has(target)) throw new Error("duplicate_directory_target");
+    directoryTargets.add(target);
+  }
+  const ruleIDs = new Set<string>();
+  const targets = new Set<string>();
+  for (const rule of project.rules) {
+    if (!isRecord(rule) || typeof rule.id !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(rule.id) ||
+        !validBundleID(rule.bundleID) || !validRelativePath(rule.relativePath) ||
+        typeof rule.replacementFilename !== "string" || !rule.replacementFilename ||
+        new TextEncoder().encode(rule.replacementFilename).length > 255 ||
+        rule.replacementFilename.includes("/") || rule.replacementFilename.includes("\\") ||
+        /[\u0000-\u001f\u007f]/.test(rule.replacementFilename) ||
+        !(rule.replacementData instanceof Uint8Array) || ruleIDs.has(rule.id)) {
+      throw new Error("invalid_project_rule");
+    }
+    if (bundles.size && !bundles.has(rule.bundleID)) throw new Error("rule_bundle_mismatch");
+    const target = rule.bundleID + "\0" + rule.relativePath;
+    if (targets.has(target) || directoryTargets.has(target)) throw new Error("duplicate_rule_target");
+    ruleIDs.add(rule.id);
+    targets.add(target);
+    const digest = digests[rule.id.toUpperCase()];
+    if (!(digest instanceof Uint8Array) || !equalBytes(await sha256(rule.replacementData), digest)) {
+      throw new Error("replacement_digest_mismatch");
+    }
+  }
+  const allBundles = new Set([...bundles, ...project.directories.map((x: Record<string, unknown>) => x.bundleID), ...project.rules.map((x: Record<string, unknown>) => x.bundleID)]);
+  if (!allBundles.size || Object.keys(digests).length !== project.rules.length ||
+      (project.isPrivate && (project.rules.length + project.directories.length === 0))) {
+    throw new Error("invalid_project_contents");
+  }
 }
 
 Deno.serve(async (request: Request) => {
