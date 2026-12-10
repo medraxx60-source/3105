@@ -171,7 +171,7 @@ async function showPage(page){
     if(row.device_id)button(card,'Liberar dispositivo',async()=>{
       if(window.confirm('Liberar este dispositivo e preservar o vencimento atual?')) await manage('release_device')();
     });
-    const actions=document.createElement('div');actions.className='license-actions';card.append(actions);\n    const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='icon-action danger';deleteButton.textContent='⌫';deleteButton.title='Apagar licença';deleteButton.setAttribute('aria-label','Apagar licença');deleteButton.onclick=()=>action(deleteButton,async()=>{\n      if(!window.confirm('Apagar definitivamente esta licença? Esta ação não pode ser desfeita.\\n\\nID: '+row.id+'\\nStatus: '+(labels[row.status]||row.status)))return;\n      await api('manage-license',{action:'delete',license_id:row.id});\n      status('Licença apagada com sucesso.');\n      await showPage(offset);\n    });actions.append(deleteButton);\n    button(card,'Histórico',async()=>{
+    button(card,'Histórico',async()=>{
       const history=card.querySelector('div')||card.appendChild(document.createElement('div'));
       const load=async pos=>{
         let events;
@@ -186,6 +186,17 @@ async function showPage(page){
       };
       await load(0);
     });
+    const actions=document.createElement('div');actions.className='license-actions';card.append(actions);
+    const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='icon-action danger';deleteButton.textContent='⌫';deleteButton.title='Apagar licença';deleteButton.setAttribute('aria-label','Apagar licença');deleteButton.onclick=()=>action(deleteButton,async()=>{
+      if(!window.confirm('Apagar definitivamente esta licença? Esta ação não pode ser desfeita.\
+\
+ID: '+row.id+'\
+Status: '+(labels[row.status]||row.status)))return;
+      await api('manage-license',{action:'delete',license_id:row.id});
+      status('Licença apagada com sucesso.');
+      await showPage(offset);
+    });actions.append(deleteButton);
+
   }
 }
 async function showFilesPage(page){
