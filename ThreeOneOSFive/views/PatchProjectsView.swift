@@ -148,6 +148,29 @@ struct PatchProjectsView: View {
                 .padding(.vertical, 6)
 
                 List {
+                    if hasLocalContent {
+                        Section {
+                            HStack(spacing: 10) {
+                                Image(systemName: "magnifyingglass").foregroundStyle(AppTheme.mutedText)
+                                TextField(language.text("installed.search"), text: $searchText)
+                                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                if !searchText.isEmpty { Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(language.text("common.clear")) }
+                            }.padding(.vertical, 4)
+                        }
+                    }
+                    if store.lastLicensedSyncError != nil || !store.licensedPackageFailures.isEmpty {
+                        Section {
+                            Text(language.text(store.lastLicensedSyncError == "catalog_unavailable" ? "sync.error_catalog" : "sync.error_packages"))
+                            ForEach(store.licensedPackageFailures.keys.sorted(), id: \.self) { packageID in
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(store.licensedFilename(for: packageID)).font(.subheadline.weight(.semibold))
+                                    Text(store.licensedPackageFailures[packageID] ?? "").font(.caption).foregroundStyle(.secondary)
+                                    Button(language.text("sync.refresh")) { store.retryLicensedPackage(packageID) }.disabled(store.isBusy)
+                                }.padding(.vertical, 4)
+                            }
+                            Button(language.text("sync.refresh")) { store.syncLicensedPackages(force: true) }.disabled(store.isBusy || isImportingWallpapers)
+                        } header: { Text(language.text("sync.settings_title")) }
+                    }
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
                             .listRowSeparator(.hidden)
