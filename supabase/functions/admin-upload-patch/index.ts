@@ -242,6 +242,8 @@ Deno.serve(async (request: Request) => {
     }
     if (mode !== "publish") return reply(400, { error: "invalid_mode" });
     const contentKey = unlocked.contentKey;
+    const contentHash = await sha256(bytes);
+    const contentHashHex = toHex(contentHash);
     const row = {
       package_id: packageID,
       filename: file.name,
@@ -249,22 +251,41 @@ Deno.serve(async (request: Request) => {
       key_fingerprint: toHex(envelope.keyFingerprint),
       package_data_base64: toBase64(bytes),
       content_key_base64: toBase64(contentKey),
+      content_sha256: contentHashHex,
+      file_size: bytes.byteLength,
       is_active: true,
       uploaded_by: user.id,
     };
-    const result = await fetch(url + "/rest/v1/licensed_patch_packages", {
+    const query = new URLSearchParams({
+      on_conflict: "package_id",
+      select: "package_id,filename,revision,content_sha256,file_size,updated_at",
+    });
+    const result = await fetch(url + "/rest/v1/licensed_patch_packages?" + query.toString(), {
       method: "POST",
       headers: {
         apikey: service,
         authorization: "Bearer " + service,
         "Content-Type": "application/json",
-        Prefer: "return=minimal",
+        Prefer: "resolution=merge-duplicates,return=representation",
       },
       body: JSON.stringify(row),
     });
-    if (result.status === 409) return reply(409, { error: "package_already_registered" });
     if (!result.ok) return reply(503, { error: "registration_failed" });
-    return reply(201, { package_id: packageID, filename: file.name, registered: true });
+    const rows = await result.json();
+    const saved = Array.isArray(rows) ? rows[0] : null;
+    if (!saved || saved.package_id?.toLowerCase() !== packageID.toLowerCase()) {
+      return reply(503, { error: "registration_confirmation_failed" });
+    }
+    return reply(200, {
+      package_id: packageID,
+      filename: file.name,
+      registered: true,
+      updated: Number(saved.revision) > 1,
+      revision: saved.revision,
+      content_sha256: saved.content_sha256,
+      file_size: saved.file_size,
+      updated_at: saved.updated_at,
+    });
   } catch {
     return reply(400, { error: "invalid_package_or_request" });
   }
