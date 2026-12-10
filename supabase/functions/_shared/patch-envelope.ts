@@ -6,6 +6,7 @@ export type PatchEnvelope = {
   kdfSalt?: Uint8Array;
   kdfIterations?: number;
   wrappedContentKey?: Uint8Array;
+  publicContentKey?: Uint8Array;
   keyFingerprint: Uint8Array;
   encryptedPayload: Uint8Array;
 };
@@ -168,16 +169,37 @@ export function decodePatchEnvelope(file: Uint8Array): PatchEnvelope {
   };
   const protectedFlag = p.isPasswordProtected;
   if (typeof protectedFlag !== "boolean") throw new Error("invalid_protection_flag");
+  const schemaVersion = needNumber("schemaVersion");
+  const keyAADVersion = p.keyAADVersion == null ? undefined : needNumber("keyAADVersion");
+  const kdfSalt = p.kdfSalt == null ? undefined : needBytes("kdfSalt");
+  const kdfIterations = p.kdfIterations == null ? undefined : needNumber("kdfIterations");
+  const wrappedContentKey = p.wrappedContentKey == null ? undefined : needBytes("wrappedContentKey");
+  const publicContentKey = p.publicContentKey == null ? undefined : needBytes("publicContentKey");
+  const keyFingerprint = needBytes("keyFingerprint");
+  const encryptedPayload = needBytes("encryptedPayload");
+  if (schemaVersion < 1 || schemaVersion > 3 || keyFingerprint.length !== 32 || encryptedPayload.length < 28) {
+    throw new Error("invalid_envelope");
+  }
+  if (protectedFlag) {
+    if (publicContentKey !== undefined || (keyAADVersion ?? schemaVersion) < 1 ||
+        (keyAADVersion ?? schemaVersion) > 3 || kdfSalt?.length !== 16 ||
+        !kdfIterations || kdfIterations < 100000 || kdfIterations > 1000000 ||
+        !wrappedContentKey || wrappedContentKey.length < 28) throw new Error("invalid_protected_envelope");
+  } else if (kdfSalt !== undefined || kdfIterations !== undefined ||
+      wrappedContentKey !== undefined || publicContentKey?.length !== 32) {
+    throw new Error("invalid_public_envelope");
+  }
   return {
-    schemaVersion: needNumber("schemaVersion"),
+    schemaVersion,
     packageID: needString("packageID"),
     isPasswordProtected: protectedFlag,
-    keyAADVersion: typeof p.keyAADVersion === "number" ? p.keyAADVersion : undefined,
-    kdfSalt: p.kdfSalt instanceof Uint8Array ? p.kdfSalt : undefined,
-    kdfIterations: typeof p.kdfIterations === "number" ? p.kdfIterations : undefined,
-    wrappedContentKey: p.wrappedContentKey instanceof Uint8Array ? p.wrappedContentKey : undefined,
-    keyFingerprint: needBytes("keyFingerprint"),
-    encryptedPayload: needBytes("encryptedPayload"),
+    keyAADVersion,
+    kdfSalt,
+    kdfIterations,
+    wrappedContentKey,
+    publicContentKey,
+    keyFingerprint,
+    encryptedPayload,
   };
 }
 
