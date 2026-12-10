@@ -65,7 +65,24 @@ Deno.serve(async (request: Request) => {
         { headers: { apikey: service, authorization: "Bearer " + service } },
       );
       if (!revokedResponse.ok) return reply(503, { error: "unavailable" });
-      revokedPackageIDs = await revokedResponse.json();
+      const allRevoked = await revokedResponse.json();
+      if (!Array.isArray(allRevoked)) return reply(503, { error: "unavailable" });
+      const ackQuery = new URLSearchParams({
+        select: "package_id",
+        license_id: "eq." + licenseID,
+        device_hash: "eq." + await hash(device),
+      });
+      const ackResponse = await fetch(
+        url + "/rest/v1/licensed_patch_removal_acks?" + ackQuery.toString(),
+        { headers: { apikey: service, authorization: "Bearer " + service } },
+      );
+      if (!ackResponse.ok) return reply(503, { error: "unavailable" });
+      const acknowledgements = await ackResponse.json();
+      if (!Array.isArray(acknowledgements)) return reply(503, { error: "unavailable" });
+      const acknowledgedIDs = new Set(acknowledgements.map((row: { package_id: string }) => row.package_id.toLowerCase()));
+      revokedPackageIDs = allRevoked.filter((id: unknown) =>
+        typeof id === "string" && !acknowledgedIDs.has(id.toLowerCase())
+      );
     }
     return reply(200, { packages, revoked_package_ids: revokedPackageIDs });
   } catch {
