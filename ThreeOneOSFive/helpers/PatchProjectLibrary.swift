@@ -394,20 +394,33 @@ enum PatchProjectLibrary {
             .appendingPathExtension("plist")
     }
 
+    private struct OriginalFilenameRecord: Codable {
+        let filename: String
+    }
+
     private static func originalFilenameURL(packageID: UUID, fileManager: FileManager) -> URL {
         let root = (try? packageRootURL(fileManager: fileManager)) ?? fileManager.temporaryDirectory
         return root.appendingPathComponent(".original-\(packageID.uuidString).plist")
     }
 
     static func saveOriginalFilename(_ filename: String, packageID: UUID, fileManager: FileManager = .default) throws {
-        let data = try PropertyListEncoder().encode(filename)
-        try data.write(to: originalFilenameURL(packageID: packageID, fileManager: fileManager),
-                       options: [.atomic, .completeFileProtection])
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let data = try encoder.encode(OriginalFilenameRecord(filename: filename))
+        try data.write(
+            to: originalFilenameURL(packageID: packageID, fileManager: fileManager),
+            options: [.atomic, .completeFileProtection]
+        )
     }
 
     private static func loadOriginalFilename(packageID: UUID, fileManager: FileManager) -> String? {
         let url = originalFilenameURL(packageID: packageID, fileManager: fileManager)
         guard let data = try? Data(contentsOf: url) else { return nil }
+
+        if let record = try? PropertyListDecoder().decode(OriginalFilenameRecord.self, from: data) {
+            return record.filename
+        }
+        // Compatibility with files written by previous IPA versions.
         return try? PropertyListDecoder().decode(String.self, from: data)
     }
 
