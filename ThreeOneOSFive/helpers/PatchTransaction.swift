@@ -507,14 +507,20 @@ enum PatchTransaction {
         )
         for directory in directories {
             let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
+            guard directoryValues.isDirectory == true,
+                  directoryValues.isSymbolicLink != true,
+                  let directoryID = UUID(uuidString: directory.lastPathComponent) else {
                 throw PatchPackageError.restoreFailed
             }
             let journalURL = directory.appendingPathComponent(journalFilename)
-            guard fileManager.fileExists(atPath: journalURL.path) else { continue }
+            let journalValues = try journalURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard journalValues.isRegularFile == true, journalValues.isSymbolicLink != true else {
+                throw PatchPackageError.restoreFailed
+            }
             let journal = try readJournal(journalURL)
             guard (minimumSchemaVersion...schemaVersion).contains(journal.schemaVersion),
-                  journal.projectID == projectID else {
+                  journal.projectID == projectID,
+                  journal.transactionID == directoryID else {
                 throw PatchPackageError.restoreFailed
             }
             if journal.status == .applied || journal.status == .prepared { return true }
