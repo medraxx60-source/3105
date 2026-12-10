@@ -41,9 +41,10 @@ Deno.serve(async (request: Request) => {
       return reply(403, { error: state?.status || "invalid_license" });
     }
 
+    const manifestFields = "package_id,filename,schema_version,key_fingerprint,revision,content_sha256,file_size,created_at,updated_at";
     const fields = packageID
-      ? "package_id,filename,schema_version,key_fingerprint,package_data_base64,content_key_base64"
-      : "package_id,filename,schema_version,key_fingerprint";
+      ? manifestFields + ",package_data_base64,content_key_base64"
+      : manifestFields;
     const params = new URLSearchParams({
       select: fields,
       is_active: "eq.true",
