@@ -235,10 +235,13 @@ el('logout').onclick=()=>action(el('logout'),async()=>{
   if(!response.ok)status('Sessão removida desta página. O servidor recusou o encerramento.');
 });
 let analyzedPackageSignature=null;
-function packageSignature(){
+async function packageSignature(){
   const file=el('upload-package').elements.file.files[0];
   const password=el('upload-package').elements.password.value;
-  return file ? [file.name,file.size,file.lastModified,password].join('|') : '';
+  if(!file)return '';
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(password));
+  const passwordFingerprint=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  return JSON.stringify([file.name,file.size,file.lastModified,passwordFingerprint]);
 }
 function clearPackageAnalysis(){
   analyzedPackageSignature=null;
@@ -296,22 +299,22 @@ async function analyzePackage(){
   for(const [label,value] of rows){const p=document.createElement('p');p.textContent=label+': '+String(value);details.append(p);}
   const ok=document.createElement('p');ok.textContent='Análise concluída. O pacote pode seguir para publicação.';details.append(ok);
   el('package-analysis').hidden=false;
-  analyzedPackageSignature=packageSignature();
+  analyzedPackageSignature=await packageSignature();
   el('publish-package').disabled=false;
   el('upload-status').textContent='Arquivo analisado. Nenhum registro foi criado ainda.';
 }
-el('analyze-package').onclick=()=>action(el('analyze-package'),analyzePackage,el('upload-status'));
+el('analyze-package').onclick=()=>action(el('analyze-package'),analyzePackage,el('upload-status'),()=>analyzePackage());
 el('upload-package').onsubmit=event=>{
   event.preventDefault();
-  if(!analyzedPackageSignature||analyzedPackageSignature!==packageSignature()){
-    clearPackageAnalysis();
-    el('upload-status').textContent='Analise novamente o arquivo e a senha antes de publicar.';
-    return;
-  }
   const form=event.currentTarget;
   const fields=new FormData(form);
   fields.set('mode','publish');
   action(event.submitter,async()=>{
+    const currentSignature=await packageSignature();
+    if(!analyzedPackageSignature||analyzedPackageSignature!==currentSignature){
+      clearPackageAnalysis();
+      throw Error('Analise novamente o arquivo e a senha antes de publicar.');
+    }
     const response=await fetch(url+'/functions/v1/admin-upload-patch',{
       method:'POST',headers:{apikey,Authorization:'Bearer '+token},body:fields
     });
@@ -329,7 +332,7 @@ el('upload-package').onsubmit=event=>{
     form.reset();clearPackageAnalysis();
     el('upload-status').textContent='Pacote '+result.filename+' publicado para licenças válidas.';
     if(!el('view-files').hidden) await showFilesPage(0);
-  },el('upload-status'));
+  },el('upload-status'),()=>analyzePackage());
 };
 
 el('issue').onsubmit=event=>{
