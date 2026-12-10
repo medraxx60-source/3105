@@ -710,3 +710,8 @@
 
 /* Strings needed by the installed-files search and actions. */
 "installed.patches" = "Patches";
+"sync.notice_updated" = "File updated and verified.";
+"sync.notice_complete" = "Synchronization completed.";
+"sync.notice_disabled" = "File disabled by the administrator.";
+"sync.notice_removed" = "File removed by the administrator.";
+"sync.notice_stale" = "File is out of date — waiting for synchronization or repair.";
