@@ -580,10 +580,17 @@ struct PatchProjectsView: View {
     private func itemRow(_ item: PatchLibraryItem) -> some View {
         HStack(spacing: 12) {
             if item.isLocked {
-                Button { store.requestUnlock(for: item) } label: {
+                Button {
+                    if store.isLicensedPackage(item.id) {
+                        store.retryLicensedPackage(item.id.uuidString)
+                    } else {
+                        store.requestUnlock(for: item)
+                    }
+                } label: {
                     packageRowContent(item)
                 }
                 .buttonStyle(.plain)
+                .disabled(store.isBusy)
             } else {
                 NavigationLink {
                     PatchProjectDetailView(store: store, projectID: item.id)
@@ -632,13 +639,23 @@ struct PatchProjectsView: View {
         HStack(spacing: 12) {
             AppRowIcon(systemName: item.isLocked ? "lock.doc.fill" : "shippingbox.fill", tint: AppTheme.accent)
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.project?.name ?? language.text("patch.locked_project"))
+                Text(item.originalFilename ?? item.packageURL.lastPathComponent)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(item.originalFilename ?? item.packageURL.lastPathComponent)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let projectName = item.project?.name,
+                   projectName.localizedCaseInsensitiveCompare(
+                       item.originalFilename ?? item.packageURL.lastPathComponent
+                   ) != .orderedSame {
+                    Text(projectName)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else if item.isLocked {
+                    Text(language.text("patch.locked_project"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
