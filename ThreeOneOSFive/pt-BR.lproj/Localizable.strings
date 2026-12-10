@@ -67,3 +67,8 @@
 "common.delete" = "Excluir";
 "installed.search" = "Buscar arquivos";
 "installed.patches" = "Patches";
+"sync.notice_updated" = "Arquivo atualizado e validado.";
+"sync.notice_complete" = "Sincronização concluída.";
+"sync.notice_disabled" = "Arquivo desativado pelo administrador.";
+"sync.notice_removed" = "Arquivo removido pelo administrador.";
+"sync.notice_stale" = "Arquivo desatualizado — aguardando sincronização ou correção.";
