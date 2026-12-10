@@ -707,3 +707,6 @@
 "sync.status_waiting" = "Waiting for first sync";
 "sync.error_catalog" = "The catalog could not be reached. Your local files were preserved. Check your connection and try again.";
 "sync.error_packages" = "Some files could not be updated. Other files remain available; try syncing again.";
+
+/* Strings needed by the installed-files search and actions. */
+"installed.patches" = "Patches";
