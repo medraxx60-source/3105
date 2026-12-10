@@ -323,7 +323,13 @@ enum PatchWorkspaceService {
         projectID: UUID,
         fileManager: FileManager = .default
     ) throws {
-        let root = try patchesRootURL(fileManager: fileManager)
+        let root = try patchesRootURL(fileManager: fileManager).standardizedFileURL
+        let rootValues = try root.resourceValues(
+            forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+        )
+        guard rootValues.isDirectory == true, rootValues.isSymbolicLink != true else {
+            throw PatchPackageError.invalidProject
+        }
         let candidates = try fileManager.contentsOfDirectory(
             at: root,
             includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
@@ -336,6 +342,13 @@ enum PatchWorkspaceService {
             guard values.isDirectory == true, values.isSymbolicLink != true else { continue }
             let manifestURL = candidate.appendingPathComponent(manifestFilename)
             guard fileManager.fileExists(atPath: manifestURL.path) else { continue }
+            let manifestValues = try manifestURL.resourceValues(
+                forKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+            )
+            guard manifestValues.isRegularFile == true,
+                  manifestValues.isSymbolicLink != true else {
+                throw PatchPackageError.invalidProject
+            }
             let manifest = try readManifest(workspaceURL: candidate)
             guard manifest.schemaVersion == manifestSchemaVersion,
                   manifest.projectID == projectID else { continue }
