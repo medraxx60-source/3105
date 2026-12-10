@@ -95,27 +95,38 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   const payload = parseBinaryPlist(plaintext);
   const project = payload.project;
   const digests = payload.replacementDigests;
-  if (!isRecord(project) || !isRecord(digests) ||
-      typeof project.id !== "string" || project.id.toLowerCase() !== packageID.toLowerCase() ||
+  if (!isRecord(project) || !isRecord(digests)) {
+    throw new Error("invalid_project_payload");
+  }
+
+  // Match PatchProject.init(from:) in the iOS app:
+  // decodeIfPresent treats both a missing key and plist null as absent,
+  // then supplies the same legacy-compatible default.
+  const author = project.author == null ? "" : project.author;
+  const isPrivate = project.isPrivate == null ? false : project.isPrivate;
+  const bundleIdentifiers = project.bundleIdentifiers == null ? [] : project.bundleIdentifiers;
+  const directories = project.directories == null ? [] : project.directories;
+
+  if (typeof project.id !== "string" || project.id.toLowerCase() !== packageID.toLowerCase() ||
       typeof project.name !== "string" || !project.name.trim() ||
       new TextEncoder().encode(project.name).length > 120 ||
-      typeof project.author !== "string" || new TextEncoder().encode(project.author).length > 160 ||
-      /[\u0000-\u001f\u007f]/.test(project.author) ||
-      typeof project.isPrivate !== "boolean" ||
-      (project.isPrivate && schemaVersion < 3) ||
+      typeof author !== "string" || new TextEncoder().encode(author).length > 160 ||
+      /[\u0000-\u001f\u007f]/.test(author) ||
+      typeof isPrivate !== "boolean" ||
+      (isPrivate && schemaVersion < 3) ||
       !(project.createdAt instanceof Date) || !(project.updatedAt instanceof Date) ||
-      !Array.isArray(project.bundleIdentifiers) ||
-      !Array.isArray(project.directories) || !Array.isArray(project.rules)) {
+      !Array.isArray(bundleIdentifiers) ||
+      !Array.isArray(directories) || !Array.isArray(project.rules)) {
     throw new Error("invalid_project_payload");
   }
   const bundles = new Set<string>();
-  for (const id of project.bundleIdentifiers) {
+  for (const id of bundleIdentifiers) {
     if (!validBundleID(id) || bundles.has(id)) throw new Error("invalid_bundle_identifier");
     bundles.add(id);
   }
   const directoryIDs = new Set<string>();
   const directoryTargets = new Set<string>();
-  for (const directory of project.directories) {
+  for (const directory of directories) {
     if (!isRecord(directory) || typeof directory.id !== "string" ||
         !/^[0-9a-f-]{36}$/i.test(directory.id) ||
         !validBundleID(directory.bundleID) || !validRelativePath(directory.relativePath) ||
@@ -149,9 +160,9 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
       throw new Error("replacement_digest_mismatch");
     }
   }
-  const allBundles = new Set([...bundles, ...project.directories.map((x: Record<string, unknown>) => x.bundleID), ...project.rules.map((x: Record<string, unknown>) => x.bundleID)]);
+  const allBundles = new Set([...bundles, ...directories.map((x: Record<string, unknown>) => x.bundleID), ...project.rules.map((x: Record<string, unknown>) => x.bundleID)]);
   if (!allBundles.size || Object.keys(digests).length !== project.rules.length ||
-      (project.isPrivate && (project.rules.length + project.directories.length === 0))) {
+      (isPrivate && (project.rules.length + directories.length === 0))) {
     throw new Error("invalid_project_contents");
   }
 }
