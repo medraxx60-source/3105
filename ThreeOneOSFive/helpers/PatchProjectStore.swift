@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 struct PatchStoreAlert: Identifiable {
     let id = UUID()
@@ -137,6 +138,23 @@ final class PatchProjectStore: ObservableObject {
                         guard let packageID = UUID(uuidString: listed.package_id) else {
                             throw PatchPackageError.invalidProject
                         }
+                        // The catalog carries the SHA-256 of the encrypted package.
+                        // Skip the download only when the local bytes match and the key is present.
+                        let existingURL = await self?.existingPackageURL(for: packageID)
+                        if let existingURL, let expectedHash = listed.content_sha256?.lowercased(),
+                           expectedHash.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil,
+                           let localData = try? PatchProjectLibrary.readPackage(at: existingURL) {
+                            let localHash = SHA256.hash(data: localData)
+                                .map { String(format: "%02x", $0) }.joined()
+                            if localHash == expectedHash,
+                               let localSummary = try? PatchPackageCodec.inspect(localData),
+                               localSummary.packageID == packageID,
+                               localSummary.keyFingerprint.map({ String(format: "%02x", $0) }).joined() == listed.key_fingerprint.lowercased(),
+                               (try? PatchKeyStore.load(for: localSummary)) != nil {
+                                await self?.clearLicensedPackageFailure(listed.package_id)
+                                continue
+                            }
+                        }
                         let response = try await LicensedPackageDeliveryClient.fetch(
                             licenseID: licenseID,
                             deviceToken: deviceToken,
@@ -160,9 +178,8 @@ final class PatchProjectStore: ObservableObject {
                             throw PatchPackageError.invalidPasswordOrCorruptedPackage
                         }
                         let decoded = try PatchPackageCodec.decode(packageData, contentKey: contentKey)
-                        let existingURL = await self?.existingPackageURL(for: packageID)
                         if let existingURL,
-                           (try? Data(contentsOf: existingURL)) == packageData {
+                           (try? PatchProjectLibrary.readPackage(at: existingURL)) == packageData {
                             try PatchKeyStore.store(contentKey, for: summary)
                             if let originalFilename = delivered.filename ?? listed.filename {
                                 try? PatchProjectLibrary.saveOriginalFilename(
@@ -720,6 +737,9 @@ struct LicensedPatchDeliveryRecord: Decodable {
     let filename: String?
     let schema_version: Int?
     let key_fingerprint: String
+    let revision: Int?
+    let content_sha256: String?
+    let file_size: Int64?
     let package_data_base64: String?
     let content_key_base64: String?
 }
