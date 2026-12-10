@@ -108,7 +108,7 @@ final class PatchProjectStore: ObservableObject {
         guard let licenseID = try? LicenseSecureStore.loadLicenseID(),
               let deviceToken = try? LicenseSecureStore.deviceToken() else { return }
         if !force, let lastLicensedSyncAt,
-           Date().timeIntervalSince(lastLicensedSyncAt) < 60 {
+           Date().timeIntervalSince(lastLicensedSyncAt) < 10 {
             return
         }
         isBusy = true
