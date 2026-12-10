@@ -284,7 +284,15 @@ async function analyzePackage(){
       duplicate_rule_target:'Há regras ou destinos duplicados.',
       invalid_package_size:'O arquivo não contém dados suficientes para ser um pacote .3105.',
       package_password_or_integrity_invalid:'Não foi possível validar a senha ou a integridade do pacote.',
-      invalid_package_or_request:'O arquivo não corresponde a um pacote .3105 válido.'
+      invalid_package_or_request:'O arquivo não corresponde a um pacote .3105 válido.',
+      invalid_package_format:'O arquivo não segue o formato .3105 esperado.',
+      invalid_upload:'Envie um arquivo com extensão .3105.',
+      invalid_package_id:'O ID interno do pacote é inválido.',
+      password_too_long:'A senha ultrapassa o limite permitido.',
+      unexpected_password_or_missing_key:'A senha informada não corresponde à proteção deste pacote.',
+      registration_failed:'A análise passou, mas houve falha ao gravar no banco.',
+      registration_confirmation_failed:'O servidor não confirmou o registro no banco.',
+      processing_failed:'Falha interna durante o processamento.'
     };
     throw Error(messages[result?.error]||'Falha na análise (HTTP '+response.status+'). Nenhum dado foi cadastrado.');
   }
@@ -296,6 +304,7 @@ async function analyzePackage(){
     ['Versão',result.schema_version],
     ['Proteção',result.password_protected?'Protegido por senha':'Sem senha'],
     ['ID do pacote',result.package_id],
+    ['SHA-256 do arquivo',result.content_sha256||'Calculado na publicação'],
     ['Projeto',result.projectName],
     ['Autor',result.author||'Não informado'],
     ['Privado',result.isPrivate?'Sim':'Não'],
@@ -325,6 +334,11 @@ el('upload-package').onsubmit=event=>{
       clearPackageAnalysis();
       throw Error('Analise novamente o arquivo e a senha antes de publicar.');
     }
+    const analysis=el('package-analysis-details');
+    const analyzedID=Array.from(analysis.querySelectorAll('p')).find(p=>p.textContent.startsWith('ID do pacote:'))?.textContent.replace('ID do pacote:','').trim();
+    if(!analyzedID)throw Error('O ID do pacote não está disponível. Analise o arquivo novamente.');
+    const currentFile=form.elements.file.files[0];
+    if(!window.confirm('Confirmar publicação/atualização?\\n\\nArquivo: '+currentFile.name+'\\nID: '+analyzedID+'\\nA publicação substituirá a revisão existente desse mesmo ID, se houver.'))return;
     const response=await fetch(url+'/functions/v1/admin-upload-patch',{
       method:'POST',headers:{apikey,Authorization:'Bearer '+token},body:fields
     });
@@ -332,12 +346,24 @@ el('upload-package').onsubmit=event=>{
     if(!response.ok){
       const messages={
         password_required:'Informe a senha atual do pacote protegido.',
-        package_already_registered:'Este pacote já está cadastrado.',
+        password_too_long:'A senha ultrapassa o limite permitido.',
+        invalid_upload:'Envie um arquivo com extensão .3105.',
+        invalid_package_size:'O arquivo é pequeno demais para ser um pacote válido.',
+        invalid_package_id:'O ID interno do pacote é inválido.',
+        invalid_mode:'A operação solicitada é inválida.',
+        invalid_package_format:'O arquivo não segue o formato .3105 esperado.',
+        key_fingerprint_mismatch:'A chave de conteúdo não corresponde à impressão digital do pacote.',
+        invalid_project_payload:'A estrutura interna não corresponde ao modelo aceito pelo IPA.',
+        replacement_digest_mismatch:'A integridade de um ou mais arquivos internos falhou.',
+        package_password_or_integrity_invalid:'A senha ou a integridade do pacote não pôde ser validada.',
+        registration_failed:'A validação passou, mas o banco recusou o cadastro. Código: '+(result?.diagnostic_code||'não informado')+'.',
+        registration_confirmation_failed:'O banco recebeu a solicitação, mas não confirmou o pacote salvo. Confira a lista antes de tentar novamente.',
         forbidden:'Acesso administrativo necessário.',
         unauthorized:'Sessão inválida. Entre novamente.',
-        package_password_or_integrity_invalid:'A validação falhou. Nenhum registro foi cadastrado.'
+        unavailable:'Serviço indisponível. Tente novamente.',
+        processing_failed:'O servidor encontrou uma falha interna ao processar o pacote. Código: '+(result?.diagnostic_code||'não informado')+'.'
       };
-      throw Error(messages[result?.error]||'Falha ao publicar o pacote (HTTP '+response.status+').');
+      throw Error((messages[result?.error]||'Falha ao publicar (HTTP '+response.status+', código '+(result?.error||'sem código')+').')+' O arquivo continua selecionado; você pode tentar novamente.');
     }
     form.reset();clearPackageAnalysis();
     el('upload-status').textContent='Pacote '+result.filename+(result.updated?' atualizado':' publicado')+' com sucesso. Revisão '+(result.revision||1)+'.';
