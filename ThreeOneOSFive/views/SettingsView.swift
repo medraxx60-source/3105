@@ -12,16 +12,23 @@ struct SettingsView: View {
             Form {
                 Section {
                     HStack(spacing: 14) {
-                        AppLogo()
+                        AppLogo(size: 52)
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("FireSiX").font(.headline)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("FireSiX")
+                                .font(.title3.weight(.bold))
+                                .foregroundStyle(.white)
                             Text(language.text("common.version", appVersion))
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(AppTheme.mutedText)
                         }
+                        Spacer()
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.title2)
+                            .foregroundStyle(AppTheme.accent)
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 6)
                 }
 
                 Section {
@@ -80,8 +87,10 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(AppTheme.pageBackground)
             .listRowBackground(AppTheme.cardBackground)
+            .listSectionSpacing(18)
             .tint(AppTheme.accent)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .navigationTitle(language.text("settings.title"))
