@@ -1,0 +1,8 @@
+# FireSiX mobile endpoints authenticate licenses and devices inside the
+# Edge Function with check_license(). The mobile client sends the publishable
+# API key plus its own license/device credentials, not a Supabase user JWT.
+[functions.licensed-patches]
+verify_jwt = false
+
+[functions.acknowledge-patch-removal]
+verify_jwt = false
