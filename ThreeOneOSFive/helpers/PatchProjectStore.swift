@@ -195,6 +195,16 @@ final class PatchProjectStore: ObservableObject {
                             )
                             continue
                         }
+                        // Capture the previous package identity before replacing its bytes.
+                        // Keychain entries are fingerprint-scoped, so a rotated content key
+                        // must retire the old entry only after the new package is installed.
+                        let previousSummary: PatchPackageSummary? = {
+                            guard let existingURL,
+                                  let previousData = try? PatchProjectLibrary.readPackage(at: existingURL) else {
+                                return nil
+                            }
+                            return try? PatchPackageCodec.inspect(previousData)
+                        }()
                         try PatchKeyStore.store(contentKey, for: summary)
                         do {
                             try PatchProjectLibrary.installImportedPackage(
@@ -207,6 +217,11 @@ final class PatchProjectStore: ObservableObject {
                         } catch {
                             try? PatchKeyStore.delete(for: summary)
                             throw error
+                        }
+                        if let previousSummary,
+                           previousSummary.packageID == summary.packageID,
+                           previousSummary.keyFingerprint != summary.keyFingerprint {
+                            try? PatchKeyStore.delete(for: previousSummary)
                         }
                         await self?.clearLicensedPackageFailure(listed.package_id)
                         try? await LicensedPackageDeliveryClient.reportSyncFailure(
