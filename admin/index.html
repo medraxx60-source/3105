@@ -195,6 +195,9 @@ async function showFilesPage(page){
     line(card,'Status: '+(row.is_active?'Ativo':'Inativo'));
     line(card,'ID '+row.package_id,'small');
     line(card,'Versão do pacote: '+row.schema_version);
+    line(card,'Revisão publicada: '+(row.revision??1));
+    line(card,'Tamanho: '+(Number(row.file_size||0).toLocaleString('pt-BR'))+' bytes');
+    line(card,'Última atualização: '+date(row.updated_at||row.created_at));
     line(card,'Data de envio: '+date(row.created_at));
     line(card,'Fingerprint: '+String(row.key_fingerprint||'—'),'small');
     button(card,row.is_active?'Desativar':'Ativar',async()=>{
@@ -337,7 +340,7 @@ el('upload-package').onsubmit=event=>{
       throw Error(messages[result?.error]||'Falha ao publicar o pacote (HTTP '+response.status+').');
     }
     form.reset();clearPackageAnalysis();
-    el('upload-status').textContent='Pacote '+result.filename+' publicado para licenças válidas.';
+    el('upload-status').textContent='Pacote '+result.filename+(result.updated?' atualizado':' publicado')+' com sucesso. Revisão '+(result.revision||1)+'.';
     if(!el('view-files').hidden) await showFilesPage(0);
   },el('upload-status'),()=>analyzePackage());
 };
