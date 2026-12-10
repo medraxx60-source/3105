@@ -4,40 +4,52 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - personalizacao/interface-v1
+      - feat/firesix-branding
+    paths:
+      - ".github/workflows/validate-ios-project.yml"
+      - "ThreeOneOSFive/**"
+      - "ThreeOneOSFive.xcodeproj/**"
 
 jobs:
-  validate:
-    name: Validate project with Xcode
+  build-ios-simulator:
+    name: Compile iOS app with Xcode (Simulator, unsigned)
     runs-on: macos-14
+    timeout-minutes: 45
 
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Record macOS and Xcode versions
+      - name: Select and report Xcode
         run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           sw_vers
           xcodebuild -version
           swift --version
-          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphonesimulator --show-sdk-version
 
       - name: Validate project files
         run: |
+          set -euo pipefail
           test -f ThreeOneOSFive.xcodeproj/project.pbxproj
           test -d ThreeOneOSFive
           git diff --check
 
       - name: List project targets and schemes
         run: |
+          set -euo pipefail
           xcodebuild -list -project ThreeOneOSFive.xcodeproj
 
-      - name: Inspect original target settings
+      - name: Build app for iOS Simulator (no signing, no IPA)
         run: |
+          set -o pipefail
           xcodebuild \
             -project ThreeOneOSFive.xcodeproj \
             -target 3105 \
             -configuration Debug \
-            -showBuildSettings \
-            CODE_SIGNING_ALLOWED=NO
-
+            -sdk iphonesimulator \
+            build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            | tee "$RUNNER_TEMP/firesix-xcodebuild.log"
