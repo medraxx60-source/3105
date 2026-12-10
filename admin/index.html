@@ -89,6 +89,15 @@ body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-se
 .generated-key-actions .icon-action{width:32px;min-width:32px;height:32px;min-height:32px;font-size:15px}
 
 /* Ações compactas na mesma linha do status e da validade da licença. */
+.license-timeline{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0B0F14}
+.license-timeline h4{margin:0 0 14px;color:#fff;font-size:15px}
+.timeline-event{position:relative;display:flex;gap:12px;padding:0 0 16px;min-width:0}
+.timeline-event:not(:last-child)::before{content:"";position:absolute;left:5px;top:12px;bottom:0;width:1px;background:#424a55}
+.timeline-marker{position:relative;z-index:1;flex:none;width:11px;height:11px;margin-top:4px;border:2px solid var(--accent);border-radius:50%;background:#0B0F14}
+.timeline-details{min-width:0;flex:1}
+.timeline-details strong{display:block;color:#fff;font-size:14px;font-weight:650}
+.timeline-details small{margin:3px 0 4px;font-size:12px}
+.timeline-device{margin:0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .license-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin-bottom:8px}
 .license-heading h3{margin:0;min-width:0;font-size:16px;line-height:1.35}
 .license-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:none;margin:0}
@@ -206,8 +215,21 @@ async function showPage(page){
         if(!events||!Array.isArray(events.rows)||typeof events.has_more!=='boolean')throw Error('O histórico retornou dados em formato inesperado.');}catch(error){showRetry(true,()=>load(pos));throw error;}
         showRetry(false);
         history.replaceChildren();
-        for(const event of events.rows)line(history,(labels[event.action]||event.action)+' · '+date(event.created_at));
-        if(!events.rows.length)line(history,'Nenhum evento.');
+        history.classList.add('license-timeline');
+        line(history,'Linha do tempo da licença','h4');
+        if(!events.rows.length)line(history,'Nenhum evento registrado para esta licença.','p');
+        for(const event of events.rows){
+          const item=document.createElement('div');item.className='timeline-event';history.append(item);
+          const marker=document.createElement('span');marker.className='timeline-marker';marker.setAttribute('aria-hidden','true');item.append(marker);
+          const details=document.createElement('div');details.className='timeline-details';item.append(details);
+          line(details,labels[event.action]||event.action,'strong');
+          line(details,date(event.created_at),'small');
+          if(event.device_id){
+            const device=document.createElement('p');device.className='timeline-device';device.textContent='Dispositivo: '+event.device_id;device.title=event.device_id;details.append(device);
+          }else{
+            line(details,'Dispositivo: não registrado neste evento','small');
+          }
+        }
         if(pos)button(history,'Eventos anteriores',()=>load(pos-50));
         if(events.has_more)button(history,'Mais eventos',()=>load(pos+50));
       };
