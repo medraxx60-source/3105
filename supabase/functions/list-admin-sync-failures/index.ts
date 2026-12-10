@@ -28,10 +28,36 @@ Deno.serve(async (request: Request) => {
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) {
       return reply(400, { error: "invalid_offset" });
     }
+    const isUUID = (value: unknown) =>
+      typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+    const isDate = (value: unknown) => {
+      if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+      const parsed = new Date(value + "T00:00:00.000Z");
+      return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+    };
+    if (input?.license_id != null && input.license_id !== "" && !isUUID(input.license_id)) {
+      return reply(400, { error: "invalid_license_id" });
+    }
+    if (input?.package_id != null && input.package_id !== "" && !isUUID(input.package_id)) {
+      return reply(400, { error: "invalid_package_id" });
+    }
+    if (input?.from != null && input.from !== "" && !isDate(input.from)) {
+      return reply(400, { error: "invalid_from_date" });
+    }
+    if (input?.to != null && input.to !== "" && !isDate(input.to)) {
+      return reply(400, { error: "invalid_to_date" });
+    }
+    if (input?.from && input?.to && input.from > input.to) {
+      return reply(400, { error: "invalid_date_range" });
+    }
     const query = new URLSearchParams({
       select: "id,license_id,package_id,filename,error_message,app_version,occurrence_count,first_seen_at,last_seen_at",
       order: "last_seen_at.desc,id.desc", limit: "51", offset: String(offset),
     });
+    if (input?.license_id) query.set("license_id", "eq." + input.license_id);
+    if (input?.package_id) query.set("package_id", "eq." + input.package_id);
+    if (input?.from) query.set("last_seen_at", "gte." + input.from + "T00:00:00.000Z");
+    if (input?.to) query.append("last_seen_at", "lte." + input.to + "T23:59:59.999Z");
     const result = await fetch(url + "/rest/v1/licensed_patch_sync_failures?" + query, {
       headers: { apikey: service, authorization: "Bearer " + service },
     });
