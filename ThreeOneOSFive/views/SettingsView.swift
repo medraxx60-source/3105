@@ -87,7 +87,6 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(AppTheme.pageBackground)
             .listRowBackground(AppTheme.cardBackground)
-            .listSectionSpacing(18)
             .tint(AppTheme.accent)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
