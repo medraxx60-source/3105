@@ -441,115 +441,159 @@ private struct LicenseActivationView: View {
     var body: some View {
         ZStack {
             AppTheme.pageBackground.ignoresSafeArea()
-            VStack(spacing: 22) {
-                HStack {
-                    Spacer()
-                    Menu {
-                        ForEach(AppLanguage.allCases) { option in
-                            Button {
-                                languageCode = option.rawValue
-                            } label: {
-                                if option == language {
-                                    Label(option.displayName, systemImage: "checkmark")
-                                } else {
-                                    Text(option.displayName)
+            RadialGradient(
+                colors: [AppTheme.accent.opacity(0.16), .clear],
+                center: .top,
+                startRadius: 12,
+                endRadius: 420
+            )
+            .ignoresSafeArea()
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 22) {
+                    HStack {
+                        Spacer()
+                        Menu {
+                            ForEach(AppLanguage.allCases) { option in
+                                Button {
+                                    languageCode = option.rawValue
+                                } label: {
+                                    if option == language {
+                                        Label(option.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(option.displayName)
+                                    }
                                 }
                             }
+                        } label: {
+                            Label(language.displayName, systemImage: "globe")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(AppTheme.cardBackground, in: Capsule())
+                                .overlay(Capsule().stroke(AppTheme.accent.opacity(0.28), lineWidth: 1))
                         }
-                    } label: {
-                        Label(language.displayName, systemImage: "globe")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(AppTheme.silver)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(AppTheme.cardBackground, in: Capsule())
+                        .accessibilityLabel(language.text("license.language"))
                     }
-                    .accessibilityLabel(language.text("license.language"))
-                }
+                    .padding(.top, 12)
 
-                Spacer(minLength: 12)
+                    VStack(spacing: 12) {
+                        Image("GameXLogo")
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 88, height: 88)
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .strokeBorder(AppTheme.accent.opacity(0.42), lineWidth: 1)
+                            }
+                            .shadow(color: AppTheme.neonGlow, radius: 20, y: 5)
+                            .accessibilityLabel("FireSiX")
 
-                Image("GameXLogo")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 76, height: 76)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        Text("FireSiX")
+                            .font(.system(size: 32, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+
+                        Text(language.text("license.subtitle"))
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.mutedText)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+
+                    VStack(alignment: .leading, spacing: 16) {
+                        Label(language.text("license.title"), systemImage: "lock.fill")
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(.white)
+
+                        Text(language.text("license.placeholder"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.mutedText)
+
+                        TextField("", text: $licenseKey, prompt: Text(language.text("license.placeholder")).foregroundColor(AppTheme.mutedText))
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .font(.system(.body, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .padding(16)
+                            .background(AppTheme.pageBackground.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14)
+                                    .strokeBorder(AppTheme.accent.opacity(0.28), lineWidth: 1)
+                            }
+                            .textFieldStyle(.plain)
+
+                        if let message = localizedMessage {
+                            Text(message)
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Color.orange)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .frame(maxWidth: .infinity)
+                                .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 12)
+                                        .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
+                                }
+                        }
+
+                        Button {
+                            Task {
+                                if licenseKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    await manager.retryValidation()
+                                } else {
+                                    await manager.activate(key: licenseKey)
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 9) {
+                                if manager.isBusy { ProgressView().tint(AppTheme.pageBackground) }
+                                Text(manager.isBusy ? language.text("license.checking") : language.text("license.activate"))
+                                    .fontWeight(.bold)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.bold))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 17)
+                            .background(
+                                LinearGradient(
+                                    colors: [AppTheme.accent, AppTheme.accent.opacity(0.82)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            )
+                            .foregroundStyle(AppTheme.pageBackground)
+                        }
+                        .disabled(manager.isBusy)
+                        .opacity(manager.isBusy ? 0.72 : 1)
+
+                        Text(language.text("license.network"))
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.mutedText)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .padding(20)
+                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(AppTheme.silver.opacity(0.22), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(AppTheme.accent.opacity(0.24), lineWidth: 1)
                     }
-                    .shadow(color: AppTheme.neonGlow, radius: 16, y: 4)
-                    .accessibilityLabel("FireSiX")
+                    .shadow(color: AppTheme.neonGlow.opacity(0.18), radius: 24, y: 8)
 
-                VStack(spacing: 9) {
-                    Text(language.text("license.title"))
-                        .font(.largeTitle.bold())
-                        .foregroundStyle(.white)
-                    Text(language.text("license.subtitle"))
-                        .font(.subheadline)
+                    Label("Seguro · Rápido · Confiável", systemImage: "checkmark.shield.fill")
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(AppTheme.mutedText)
-                        .multilineTextAlignment(.center)
+                        .padding(.bottom, 20)
                 }
-
-                TextField("", text: $licenseKey, prompt: Text(language.text("license.placeholder")).foregroundColor(AppTheme.mutedText))
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .font(.system(.body, design: .monospaced))
-                    .foregroundStyle(.white)
-                    .padding(16)
-                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 14)
-                            .strokeBorder(AppTheme.silver.opacity(0.18), lineWidth: 1)
-                    }
-                    .textFieldStyle(.plain)
-
-                if let message = localizedMessage {
-                    Text(message)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(Color.orange)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12)
-                                .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
-                        }
-                }
-
-                Button {
-                    Task {
-                        if licenseKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            await manager.retryValidation()
-                        } else {
-                            await manager.activate(key: licenseKey)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 9) {
-                        if manager.isBusy { ProgressView().tint(AppTheme.pageBackground) }
-                        Text(manager.isBusy ? language.text("license.checking") : language.text("license.activate"))
-                            .fontWeight(.semibold)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 14))
-                    .foregroundStyle(AppTheme.pageBackground)
-                }
-                .disabled(manager.isBusy)
-                .opacity(manager.isBusy ? 0.72 : 1)
-
-                Text(language.text("license.network"))
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.mutedText)
-                    .multilineTextAlignment(.center)
-
-                Spacer(minLength: 12)
+                .padding(.horizontal, 22)
+                .frame(maxWidth: 440)
+                .frame(maxWidth: .infinity)
             }
-            .padding(24)
-            .frame(maxWidth: 440)
         }
         .preferredColorScheme(.dark)
     }
