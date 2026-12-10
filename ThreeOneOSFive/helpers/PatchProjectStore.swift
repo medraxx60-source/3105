@@ -134,7 +134,11 @@ final class PatchProjectStore: ObservableObject {
                 revokedIDs.formUnion(previouslyPending)
                 for packageID in revokedIDs {
                     do {
-                        try await self?.removeRevokedPackage(packageID)
+                        try await self?.removeRevokedPackage(
+                            packageID,
+                            licenseID: licenseID,
+                            deviceToken: deviceToken
+                        )
                     } catch {
                         log("patch: revoked package cleanup deferred for \\(packageID.uuidString): \\(error.localizedDescription)")
                     }
@@ -563,7 +567,11 @@ final class PatchProjectStore: ObservableObject {
         items.first(where: { $0.id == packageID })?.packageURL
     }
 
-    private func removeRevokedPackage(_ packageID: UUID) throws {
+    private func removeRevokedPackage(
+        _ packageID: UUID,
+        licenseID: String,
+        deviceToken: String
+    ) async throws {
         let item = items.first(where: { $0.id == packageID })
         try PatchProjectLibrary.enqueueRevokedRemoval(
             packageID: packageID,
@@ -581,6 +589,13 @@ final class PatchProjectStore: ObservableObject {
         try PatchProjectLibrary.completeRevokedRemoval(
             packageID: packageID,
             packageURL: item?.packageURL
+        )
+
+        // The server ACK is sent only after restore and all local cleanup succeeds.
+        try await LicensedPackageDeliveryClient.acknowledgeRemoval(
+            licenseID: licenseID,
+            deviceToken: deviceToken,
+            packageID: packageID.uuidString
         )
     }
 
@@ -809,6 +824,35 @@ private enum LicensedPackageDeliveryClient {
             throw PatchPackageError.remoteImportFailed
         }
         return try JSONDecoder().decode(LicensedPatchDeliveryResponse.self, from: data)
+    }
+
+    static func acknowledgeRemoval(
+        licenseID: String,
+        deviceToken: String,
+        packageID: String
+    ) async throws {
+        guard UUID(uuidString: packageID) != nil else {
+            throw PatchPackageError.invalidProject
+        }
+        let endpoint = LicenseServiceConfiguration.functionsURL
+            .appendingPathComponent("acknowledge-patch-removal")
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(
+            LicenseServiceConfiguration.publishableKey,
+            forHTTPHeaderField: "apikey"
+        )
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "license_id": licenseID,
+            "device_token": deviceToken,
+            "package_id": packageID
+        ])
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw PatchPackageError.remoteImportFailed
+        }
     }
 
     static func reportSyncFailure(
