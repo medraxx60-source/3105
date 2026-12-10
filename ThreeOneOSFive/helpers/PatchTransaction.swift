@@ -489,6 +489,39 @@ enum PatchTransaction {
         }
     }
 
+    static func hasActiveReceipt(
+        projectID: UUID,
+        backupRoot: URL,
+        fileManager: FileManager = .default
+    ) throws -> Bool {
+        let projectDirectory = backupRoot.appendingPathComponent(projectID.uuidString, isDirectory: true)
+        guard fileManager.fileExists(atPath: projectDirectory.path) else { return false }
+        let values = try projectDirectory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard values.isDirectory == true, values.isSymbolicLink != true else {
+            throw PatchPackageError.restoreFailed
+        }
+        let directories = try fileManager.contentsOfDirectory(
+            at: projectDirectory,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        )
+        for directory in directories {
+            let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
+                throw PatchPackageError.restoreFailed
+            }
+            let journalURL = directory.appendingPathComponent(journalFilename)
+            guard fileManager.fileExists(atPath: journalURL.path) else { continue }
+            let journal = try readJournal(journalURL)
+            guard (minimumSchemaVersion...schemaVersion).contains(journal.schemaVersion),
+                  journal.projectID == projectID else {
+                throw PatchPackageError.restoreFailed
+            }
+            if journal.status == .applied || journal.status == .prepared { return true }
+        }
+        return false
+    }
+
     static func latestReceipt(
         projectID: UUID,
         backupRoot: URL,
