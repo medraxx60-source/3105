@@ -2,6 +2,11 @@ import Foundation
 import CryptoKit
 import Network
 
+struct LicensedRevocationRecord: Decodable {
+    let package_id: String
+    let reason: String
+}
+
 struct PatchStoreAlert: Identifiable {
     let id = UUID()
     let titleKey: String
@@ -34,6 +39,9 @@ final class PatchProjectStore: ObservableObject {
     @Published private(set) var lastLicensedSyncAttemptAt: Date?
     @Published private(set) var lastLicensedSyncSucceededAt: Date?
     @Published private(set) var lastLicensedSyncError: String?
+    @Published private(set) var syncNoticeKey: String?
+    @Published private(set) var syncNoticeIsWarning = false
+    private var syncNoticeTask: Task<Void, Never>?
 
     private struct PendingUnlock {
         let data: Data
@@ -139,6 +147,13 @@ final class PatchProjectStore: ObservableObject {
                 // Persist revocations before attempting cleanup. Also resume removals
                 // left pending by an earlier synchronization attempt.
                 var revokedIDs = Set<UUID>()
+                var revocationReasons: [UUID: String] = [:]
+                for record in delivery.revoked_packages ?? [] {
+                    if let packageID = UUID(uuidString: record.package_id) {
+                        revokedIDs.insert(packageID)
+                        revocationReasons[packageID] = record.reason
+                    }
+                }
                 for rawID in delivery.revoked_package_ids ?? [] {
                     if let packageID = UUID(uuidString: rawID) {
                         revokedIDs.insert(packageID)
@@ -150,6 +165,7 @@ final class PatchProjectStore: ObservableObject {
                     do {
                         try await self?.removeRevokedPackage(
                             packageID,
+                            reason: revocationReasons[packageID] ?? "removed",
                             licenseID: licenseID,
                             deviceToken: deviceToken
                         )
@@ -250,6 +266,7 @@ final class PatchProjectStore: ObservableObject {
                             try? PatchKeyStore.delete(for: previousSummary)
                         }
                         await self?.clearLicensedPackageFailure(listed.package_id)
+                        await self?.recordPackageUpdated()
                         try? await LicensedPackageDeliveryClient.reportSyncFailure(
                             licenseID: licenseID, deviceToken: deviceToken,
                             packageID: listed.package_id,
@@ -583,6 +600,7 @@ final class PatchProjectStore: ObservableObject {
 
     private func removeRevokedPackage(
         _ packageID: UUID,
+        reason: String,
         licenseID: String,
         deviceToken: String
     ) async throws {
@@ -606,6 +624,7 @@ final class PatchProjectStore: ObservableObject {
         )
 
         // The server ACK is sent only after restore and all local cleanup succeeds.
+        await recordPackageRevoked(reason: reason)
         try await LicensedPackageDeliveryClient.acknowledgeRemoval(
             licenseID: licenseID,
             deviceToken: deviceToken,
@@ -683,6 +702,7 @@ final class PatchProjectStore: ObservableObject {
             lastLicensedSyncError = licensedPackageFailures.isEmpty ? nil : "package_failures"
         } else {
             lastLicensedSyncError = "catalog_unavailable"
+            showSyncNotice("sync.notice_stale", warning: true, persistent: true)
         }
         isBusy = false
     }
@@ -752,6 +772,26 @@ final class PatchProjectStore: ObservableObject {
         }
     }
 
+    private func showSyncNotice(_ key: String, warning: Bool, persistent: Bool) {
+        syncNoticeTask?.cancel()
+        syncNoticeKey = key
+        syncNoticeIsWarning = warning
+        guard !persistent else { return }
+        syncNoticeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.syncNoticeKey = nil
+        }
+    }
+
+    private func recordPackageUpdated() {
+        showSyncNotice("sync.notice_updated", warning: false, persistent: false)
+    }
+
+    private func recordPackageRevoked(reason: String) {
+        let key = reason == "disabled" ? "sync.notice_disabled" : "sync.notice_removed"
+        showSyncNotice(key, warning: true, persistent: true)
+    }
     private func recordLicensedCatalog(_ records: [LicensedPatchDeliveryRecord]) {
         licensedPackageFilenames = Dictionary(
             records.map { ($0.package_id, $0.filename ?? $0.package_id + ".3105") },
@@ -761,6 +801,7 @@ final class PatchProjectStore: ObservableObject {
 
     private func recordLicensedPackageFailure(_ id: String, message: String) {
         licensedPackageFailures[id] = message
+        showSyncNotice("sync.notice_stale", warning: true, persistent: true)
     }
 
     private func clearLicensedPackageFailure(_ id: String) {
@@ -812,6 +853,7 @@ struct LicensedPatchDeliveryRecord: Decodable {
 private struct LicensedPatchDeliveryResponse: Decodable {
     let packages: [LicensedPatchDeliveryRecord]
     let revoked_package_ids: [String]?
+    let revoked_packages: [LicensedRevocationRecord]?
 }
 
 private enum LicensedPackageDeliveryClient {
