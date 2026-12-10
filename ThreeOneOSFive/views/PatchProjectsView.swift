@@ -645,15 +645,7 @@ struct PatchProjectsView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                if let projectName = item.project?.name,
-                   projectName.localizedCaseInsensitiveCompare(
-                       item.originalFilename ?? item.packageURL.lastPathComponent
-                   ) != .orderedSame {
-                    Text(projectName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                } else if item.isLocked {
+                if item.isLocked {
                     Text(language.text("patch.locked_project"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
