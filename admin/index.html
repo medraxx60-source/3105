@@ -207,7 +207,7 @@ async function showFilesPage(page){
       await showFilesPage(fileOffset);
     });
     button(card,'Remover',async()=>{
-      if(!window.confirm('Remover definitivamente o arquivo '+row.filename+'? Essa ação não pode ser desfeita.'))return;
+      if(!window.confirm('Remover definitivamente este pacote? Essa ação não pode ser desfeita.\\n\\nArquivo: '+row.filename+'\\nID: '+row.package_id+'\\nRevisão: '+(row.revision??1)))return;
       await api('admin-remove-patch',{package_id:row.package_id});
       status('Arquivo removido com sucesso.');
       await showFilesPage(fileOffset);
@@ -338,7 +338,10 @@ el('upload-package').onsubmit=event=>{
     const analyzedID=Array.from(analysis.querySelectorAll('p')).find(p=>p.textContent.startsWith('ID do pacote:'))?.textContent.replace('ID do pacote:','').trim();
     if(!analyzedID)throw Error('O ID do pacote não está disponível. Analise o arquivo novamente.');
     const currentFile=form.elements.file.files[0];
-    if(!window.confirm('Confirmar publicação/atualização?\\n\\nArquivo: '+currentFile.name+'\\nID: '+analyzedID+'\\nA publicação substituirá a revisão existente desse mesmo ID, se houver.'))return;
+    const existingCard=Array.from(el('file-rows').querySelectorAll('article')).find(card=>card.textContent.includes('ID '+analyzedID));
+    const revisionMatch=existingCard?.textContent.match(/Revisão publicada:\\s*(\\d+)/);
+    const currentRevision=revisionMatch?revisionMatch[1]:'não encontrada na página atual';
+    if(!window.confirm('Confirmar publicação/atualização?\\n\\nArquivo: '+currentFile.name+'\\nID: '+analyzedID+'\\nRevisão atual: '+currentRevision+'\\nA publicação criará a revisão 1 ou atualizará a revisão existente.'))return;
     const response=await fetch(url+'/functions/v1/admin-upload-patch',{
       method:'POST',headers:{apikey,Authorization:'Bearer '+token},body:fields
     });
