@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>3105 | Licenças</title>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>3105 | Painel administrativo</title>
 <style>
 :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#0B0F14;color:#E8E8EA;--accent:#C6FF00;--line:#2A2F36;--surface:#131920;--muted:#aab2bc}
 *{box-sizing:border-box}
@@ -23,6 +23,10 @@ textarea{display:block;width:100%;min-height:6em;margin-top:6px}
 small{display:block;overflow-wrap:anywhere;color:var(--muted);margin-bottom:8px}
 #status{color:var(--accent);min-height:1.5em}
 #logout{margin:0 0 16px}
+.panel-nav{display:flex;gap:8px;margin:0 0 16px}
+.panel-nav button{flex:1;min-width:0;margin:0}
+.panel-nav button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#0B0F14}
+[hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 button:disabled{opacity:.6;cursor:wait}
 @media (max-width:600px){
@@ -31,7 +35,6 @@ button:disabled{opacity:.6;cursor:wait}
   h1{font-size:clamp(25px,7vw,34px)}
   #status:empty{display:none}
   #login,#issue,section,article{width:100%;min-width:0}
-  #sync-failures button{width:100%}
   section{padding:12px}
   article{padding:14px}
   #login input,#issue select,#issue input,#login button,#issue button{width:100%}
@@ -43,24 +46,64 @@ button:disabled{opacity:.6;cursor:wait}
   #keys textarea{min-height:112px;overflow-wrap:anywhere}
   #status,article p{overflow-wrap:anywhere}
 }
+/* Keep native form controls within the available viewport, including iOS Safari. */
+main,main>div,form,label{min-width:0;max-width:100%}
+input,select,textarea,button{max-width:100%;min-width:0}
+input[type=file]{display:block;width:100%;max-width:100%;min-width:0;overflow:hidden}
+form input[type=password]{display:block;width:100%}
+form button{white-space:normal;overflow-wrap:anywhere}
+@media (max-width:600px){
+  #panel form{width:100%}
+  #panel form label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+  #panel form>button{width:100%;margin:4px 0}
+  #panel form input[type=file]{padding-inline:8px;font-size:16px}
+}
+
+/* Visual alignment and placement of existing notices. */
+body{display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{min-width:0;overflow-wrap:anywhere}
+header #logout{flex:none;margin:0;padding:8px 12px;font-size:14px;min-height:44px;background:transparent;color:var(--muted)}
+body:not(:has(#panel:not([hidden]))) header #logout{display:none}
+#sync-failures button{width:auto}
+@media(max-width:600px){#sync-failures button{width:100%}}
+body:has(#panel:not([hidden]) #view-files:not([hidden])) #status{order:2;min-height:0;margin:-4px 0 12px;padding:10px 12px;overflow-wrap:anywhere}
+body:has(#panel:not([hidden]) #view-files:not([hidden])) #status:empty{display:none}
+body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-self:flex-start;margin:0 0 12px}
+
 </style></head><body>
-<header><h1>3105 · Licenças</h1></header>
+<header><h1>3105 · Painel</h1><button id="logout" type="button">Sair</button></header>
 <p id="status" role="status"></p><button id="retry" type="button" hidden>Tentar atualizar novamente</button>
 <form id="login"><h2>Entrar</h2><label>E-mail <input name="email" type="email" autocomplete="username" required></label><label>Senha <input name="password" type="password" autocomplete="current-password" required></label><button>Entrar</button></form>
 <main id="panel" hidden>
-<button id="logout">Sair</button>
+<nav class="panel-nav" aria-label="Seções do painel"><button id="tab-licenses" type="button" aria-pressed="true" aria-controls="view-licenses">Licenças</button><button id="tab-files" type="button" aria-pressed="false" aria-controls="view-files">Arquivos</button></nav>
+<div id="view-licenses">
 <form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label></div></form>
-<form id="upload-package"><h2>Publicar arquivo .3105</h2><p>O pacote continua criptografado. A senha é usada somente para validar o arquivo e cadastrar a chave de conteúdo; ela não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha atual do pacote <input name="password" type="password" autocomplete="off" required></label><button>Publicar para licenças válidas</button></form>
 <section id="sync-failures"><h2>Falhas de sincronização</h2><p>Erros individuais informados pelos aplicativos durante a sincronização dos pacotes.</p><label>Filtrar por licença (UUID) <input id="sync-filter-license" type="text" inputmode="text" autocomplete="off" placeholder="ID da licença"></label><label>Filtrar por pacote (UUID) <input id="sync-filter-package" type="text" inputmode="text" autocomplete="off" placeholder="ID do pacote"></label><label>Última ocorrência a partir de <input id="sync-filter-from" type="date"></label><label>Última ocorrência até <input id="sync-filter-to" type="date"></label><button id="sync-filter-apply" type="button">Aplicar filtros</button><button id="sync-filter-clear" type="button">Limpar filtros</button><div id="sync-failure-rows" aria-live="polite"></div><button id="sync-failure-previous" type="button" hidden>Falhas anteriores</button><button id="sync-failure-next" type="button" hidden>Mais falhas</button><button id="sync-failure-refresh" type="button">Atualizar falhas</button></section>
 <section><h2>Licenças</h2><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
+</div>
+<div id="view-files" hidden>
+<section id="file-management"><h2>Arquivos .3105 enviados</h2><p>Confira os pacotes enviados, seus status e informações de identificação.</p><button id="refresh-files" type="button">Atualizar lista</button><div id="file-rows" aria-live="polite"></div><button id="file-previous" type="button" hidden>Anterior</button><button id="file-next" type="button" hidden>Próxima</button></section>
+<form id="upload-package"><h2>Publicar arquivo .3105</h2><p>O pacote continua criptografado. A senha é usada somente para validar o arquivo e cadastrar a chave de conteúdo; ela não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha atual do pacote <input name="password" type="password" autocomplete="off" required></label><button>Publicar para licenças válidas</button></form><p id="upload-status" role="status" aria-live="polite"></p>
+</div>
 </main>
 <script type="module">
 const url='https://tiaogsfbvxyzfpkvchhs.supabase.co';
 const apikey="sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH";
 const el=id=>document.getElementById(id);
 const status=message=>el('status').textContent=message;
-let lastPage=0;
-function showRetry(visible){el('retry').hidden=!visible;}
+function selectView(view){
+  const licenses=view==='licenses';
+  el('view-licenses').hidden=!licenses;
+  el('view-files').hidden=licenses;
+  el('tab-licenses').setAttribute('aria-pressed',String(licenses));
+  el('tab-files').setAttribute('aria-pressed',String(!licenses));
+}
+el('tab-licenses').onclick=()=>selectView('licenses');
+el('tab-files').onclick=()=>{selectView('files');action(el('tab-files'),()=>showFilesPage(0));};
+let lastPage=0,retryOperation=null;
+let fileOffset=0;
+function showRetry(visible,operation=null){retryOperation=visible?operation:null;el('retry').hidden=!visible;}
 const labels={available:'Disponível',active:'Ativa',blocked:'Bloqueada',expired:'Expirada',created:'Criada',activated:'Ativada',block:'Bloqueada',unblock:'Desbloqueada',release_device:'Dispositivo liberado'};
 const date=value=>value?new Date(value).toLocaleString('pt-BR'):'—';
 let token='',offset=0;
@@ -74,42 +117,31 @@ async function call(path,data,session=token){
   try{return await response.json();}catch(error){throw Error('O servidor respondeu em um formato inesperado. Tente atualizar a lista.');}
 }
 const api=(name,data)=>call('/functions/v1/'+name,data);
-async function action(button,run){button.disabled=true;status('');showRetry(false);try{await run()}catch(error){status(error.message||'Ocorreu um erro inesperado.');if(token&&!el('panel').hidden)showRetry(true);}finally{button.disabled=false}}
-function button(parent,label,run){
-  const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
-}
-function line(parent,text,tag='p'){const n=document.createElement(tag);n.textContent=text;parent.append(n);}
-function reset(){token='';offset=0;el('rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
 let syncFailureOffset=0;
-function syncFailureFilters(){
-  return {
-    license_id:el('sync-filter-license').value.trim(),
-    package_id:el('sync-filter-package').value.trim(),
-    from:el('sync-filter-from').value,
-    to:el('sync-filter-to').value
-  };
-}
+function syncFailureFilters(){return {license_id:el('sync-filter-license').value.trim(),package_id:el('sync-filter-package').value.trim(),from:el('sync-filter-from').value,to:el('sync-filter-to').value};}
 async function loadSyncFailures(page=0){
-  const filters=syncFailureFilters();
-  const data=await api('list-admin-sync-failures',{offset:page,...filters});
+  const data=await api('list-admin-sync-failures',{offset:page,...syncFailureFilters()});
   if(!data||!Array.isArray(data.rows)||typeof data.has_more!=='boolean')throw Error('Não foi possível carregar as falhas de sincronização.');
-  syncFailureOffset=page;
-  const container=el('sync-failure-rows');container.replaceChildren();
+  syncFailureOffset=page;const container=el('sync-failure-rows');container.replaceChildren();
   if(!data.rows.length)line(container,'Nenhuma falha encontrada para os filtros informados.');
   for(const failure of data.rows){
     const card=document.createElement('article');container.append(card);
     line(card,failure.filename||failure.package_id,'h3');
-    line(card,'Pacote '+failure.package_id,'small');
-    line(card,'Licença '+failure.license_id,'small');
+    line(card,'Pacote '+failure.package_id,'small');line(card,'Licença '+failure.license_id,'small');
     line(card,'Ocorrências: '+(failure.occurrence_count||1));
     line(card,'Versão do aplicativo: '+(failure.app_version||'Não informada'));
     line(card,'Erro: '+failure.error_message);
     line(card,'Primeira ocorrência: '+date(failure.first_seen_at));
     line(card,'Última ocorrência: '+date(failure.last_seen_at));
   }
-  el('sync-failure-previous').hidden=page===0;
-  el('sync-failure-next').hidden=!data.has_more;
+  el('sync-failure-previous').hidden=page===0;el('sync-failure-next').hidden=!data.has_more;
 }
+async function action(button,run,messageTarget=el('status')){button.disabled=true;messageTarget.textContent='';showRetry(false);try{await run()}catch(error){messageTarget.textContent=error.message||'Ocorreu um erro inesperado.';if(token&&!el('panel').hidden&&el('retry').hidden)showRetry(true,()=>el('view-files').hidden?showPage(lastPage):showFilesPage(fileOffset));}finally{button.disabled=false}}
+function button(parent,label,run){
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
+}
+function line(parent,text,tag='p'){const n=document.createElement(tag);n.textContent=text;parent.append(n);}
+function reset(){token='';offset=0;el('rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
 async function showPage(page){
   lastPage=page;
   const data=await api('list-admin-licenses',{offset:page});
@@ -120,7 +152,7 @@ async function showPage(page){
   if(!data.rows.length)line(container,'Nenhuma licença nesta página.');
   for(const row of data.rows){
     const card=document.createElement('article');container.append(card);
-    line(card,labels[row.status]+' · '+row.duration_days+' dia(s)','h3');
+    line(card,(labels[row.status]||'Status desconhecido')+' · '+row.duration_days+' dia(s)','h3');
     line(card,'ID '+row.id,'small');
     line(card,'Ativação '+date(row.activated_at)+' · Vencimento '+date(row.expires_at));
     line(card,row.device_id?'Dispositivo '+row.device_id.slice(0,12):'Sem dispositivo vinculado');
@@ -136,8 +168,10 @@ async function showPage(page){
     button(card,'Histórico',async()=>{
       const history=card.querySelector('div')||card.appendChild(document.createElement('div'));
       const load=async pos=>{
-        const events=await api('list-admin-licenses',{license_id:row.id,offset:pos});
-        if(!events||!Array.isArray(events.rows)||typeof events.has_more!=='boolean')throw Error('O histórico retornou dados em formato inesperado.');
+        let events;
+        try{events=await api('list-admin-licenses',{license_id:row.id,offset:pos});
+        if(!events||!Array.isArray(events.rows)||typeof events.has_more!=='boolean')throw Error('O histórico retornou dados em formato inesperado.');}catch(error){showRetry(true,()=>load(pos));throw error;}
+        showRetry(false);
         history.replaceChildren();
         for(const event of events.rows)line(history,(labels[event.action]||event.action)+' · '+date(event.created_at));
         if(!events.rows.length)line(history,'Nenhum evento.');
@@ -148,16 +182,51 @@ async function showPage(page){
     });
   }
 }
+async function showFilesPage(page){
+  fileOffset=page;
+  const data=await api('admin-list-patches',{offset:page});
+  if(!data||!Array.isArray(data.rows)||typeof data.has_more!=='boolean')throw Error('A resposta da listagem de arquivos veio em formato inesperado.');
+  const container=el('file-rows');container.replaceChildren();
+  el('file-previous').hidden=page===0;el('file-next').hidden=!data.has_more;
+  if(!data.rows.length)line(container,'Nenhum pacote publicado ainda.');
+  for(const row of data.rows){
+    const card=document.createElement('article');container.append(card);
+    line(card,row.filename||'Arquivo sem nome','h3');
+    line(card,'Status: '+(row.is_active?'Ativo':'Inativo'));
+    line(card,'ID '+row.package_id,'small');
+    line(card,'Versão do pacote: '+row.schema_version);
+    line(card,'Data de envio: '+date(row.created_at));
+    line(card,'Fingerprint: '+String(row.key_fingerprint||'—'),'small');
+    button(card,row.is_active?'Desativar':'Ativar',async()=>{
+      if(!window.confirm((row.is_active?'Desativar':'Ativar')+' o pacote '+row.filename+'?'))return;
+      await api('admin-set-patch-status',{package_id:row.package_id,is_active:!row.is_active});
+      status('Status do pacote atualizado.');
+      await showFilesPage(fileOffset);
+    });
+    button(card,'Remover',async()=>{
+      if(!window.confirm('Remover definitivamente o arquivo '+row.filename+'? Essa ação não pode ser desfeita.'))return;
+      await api('admin-remove-patch',{package_id:row.package_id});
+      status('Arquivo removido com sucesso.');
+      await showFilesPage(fileOffset);
+    });
+  }
+  showRetry(false);
+}
+el('refresh-files').onclick=()=>action(el('refresh-files'),()=>showFilesPage(fileOffset));
+el('file-previous').onclick=()=>action(el('file-previous'),()=>showFilesPage(Math.max(0,fileOffset-50)));
+el('file-next').onclick=()=>action(el('file-next'),()=>showFilesPage(fileOffset+50));
 el('login').onsubmit=event=>{
   event.preventDefault();
   const form=event.currentTarget;
   action(event.submitter,async()=>{
     const fields=new FormData(form);form.elements.password.value='';
     const auth=await call('/auth/v1/token?grant_type=password',Object.fromEntries(fields),'');
+    if(!auth||typeof auth.access_token!=='string'||!auth.access_token)throw Error('O login retornou uma resposta inválida.');
     token=auth.access_token;
-    try{await showPage(0)}catch(error){reset();throw error}
+    selectView('licenses');
     form.hidden=true;el('panel').hidden=false;
-    try{await loadSyncFailures();}catch(error){status('Painel aberto, mas as falhas não carregaram: '+error.message);showRetry(true);}
+    try{await showPage(0)}catch(error){status('Login concluído, mas não foi possível carregar as licenças.');showRetry(true,()=>showPage(0));}
+    try{await loadSyncFailures(0)}catch(error){status('Painel aberto, mas as falhas não carregaram: '+error.message);showRetry(true,()=>loadSyncFailures(syncFailureOffset));}
   });
 };
 el('logout').onclick=()=>action(el('logout'),async()=>{
@@ -192,8 +261,9 @@ el('upload-package').onsubmit=event=>{
       throw Error(messages[result?.error]||'Falha ao publicar o pacote (HTTP '+response.status+').');
     }
     form.reset();
-    status('Pacote '+result.filename+' publicado para licenças válidas.');
-  });
+    el('upload-status').textContent='Pacote '+result.filename+' publicado para licenças válidas.';
+    if(!el('view-files').hidden) await showFilesPage(0);
+  },el('upload-status'));
 };
 el('issue').onsubmit=event=>{
   event.preventDefault();const fields=new FormData(event.currentTarget);
@@ -208,13 +278,10 @@ el('issue').onsubmit=event=>{
 };
 el('previous').onclick=()=>action(el('previous'),()=>showPage(offset-50));
 el('next').onclick=()=>action(el('next'),()=>showPage(offset+50));
-el('retry').onclick=()=>action(el('retry'),()=>showPage(lastPage));
-el('sync-failure-refresh').onclick=()=>action(el('sync-failure-refresh'),()=>loadSyncFailures(syncFailureOffset));
-el('sync-filter-apply').onclick=()=>action(el('sync-filter-apply'),()=>loadSyncFailures(0));
-el('sync-filter-clear').onclick=()=>action(el('sync-filter-clear'),async()=>{
-  for(const id of ['sync-filter-license','sync-filter-package','sync-filter-from','sync-filter-to'])el(id).value='';
-  await loadSyncFailures(0);
-});
-el('sync-failure-previous').onclick=()=>action(el('sync-failure-previous'),()=>loadSyncFailures(Math.max(0,syncFailureOffset-50)));
-el('sync-failure-next').onclick=()=>action(el('sync-failure-next'),()=>loadSyncFailures(syncFailureOffset+50));
+el('retry').onclick=()=>{const retry=retryOperation||(()=>el('view-files').hidden?showPage(lastPage):showFilesPage(fileOffset));action(el('retry'),retry);};
+el('sync-failure-refresh').onclick=()=>action(el('sync-failure-refresh'),()=>loadSyncFailures(syncFailureOffset),el('status'),()=>loadSyncFailures(syncFailureOffset));
+el('sync-filter-apply').onclick=()=>action(el('sync-filter-apply'),()=>loadSyncFailures(0),el('status'),()=>loadSyncFailures(0));
+el('sync-filter-clear').onclick=()=>action(el('sync-filter-clear'),async()=>{for(const id of ['sync-filter-license','sync-filter-package','sync-filter-from','sync-filter-to'])el(id).value='';await loadSyncFailures(0);},el('status'),()=>loadSyncFailures(0));
+el('sync-failure-previous').onclick=()=>action(el('sync-failure-previous'),()=>loadSyncFailures(Math.max(0,syncFailureOffset-50)),el('status'),()=>loadSyncFailures(syncFailureOffset));
+el('sync-failure-next').onclick=()=>action(el('sync-failure-next'),()=>loadSyncFailures(syncFailureOffset+50),el('status'),()=>loadSyncFailures(syncFailureOffset));
 </script></body></html>
