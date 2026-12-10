@@ -508,10 +508,6 @@ private struct LicenseActivationView: View {
                             .font(.headline.weight(.bold))
                             .foregroundStyle(.white)
 
-                        Text(language.text("license.placeholder"))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppTheme.mutedText)
-
                         TextField("", text: $licenseKey, prompt: Text(language.text("license.placeholder")).foregroundColor(AppTheme.mutedText))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
