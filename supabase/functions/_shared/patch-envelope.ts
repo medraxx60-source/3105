@@ -38,7 +38,7 @@ function decodeText(bytes: Uint8Array, start: number, count: number, utf16: bool
   return result;
 }
 
-function parseBinaryPlist(bytes: Uint8Array): Record<string, unknown> {
+export function parseBinaryPlist(bytes: Uint8Array): Record<string, unknown> {
   if (bytes.length < 40 || new TextDecoder().decode(bytes.subarray(0, 8)) !== "bplist00") {
     throw new Error("invalid_plist");
   }
@@ -71,6 +71,11 @@ function parseBinaryPlist(bytes: Uint8Array): Record<string, unknown> {
       else throw new Error("unsupported_simple");
     } else if (kind === 1) {
       value = readInteger(bytes, pos, 1 << info);
+    } else if (kind === 3 && info === 3) {
+      if (pos + 8 > offsetTable) throw new Error("invalid_date");
+      const seconds = new DataView(bytes.buffer, bytes.byteOffset + pos, 8).getFloat64(0, false);
+      if (!Number.isFinite(seconds)) throw new Error("invalid_date");
+      value = new Date(Date.UTC(2001, 0, 1) + seconds * 1000);
     } else if (kind === 4) {
       const [count, start] = readLength(bytes, info, pos);
       if (start + count > offsetTable) throw new Error("invalid_data");
