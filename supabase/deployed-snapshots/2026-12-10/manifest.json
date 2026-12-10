@@ -1,0 +1,94 @@
+{
+  "captured_at": "2026-12-10",
+  "project_id": "tiaogsfbvxyzfpkvchhs",
+  "note": "Active Supabase Edge Function versions captured and compared against feat/firesix-branding. Snapshot files preserve active source when it differed from the canonical repository source. Do not deploy snapshots without review.",
+  "functions": [
+    {
+      "name": "licensed-patches",
+      "version": 4,
+      "verify_jwt": false,
+      "canonical": "supabase/functions/licensed-patches/index.ts",
+      "snapshot": "supabase/deployed-snapshots/2026-12-10/licensed-patches/index.ts",
+      "comparison": "different"
+    },
+    {
+      "name": "list-admin-sync-failures",
+      "version": 5,
+      "verify_jwt": true,
+      "canonical": "supabase/functions/list-admin-sync-failures/index.ts",
+      "comparison": "identical after audit changes"
+    },
+    {
+      "name": "report-patch-sync-failure",
+      "version": 2,
+      "verify_jwt": false,
+      "canonical": "supabase/functions/report-patch-sync-failure/index.ts",
+      "comparison": "identical"
+    },
+    {
+      "name": "manage-license",
+      "version": 3,
+      "verify_jwt": true,
+      "canonical": "supabase/functions/manage-license/index.ts",
+      "comparison": "recovered from active deployment"
+    },
+    {
+      "name": "admin-upload-patch",
+      "version": 2,
+      "verify_jwt": true,
+      "canonical": "supabase/functions/admin-upload-patch/index.ts",
+      "snapshot": "supabase/deployed-snapshots/2026-12-10/admin-upload-patch/",
+      "comparison": "different; entrypoint and shared helper snapshotted"
+    },
+    {
+      "name": "get-admin-license-key",
+      "version": 1,
+      "verify_jwt": true,
+      "canonical": "supabase/functions/get-admin-license-key/index.ts",
+      "comparison": "recovered from active deployment"
+    },
+    {
+      "name": "admin-set-patch-status",
+      "version": 1,
+      "verify_jwt": true,
+      "canonical": "supabase/functions/admin-set-patch-status/index.ts",
+      "comparison": "recovered from active deployment"
+    },
+    {
+      "name": "check-license",
+      "version": 1,
+      "verify_jwt": false,
+      "canonical": "supabase/functions/check-license/index.ts",
+      "snapshot": "supabase/deployed-snapshots/2026-12-10/check-license/index.ts",
+      "comparison": "different"
+    },
+    {
+      "name": "admin-list-patches",
+      "version": 3,
+      "verify_jwt": true,
+      "canonical": "supabase/functions/admin-list-patches/index.ts",
+      "comparison": "identical"
+    },
+    {
+      "name": "admin-remove-patch",
+      "version": 1,
+      "verify_jwt": true,
+      "canonical": "supabase/functions/admin-remove-patch/index.ts",
+      "comparison": "recovered from active deployment"
+    },
+    {
+      "name": "generate-licenses",
+      "version": 3,
+      "verify_jwt": true,
+      "canonical": "supabase/functions/generate-licenses/index.ts",
+      "comparison": "recovered from active deployment"
+    },
+    {
+      "name": "list-admin-licenses",
+      "version": 2,
+      "verify_jwt": true,
+      "canonical": "supabase/functions/list-admin-licenses/index.ts",
+      "comparison": "recovered from active deployment"
+    }
+  ]
+}
