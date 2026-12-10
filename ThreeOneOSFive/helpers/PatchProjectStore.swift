@@ -122,13 +122,21 @@ final class PatchProjectStore: ObservableObject {
                 )
 
                 await self?.recordLicensedCatalog(delivery.packages)
-                // Só processa revogações depois de receber o catálogo completo.
+                // Persist revocations before attempting cleanup. Also resume removals
+                // left pending by an earlier synchronization attempt.
+                var revokedIDs = Set<UUID>()
                 for rawID in delivery.revoked_package_ids ?? [] {
-                    guard let packageID = UUID(uuidString: rawID) else { continue }
+                    if let packageID = UUID(uuidString: rawID) {
+                        revokedIDs.insert(packageID)
+                    }
+                }
+                let previouslyPending = try PatchProjectLibrary.pendingRevokedRemovalIDs()
+                revokedIDs.formUnion(previouslyPending)
+                for packageID in revokedIDs {
                     do {
                         try await self?.removeRevokedPackage(packageID)
                     } catch {
-                        log("patch: revoked package cleanup deferred for \\(packageID.uuidString)")
+                        log("patch: revoked package cleanup deferred for \\(packageID.uuidString): \\(error.localizedDescription)")
                     }
                 }
 
@@ -556,11 +564,24 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private func removeRevokedPackage(_ packageID: UUID) throws {
-        guard let item = items.first(where: { $0.id == packageID }) else { return }
+        let item = items.first(where: { $0.id == packageID })
+        try PatchProjectLibrary.enqueueRevokedRemoval(
+            packageID: packageID,
+            keyFingerprint: item?.summary.keyFingerprint
+        )
+
+        // Restore only when an active/prepared application receipt exists.
         if let receipt = DevicePatchService.latestReceipt(projectID: packageID) {
             try DevicePatchService.restore(receipt: receipt)
         }
-        try PatchProjectLibrary.delete(item)
+        guard DevicePatchService.latestReceipt(projectID: packageID) == nil else {
+            throw PatchPackageError.activePatchCannotBeDeleted
+        }
+
+        try PatchProjectLibrary.completeRevokedRemoval(
+            packageID: packageID,
+            packageURL: item?.packageURL
+        )
     }
 
     private nonisolated static func persistImportedPackage(
