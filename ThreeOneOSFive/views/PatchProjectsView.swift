@@ -40,7 +40,9 @@ struct PatchProjectsView: View {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return store.items }
         return store.items.filter { item in
-            if item.packageURL.lastPathComponent.localizedCaseInsensitiveContains(query) {
+            if (item.originalFilename ?? item.packageURL.lastPathComponent)
+                .localizedCaseInsensitiveContains(query)
+                || item.packageURL.lastPathComponent.localizedCaseInsensitiveContains(query) {
                 return true
             }
             guard let project = item.project else { return false }
