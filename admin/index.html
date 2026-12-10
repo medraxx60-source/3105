@@ -136,7 +136,7 @@ async function loadSyncFailures(page=0){
   }
   el('sync-failure-previous').hidden=page===0;el('sync-failure-next').hidden=!data.has_more;
 }
-async function action(button,run,messageTarget=el('status')){button.disabled=true;messageTarget.textContent='';showRetry(false);try{await run()}catch(error){messageTarget.textContent=error.message||'Ocorreu um erro inesperado.';if(token&&!el('panel').hidden&&el('retry').hidden)showRetry(true,()=>el('view-files').hidden?showPage(lastPage):showFilesPage(fileOffset));}finally{button.disabled=false}}
+async function action(button,run,messageTarget=el('status'),retry=null){button.disabled=true;messageTarget.textContent='';showRetry(false);try{await run()}catch(error){messageTarget.textContent=error.message||'Ocorreu um erro inesperado.';if(token&&!el('panel').hidden&&el('retry').hidden)showRetry(true,retry||(()=>el('view-files').hidden?showPage(lastPage):showFilesPage(fileOffset)));}finally{button.disabled=false}}
 function button(parent,label,run){
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
 }
