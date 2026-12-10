@@ -45,7 +45,7 @@ button:disabled{opacity:.6;cursor:wait}
   #previous,#next{margin:4px 6px 4px 0}
   button,input,select,textarea{min-height:48px;font-size:16px}
   #keys textarea{min-height:112px;overflow-wrap:anywhere}
-  .license-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+  .license-actions{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px}
   .icon-action{width:36px!important;min-width:36px!important;height:36px;min-height:36px!important;padding:0!important;margin:0!important;border-radius:9px;font-size:17px;line-height:1;background:#171e27;color:var(--muted);border:1px solid var(--line)}
   .icon-action.danger{color:#ff8585}
   .copy-actions{display:flex;justify-content:flex-end;margin-top:8px}
@@ -202,13 +202,13 @@ async function showPage(page){
       };
       await load(0);
     });
-    const actions=document.createElement('div');actions.className='license-actions';card.append(actions);
-    const copyButton=document.createElement('button');copyButton.type='button';copyButton.className='icon-action';copyButton.textContent='⧉';copyButton.title='Copiar chave';copyButton.setAttribute('aria-label','Copiar chave da licença');copyButton.onclick=()=>action(copyButton,async()=>{
+    const actions=document.createElement('div');actions.className='license-actions';card.prepend(actions);
+    const copyButton=document.createElement('button');copyButton.type='button';copyButton.className='icon-action';copyButton.textContent='📋';copyButton.title='Copiar chave';copyButton.setAttribute('aria-label','Copiar chave da licença');copyButton.onclick=()=>action(copyButton,async()=>{
       const result=await api('get-admin-license-key',{license_id:row.id});
       if(!result||typeof result.key!=='string'||!result.key)throw Error('A chave não está disponível para recuperação.');
       await copyText(result.key);status('Chave copiada para a área de transferência.');
     });actions.append(copyButton);
-    const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='icon-action danger';deleteButton.textContent='⌫';deleteButton.title='Apagar licença';deleteButton.setAttribute('aria-label','Apagar licença');deleteButton.onclick=()=>action(deleteButton,async()=>{
+    const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='icon-action danger';deleteButton.textContent='🗑️';deleteButton.title='Apagar licença';deleteButton.setAttribute('aria-label','Apagar licença');deleteButton.onclick=()=>action(deleteButton,async()=>{
       if(!window.confirm(`Apagar definitivamente esta licença? Esta ação não pode ser desfeita.\n\nID: ${row.id}\nStatus: ${labels[row.status]||row.status}`))return;
       await api('manage-license',{action:'delete',license_id:row.id});
       status('Licença apagada com sucesso.');
@@ -421,8 +421,8 @@ function renderGeneratedKeys(){
     const row=document.createElement('div');row.className='generated-key-row';container.append(row);
     const value=document.createElement('span');value.className='generated-key-value';value.textContent=item.key;row.append(value);
     const actions=document.createElement('div');actions.className='generated-key-actions';row.append(actions);
-    const copy=document.createElement('button');copy.type='button';copy.className='icon-action';copy.textContent='⧉';copy.title='Copiar esta chave';copy.setAttribute('aria-label','Copiar esta chave');copy.onclick=()=>action(copy,async()=>{await copyText(item.key);status('Chave copiada para a área de transferência.');});actions.append(copy);
-    const remove=document.createElement('button');remove.type='button';remove.className='icon-action danger';remove.textContent='⌫';remove.title='Apagar esta licença';remove.setAttribute('aria-label','Apagar esta licença');remove.onclick=()=>action(remove,async()=>{
+    const copy=document.createElement('button');copy.type='button';copy.className='icon-action';copy.textContent='📋';copy.title='Copiar esta chave';copy.setAttribute('aria-label','Copiar esta chave');copy.onclick=()=>action(copy,async()=>{await copyText(item.key);status('Chave copiada para a área de transferência.');});actions.append(copy);
+    const remove=document.createElement('button');remove.type='button';remove.className='icon-action danger';remove.textContent='🗑️';remove.title='Apagar esta licença';remove.setAttribute('aria-label','Apagar esta licença');remove.onclick=()=>action(remove,async()=>{
       if(!window.confirm('Apagar definitivamente esta licença? Esta ação não pode ser desfeita.\\n\\nID: '+item.id))return;
       await api('manage-license',{action:'delete',license_id:item.id});
       generatedLicenses=generatedLicenses.filter(entry=>entry.id!==item.id);
