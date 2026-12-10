@@ -25,36 +25,35 @@ function decodeUUID(value: string): string | null {
 async function unlockContentKey(
   envelope: ReturnType<typeof decodePatchEnvelope>,
   password: string,
-): Promise<Uint8Array> {
-  if (!envelope.isPasswordProtected ||
-      envelope.schemaVersion < 1 || envelope.schemaVersion > 3 ||
-      !envelope.kdfSalt || envelope.kdfSalt.length !== 16 ||
-      !envelope.kdfIterations || envelope.kdfIterations < 100000 ||
-      envelope.kdfIterations > 1000000 ||
-      ((envelope.keyAADVersion ?? envelope.schemaVersion) < 1) ||
-      ((envelope.keyAADVersion ?? envelope.schemaVersion) > 3) ||
-      !envelope.wrappedContentKey || envelope.wrappedContentKey.length < 28) {
-    throw new Error("invalid_envelope");
-  }
+): Promise<{ contentKey: Uint8Array; report: Record<string, unknown> }> {
   const uuid = decodeUUID(envelope.packageID);
   if (!uuid) throw new Error("invalid_package_id");
-  const passwordBytes = new TextEncoder().encode(password);
-  if (!passwordBytes.length || passwordBytes.length > 1024) throw new Error("invalid_password");
-  const material = await crypto.subtle.importKey("raw", passwordBytes, "PBKDF2", false, ["deriveBits"]);
-  const wrappingKey = new Uint8Array(await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: envelope.kdfSalt, iterations: envelope.kdfIterations },
-    material,
-    256,
-  ));
-  const key = await crypto.subtle.importKey("raw", wrappingKey, "AES-GCM", false, ["decrypt"]);
-  const aadVersion = envelope.keyAADVersion ?? envelope.schemaVersion;
-  const keyAAD = new TextEncoder().encode("3105PATCH/v" + aadVersion + "/key/" + uuid);
-  const wrapped = envelope.wrappedContentKey;
-  const contentKey = new Uint8Array(await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: wrapped.subarray(0, 12), additionalData: keyAAD, tagLength: 128 },
-    key,
-    wrapped.subarray(12),
-  ));
+  let contentKey: Uint8Array;
+  if (envelope.isPasswordProtected) {
+    if (!password || !envelope.kdfSalt || !envelope.kdfIterations || !envelope.wrappedContentKey) {
+      throw new Error("password_required");
+    }
+    const passwordBytes = new TextEncoder().encode(password);
+    if (passwordBytes.length > 1024) throw new Error("password_too_long");
+    const material = await crypto.subtle.importKey("raw", passwordBytes, "PBKDF2", false, ["deriveBits"]);
+    const wrappingKey = new Uint8Array(await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt: envelope.kdfSalt, iterations: envelope.kdfIterations },
+      material,
+      256,
+    ));
+    const key = await crypto.subtle.importKey("raw", wrappingKey, "AES-GCM", false, ["decrypt"]);
+    const aadVersion = envelope.keyAADVersion ?? envelope.schemaVersion;
+    const keyAAD = new TextEncoder().encode("3105PATCH/v" + aadVersion + "/key/" + uuid);
+    const wrapped = envelope.wrappedContentKey;
+    contentKey = new Uint8Array(await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: wrapped.subarray(0, 12), additionalData: keyAAD, tagLength: 128 },
+      key,
+      wrapped.subarray(12),
+    ));
+  } else {
+    if (password || !envelope.publicContentKey) throw new Error("unexpected_password_or_missing_key");
+    contentKey = envelope.publicContentKey;
+  }
   if (contentKey.length !== 32 || !equalBytes(await sha256(contentKey), envelope.keyFingerprint)) {
     throw new Error("key_fingerprint_mismatch");
   }
@@ -68,10 +67,9 @@ async function unlockContentKey(
     contentCryptoKey,
     payload.subarray(12),
   ));
-  await validateDecryptedPayload(plaintext, uuid, envelope.schemaVersion);
-  return contentKey;
+  const report = await validateDecryptedPayload(plaintext, uuid, envelope.schemaVersion);
+  return { contentKey, report };
 }
-
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value) && !(value instanceof Uint8Array) && !(value instanceof Date);
@@ -91,7 +89,7 @@ function validRelativePath(value: unknown): value is string {
       value.includes("\\") || value.includes("//") || /[\u0000-\u001f\u007f]/.test(value)) return false;
   return value.split("/").every(part => !!part && part !== "." && part !== "..");
 }
-async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string, schemaVersion: number): Promise<void> {
+async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string, schemaVersion: number): Promise<Record<string, unknown>> {
   const payload = parseBinaryPlist(plaintext);
   const project = payload.project;
   const digests = payload.replacementDigests;
@@ -165,6 +163,18 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
       (isPrivate && (project.rules.length + directories.length === 0))) {
     throw new Error("invalid_project_contents");
   }
+  if (author.trim() !== author) throw new Error("invalid_project_author");
+  return {
+    projectName: project.name,
+    author,
+    isPrivate,
+    bundleIdentifierCount: allBundles.size,
+    directoryCount: directories.length,
+    ruleCount: project.rules.length,
+    replacementBytes: project.rules.reduce((total: number, rule: Record<string, unknown>) =>
+      total + (rule.replacementData as Uint8Array).byteLength, 0),
+    integrity: "verified",
+  };
 }
 
 Deno.serve(async (request: Request) => {
@@ -188,26 +198,46 @@ Deno.serve(async (request: Request) => {
 
     const form = await request.formData();
     const file = form.get("file");
-    const password = form.get("password");
-    if (!(file instanceof File) || typeof password !== "string" ||
+    const passwordValue = form.get("password");
+    const password = typeof passwordValue === "string" ? passwordValue : "";
+    const mode = form.get("mode");
+    if (!(file instanceof File) || (passwordValue !== null && typeof passwordValue !== "string") ||
         !file.name.toLowerCase().endsWith(".3105")) {
       return reply(400, { error: "invalid_upload" });
     }
-    if (file.size < 40 || file.size > 5 * 1024 * 1024) {
-      return reply(413, { error: "package_size_limit" });
-    }
+    if (file.size < 40) return reply(400, { error: "invalid_package_size" });
     const bytes = new Uint8Array(await file.arrayBuffer());
     const envelope = decodePatchEnvelope(bytes);
     const packageID = decodeUUID(envelope.packageID);
     if (!packageID) return reply(400, { error: "invalid_package_id" });
 
-    let contentKey: Uint8Array;
+    let unlocked: { contentKey: Uint8Array; report: Record<string, unknown> };
     try {
-      contentKey = await unlockContentKey(envelope, password);
-    } catch {
-      return reply(400, { error: "package_password_or_integrity_invalid" });
+      unlocked = await unlockContentKey(envelope, password);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "invalid_package";
+      const safeReasons = new Set(["password_required", "password_too_long", "key_fingerprint_mismatch",
+        "invalid_package_id", "unexpected_password_or_missing_key", "invalid_project_payload",
+        "invalid_project_author", "invalid_project_contents", "invalid_bundle_identifier",
+        "invalid_project_directory", "directory_bundle_mismatch", "duplicate_directory_target",
+        "invalid_project_rule", "rule_bundle_mismatch", "duplicate_rule_target", "replacement_digest_mismatch"]);
+      return reply(400, { error: safeReasons.has(reason) ? reason : "package_password_or_integrity_invalid" });
     }
-
+    if (mode === "analyze") {
+      return reply(200, {
+        analyzed: true,
+        package_id: packageID,
+        filename: file.name,
+        file_size: file.size,
+        schema_version: envelope.schemaVersion,
+        password_protected: envelope.isPasswordProtected,
+        key_fingerprint_verified: true,
+        payload_integrity: "verified",
+        ...unlocked.report,
+      });
+    }
+    if (mode !== "publish") return reply(400, { error: "invalid_mode" });
+    const contentKey = unlocked.contentKey;
     const row = {
       package_id: packageID,
       filename: file.name,
