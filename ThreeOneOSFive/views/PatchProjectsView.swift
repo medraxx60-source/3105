@@ -124,7 +124,33 @@ struct PatchProjectsView: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 8)
 
+                if hasLocalContent {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(AppTheme.mutedText)
+                        TextField(language.text("installed.search"), text: $searchText)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        if !searchText.isEmpty {
+                            Button { searchText = "" } label: {
+                                Image(systemName: "xmark.circle.fill")
+                            }
+                            .accessibilityLabel(language.text("common.clear"))
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(AppTheme.accent.opacity(0.22), lineWidth: 1)
+                    }
+                    .padding(.horizontal, 16)
+                }
+
                 deviceStatusCard
+                    .frame(maxWidth: 360)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 16)
                     .padding(.top, 2)
 
@@ -139,16 +165,6 @@ struct PatchProjectsView: View {
                 .padding(.vertical, 6)
 
                 List {
-                    if hasLocalContent {
-                        Section {
-                            HStack(spacing: 10) {
-                                Image(systemName: "magnifyingglass").foregroundStyle(AppTheme.mutedText)
-                                TextField(language.text("installed.search"), text: $searchText)
-                                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                                if !searchText.isEmpty { Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(language.text("common.clear")) }
-                            }.padding(.vertical, 4)
-                        }
-                    }
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
                             .listRowSeparator(.hidden)
@@ -399,6 +415,8 @@ struct PatchProjectsView: View {
                     .tracking(2)
                     .foregroundStyle(AppTheme.accent)
             }
+            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
 
             deviceStatusRow(
                 icon: "apple.logo",
