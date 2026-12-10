@@ -3,7 +3,7 @@
 create or replace function public.revoked_patch_ids_for_sync()
 returns setof uuid
 language sql
-security definer
+security invoker
 set search_path = ''
 stable
 as $function$
