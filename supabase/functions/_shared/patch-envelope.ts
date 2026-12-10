@@ -48,66 +48,98 @@ export function parseBinaryPlist(bytes: Uint8Array): Record<string, unknown> {
   const objectCount = readInteger(bytes, trailer + 8, 8);
   const topObject = readInteger(bytes, trailer + 16, 8);
   const offsetTable = readInteger(bytes, trailer + 24, 8);
-  if (!offsetSize || !refSize || objectCount < 1 || objectCount > 100000 ||
-      offsetTable >= trailer || topObject >= objectCount) throw new Error("invalid_plist_table");
+  if (offsetSize < 1 || offsetSize > 8 || refSize < 1 || refSize > 8 ||
+      objectCount < 1 || objectCount > 100000 || topObject >= objectCount ||
+      offsetTable < 8 || offsetTable > trailer ||
+      objectCount > Math.floor((trailer - offsetTable) / offsetSize) ||
+      offsetTable + objectCount * offsetSize !== trailer) {
+    throw new Error("invalid_plist_table");
+  }
   const offsets: number[] = [];
   for (let i = 0; i < objectCount; i++) {
-    offsets.push(readInteger(bytes, offsetTable + i * offsetSize, offsetSize));
+    const offset = readInteger(bytes, offsetTable + i * offsetSize, offsetSize);
+    if (offset < 8 || offset >= offsetTable) throw new Error("invalid_object_offset");
+    offsets.push(offset);
   }
   const cache = new Map<number, unknown>();
-  const parseObject = (index: number): unknown => {
+  const active = new Set<number>();
+  const parseObject = (index: number, depth = 0): unknown => {
+    if (!Number.isInteger(index) || index < 0 || index >= offsets.length) throw new Error("invalid_object_ref");
     if (cache.has(index)) return cache.get(index);
-    if (index < 0 || index >= offsets.length) throw new Error("invalid_object_ref");
-    let pos = offsets[index];
-    const marker = bytes[pos++];
-    if (marker === undefined || pos > offsetTable) throw new Error("invalid_object");
-    const kind = marker >> 4;
-    const info = marker & 15;
-    let value: unknown;
-    if (kind === 0) {
-      if (info === 8) value = false;
-      else if (info === 9) value = true;
-      else if (info === 0) value = null;
-      else throw new Error("unsupported_simple");
-    } else if (kind === 1) {
-      value = readInteger(bytes, pos, 1 << info);
-    } else if (kind === 3 && info === 3) {
-      if (pos + 8 > offsetTable) throw new Error("invalid_date");
-      const seconds = new DataView(bytes.buffer, bytes.byteOffset + pos, 8).getFloat64(0, false);
-      if (!Number.isFinite(seconds)) throw new Error("invalid_date");
-      value = new Date(Date.UTC(2001, 0, 1) + seconds * 1000);
-    } else if (kind === 4) {
-      const [count, start] = readLength(bytes, info, pos);
-      if (start + count > offsetTable) throw new Error("invalid_data");
-      value = bytes.slice(start, start + count);
-    } else if (kind === 5 || kind === 6) {
-      const [count, start] = readLength(bytes, info, pos);
-      value = decodeText(bytes, start, count, kind === 6);
-    } else if (kind === 10 || kind === 13) {
-      const [count, start] = readLength(bytes, info, pos);
-      if (count > 100000) throw new Error("container_too_large");
-      if (kind === 10) {
-        const items = [];
-        for (let i = 0; i < count; i++) items.push(parseObject(readInteger(bytes, start + i * refSize, refSize)));
-        value = items;
-      } else {
-        const result: Record<string, unknown> = {};
-        const valuesStart = start + count * refSize;
-        for (let i = 0; i < count; i++) {
-          const key = parseObject(readInteger(bytes, start + i * refSize, refSize));
-          if (typeof key !== "string") throw new Error("invalid_dictionary_key");
-          result[key] = parseObject(readInteger(bytes, valuesStart + i * refSize, refSize));
+    if (active.has(index) || depth > 128) throw new Error("cyclic_or_deep_plist");
+    active.add(index);
+    try {
+      let pos = offsets[index];
+      const marker = bytes[pos++];
+      if (marker === undefined || pos > offsetTable) throw new Error("invalid_object");
+      const kind = marker >> 4;
+      const info = marker & 15;
+      let value: unknown;
+      if (kind === 0) {
+        if (info === 8) value = false;
+        else if (info === 9) value = true;
+        else if (info === 0) value = null;
+        else throw new Error("unsupported_simple");
+      } else if (kind === 1) {
+        const length = 1 << info;
+        if (length > 6) throw new Error("integer_too_large");
+        value = readInteger(bytes, pos, length);
+      } else if (kind === 3 && info === 3) {
+        if (pos + 8 > offsetTable) throw new Error("invalid_date");
+        const seconds = new DataView(bytes.buffer, bytes.byteOffset + pos, 8).getFloat64(0, false);
+        const millis = Date.UTC(2001, 0, 1) + seconds * 1000;
+        if (!Number.isFinite(seconds) || !Number.isFinite(millis)) throw new Error("invalid_date");
+        value = new Date(millis);
+      } else if (kind === 4) {
+        const [count, dataStart] = readLength(bytes, info, pos);
+        if (!Number.isSafeInteger(count) || dataStart > offsetTable || count > offsetTable - dataStart) throw new Error("invalid_data");
+        value = bytes.slice(dataStart, dataStart + count);
+      } else if (kind === 5 || kind === 6) {
+        const [count, dataStart] = readLength(bytes, info, pos);
+        const byteCount = kind === 6 ? count * 2 : count;
+        if (!Number.isSafeInteger(byteCount) || dataStart > offsetTable || byteCount > offsetTable - dataStart) throw new Error("invalid_string");
+        if (kind === 5) {
+          const raw = bytes.subarray(dataStart, dataStart + count);
+          if (raw.some(byte => byte > 0x7f)) throw new Error("invalid_ascii");
+          value = new TextDecoder("ascii", { fatal: true }).decode(raw);
+        } else {
+          value = new TextDecoder("utf-16be", { fatal: true }).decode(bytes.subarray(dataStart, dataStart + byteCount));
         }
-        value = result;
+      } else if (kind === 10 || kind === 13) {
+        const [count, refsStart] = readLength(bytes, info, pos);
+        if (!Number.isSafeInteger(count) || count > 100000 || refsStart > offsetTable) throw new Error("container_too_large");
+        const refsCount = kind === 13 ? count * 2 : count;
+        if (!Number.isSafeInteger(refsCount) || refsCount > Math.floor((offsetTable - refsStart) / refSize)) throw new Error("invalid_container_refs");
+        const readRef = (at: number) => {
+          const ref = readInteger(bytes, at, refSize);
+          if (ref >= objectCount) throw new Error("invalid_object_ref");
+          return ref;
+        };
+        if (kind === 10) {
+          const items: unknown[] = [];
+          for (let i = 0; i < count; i++) items.push(parseObject(readRef(refsStart + i * refSize), depth + 1));
+          value = items;
+        } else {
+          const result: Record<string, unknown> = Object.create(null);
+          const valuesStart = refsStart + count * refSize;
+          for (let i = 0; i < count; i++) {
+            const key = parseObject(readRef(refsStart + i * refSize), depth + 1);
+            if (typeof key !== "string" || Object.prototype.hasOwnProperty.call(result, key)) throw new Error("invalid_dictionary_key");
+            result[key] = parseObject(readRef(valuesStart + i * refSize), depth + 1);
+          }
+          value = result;
+        }
+      } else {
+        throw new Error("unsupported_plist_type");
       }
-    } else {
-      throw new Error("unsupported_plist_type");
+      cache.set(index, value);
+      return value;
+    } finally {
+      active.delete(index);
     }
-    cache.set(index, value);
-    return value;
   };
   const root = parseObject(topObject);
-  if (!root || typeof root !== "object" || Array.isArray(root) || root instanceof Uint8Array) {
+  if (!root || typeof root !== "object" || Array.isArray(root) || root instanceof Uint8Array || root instanceof Date) {
     throw new Error("invalid_plist_root");
   }
   return root as Record<string, unknown>;
