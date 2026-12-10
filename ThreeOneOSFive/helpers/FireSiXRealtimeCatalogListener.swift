@@ -49,7 +49,10 @@ final class FireSiXRealtimeCatalogListener {
             task.resume()
 
             do {
-                try await sendJoin(on: task)
+                let joinRef = UUID().uuidString
+                try await sendJoin(on: task, joinRef: joinRef)
+                try await waitForJoinConfirmation(on: task, joinRef: joinRef)
+                print("[FireSiX Realtime] Canal inscrito: \\(topic)")
                 retryDelay = 2
                 let heartbeat = Task { [weak self, weak task] in
                     while !Task.isCancelled {
@@ -78,10 +81,12 @@ final class FireSiXRealtimeCatalogListener {
 
                     if object["event"] as? String == "phx_close" ||
                        object["event"] as? String == "phx_error" {
-                        break
+                        let reason = Self.serverReason(from: object)
+                        throw RealtimeListenerError.serverRejected(reason)
                     }
                 }
             } catch {
+                print("[FireSiX Realtime] Conexão encerrada: \\(error.localizedDescription)")
                 // Network interruptions are expected; periodic sync remains the fallback.
             }
 
@@ -93,7 +98,7 @@ final class FireSiXRealtimeCatalogListener {
         }
     }
 
-    private func sendJoin(on task: URLSessionWebSocketTask) async throws {
+    private func sendJoin(on task: URLSessionWebSocketTask, joinRef: String) async throws {
         let message: [String: Any] = [
             "topic": topic,
             "event": "phx_join",
@@ -105,12 +110,70 @@ final class FireSiXRealtimeCatalogListener {
                     "private": false
                 ]
             ],
-            "ref": "1",
-            "join_ref": "1"
+            "ref": joinRef,
+            "join_ref": joinRef
         ]
         let data = try JSONSerialization.data(withJSONObject: message)
         guard let text = String(data: data, encoding: .utf8) else { return }
         try await task.send(.string(text))
+    }
+
+
+    /// Does not treat a successful WebSocket handshake as a successful channel
+    /// subscription. Waits for the matching Phoenix phx_reply and validates its
+    /// status before the listener starts heartbeats or processes broadcasts.
+    private func waitForJoinConfirmation(
+        on task: URLSessionWebSocketTask,
+        joinRef: String
+    ) async throws {
+        while !Task.isCancelled {
+            let message = try await task.receive()
+            guard case .string(let text) = message,
+                  let data = text.data(using: .utf8),
+                  let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            else { continue }
+
+            let event = object["event"] as? String
+            if event == "phx_reply", object["ref"] as? String == joinRef {
+                let payload = object["payload"] as? [String: Any] ?? [:]
+                let status = payload["status"] as? String
+                guard status == "ok" else {
+                    throw RealtimeListenerError.joinRejected(Self.serverReason(from: payload))
+                }
+                return
+            }
+
+            if event == "phx_error" || event == "phx_close" {
+                throw RealtimeListenerError.serverRejected(Self.serverReason(from: object))
+            }
+        }
+        throw CancellationError()
+    }
+
+    private static func serverReason(from object: [String: Any]) -> String {
+        let payload = object["payload"] as? [String: Any] ?? object
+        if let response = payload["response"] as? [String: Any],
+           let message = response["message"] as? String {
+            return message
+        }
+        if let message = payload["message"] as? String { return message }
+        if let reason = payload["reason"] as? String { return reason }
+        if let status = payload["status"] as? String { return "status=\\(status)" }
+        return "resposta sem detalhe do servidor"
+    }
+
+    private enum RealtimeListenerError: LocalizedError {
+        case joinRejected(String)
+        case serverRejected(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .joinRejected(let reason):
+                return "Inscrição no canal rejeitada: \\(reason)"
+            case .serverRejected(let reason):
+                return "Servidor encerrou/rejeitou o canal: \\(reason)"
+            }
+        }
     }
 
     private func sendHeartbeat(on task: URLSessionWebSocketTask) async throws {
