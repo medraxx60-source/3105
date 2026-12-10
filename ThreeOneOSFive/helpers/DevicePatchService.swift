@@ -75,6 +75,11 @@ enum DevicePatchService {
         return PatchTransaction.latestReceipt(projectID: projectID, backupRoot: backupRoot)
     }
 
+    static func hasActiveReceipt(projectID: UUID) throws -> Bool {
+        let backupRoot = try PatchProjectLibrary.backupRootURL()
+        return try PatchTransaction.hasActiveReceipt(projectID: projectID, backupRoot: backupRoot)
+    }
+
     private static func orderedBundleIdentifiers(in project: PatchProject) -> [String] {
         project.allBundleIdentifiers
     }
