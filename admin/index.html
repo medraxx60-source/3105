@@ -87,6 +87,15 @@ body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-se
 .generated-key-value{flex:1;min-width:0;overflow-wrap:anywhere;font:12px ui-monospace,SFMono-Regular,monospace;color:#d8dee7}
 .generated-key-actions{display:flex;align-items:center;gap:6px;flex:none}
 .generated-key-actions .icon-action{width:32px;min-width:32px;height:32px;min-height:32px;font-size:15px}
+
+/* Ações compactas na mesma linha do status e da validade da licença. */
+.license-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin-bottom:8px}
+.license-heading h3{margin:0;min-width:0;font-size:16px;line-height:1.35}
+.license-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:none;margin:0}
+.icon-action{display:inline-flex;align-items:center;justify-content:center;width:30px;min-width:30px;height:30px;min-height:30px;padding:5px;margin:0;border-radius:8px;background:transparent;color:var(--muted);border:1px solid #424a55}
+.icon-action svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.icon-action.danger{color:#ff8585}
+@media(max-width:600px){.license-heading h3{font-size:15px}.license-actions{gap:4px}.icon-action{width:28px;min-width:28px;height:28px;min-height:28px;padding:4px}}
 </style></head><body>
 <header><h1>3105 · Painel</h1><button id="logout" type="button">Sair</button></header>
 <p id="status" role="status"></p><button id="retry" type="button" hidden>Tentar atualizar novamente</button>
@@ -174,7 +183,9 @@ async function showPage(page){
   if(!data.rows.length)line(container,'Nenhuma licença nesta página.');
   for(const row of data.rows){
     const card=document.createElement('article');container.append(card);
-    line(card,(labels[row.status]||'Status desconhecido')+' · '+row.duration_days+' dia(s)','h3');
+    const heading=document.createElement('div');heading.className='license-heading';card.append(heading);
+    line(heading,(labels[row.status]||'Status desconhecido')+' · '+row.duration_days+' dia(s)','h3');
+    const actions=document.createElement('div');actions.className='license-actions';heading.append(actions);
     line(card,'ID '+row.id,'small');
     line(card,'Ativação '+date(row.activated_at)+' · Vencimento '+date(row.expires_at));
     line(card,row.device_id?'Dispositivo '+row.device_id.slice(0,12):'Sem dispositivo vinculado');
@@ -202,13 +213,12 @@ async function showPage(page){
       };
       await load(0);
     });
-    const actions=document.createElement('div');actions.className='license-actions';card.prepend(actions);
-    const copyButton=document.createElement('button');copyButton.type='button';copyButton.className='icon-action';copyButton.textContent='📋';copyButton.title='Copiar chave';copyButton.setAttribute('aria-label','Copiar chave da licença');copyButton.onclick=()=>action(copyButton,async()=>{
+    const copyButton=document.createElement('button');copyButton.type='button';copyButton.className='icon-action';copyButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>';copyButton.title='Copiar chave';copyButton.setAttribute('aria-label','Copiar chave da licença');copyButton.onclick=()=>action(copyButton,async()=>{
       const result=await api('get-admin-license-key',{license_id:row.id});
       if(!result||typeof result.key!=='string'||!result.key)throw Error('A chave não está disponível para recuperação.');
       await copyText(result.key);status('Chave copiada para a área de transferência.');
     });actions.append(copyButton);
-    const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='icon-action danger';deleteButton.textContent='🗑️';deleteButton.title='Apagar licença';deleteButton.setAttribute('aria-label','Apagar licença');deleteButton.onclick=()=>action(deleteButton,async()=>{
+    const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='icon-action danger';deleteButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>';deleteButton.title='Apagar licença';deleteButton.setAttribute('aria-label','Apagar licença');deleteButton.onclick=()=>action(deleteButton,async()=>{
       if(!window.confirm(`Apagar definitivamente esta licença? Esta ação não pode ser desfeita.\n\nID: ${row.id}\nStatus: ${labels[row.status]||row.status}`))return;
       await api('manage-license',{action:'delete',license_id:row.id});
       status('Licença apagada com sucesso.');
