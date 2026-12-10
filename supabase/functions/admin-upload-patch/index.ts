@@ -82,7 +82,7 @@ function validBundleID(value: unknown): value is string {
   if (typeof value !== "string" || !value || value.trim() !== value ||
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ||
       new TextEncoder().encode(value).length > 255 || value.includes("/") || value.includes("\\") ||
-      /[\u0000-\u001f\u007f]/.test(value)) return false;
+      /[\u0000-\u001f\u007f-\u009f]/.test(value)) return false;
   const parts = value.split(".");
   return parts.length >= 2 && parts.every(part =>
     !!part && /^[A-Za-z0-9-]+$/.test(part) && !part.startsWith("-") && !part.endsWith("-")
@@ -162,8 +162,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
     }
   }
   const allBundles = new Set([...bundles, ...directories.map((x: Record<string, unknown>) => x.bundleID), ...project.rules.map((x: Record<string, unknown>) => x.bundleID)]);
-  if (!allBundles.size || Object.keys(digests).length !== project.rules.length ||
-      (isPrivate && (project.rules.length + directories.length === 0))) {
+  if (!allBundles.size || Object.keys(digests).length !== project.rules.length) {
     throw new Error("invalid_project_contents");
   }
   if (author.trim() !== author) throw new Error("invalid_project_author");
