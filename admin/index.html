@@ -45,6 +45,11 @@ button:disabled{opacity:.6;cursor:wait}
   #previous,#next{margin:4px 6px 4px 0}
   button,input,select,textarea{min-height:48px;font-size:16px}
   #keys textarea{min-height:112px;overflow-wrap:anywhere}
+  .license-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+  .icon-action{width:36px!important;min-width:36px!important;height:36px;min-height:36px!important;padding:0!important;margin:0!important;border-radius:9px;font-size:17px;line-height:1;background:#171e27;color:var(--muted);border:1px solid var(--line)}
+  .icon-action.danger{color:#ff8585}
+  .copy-actions{display:flex;justify-content:flex-end;margin-top:8px}
+  .copy-actions button{width:auto!important;min-height:36px!important;padding:6px 10px;font-size:13px}
   #status,article p{overflow-wrap:anywhere}
 }
 /* Keep native form controls within the available viewport, including iOS Safari. */
@@ -79,7 +84,7 @@ body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-se
 <main id="panel" hidden>
 <nav class="panel-nav" aria-label="Seções do painel"><button id="tab-licenses" type="button" aria-pressed="true" aria-controls="view-licenses">Licenças</button><button id="tab-files" type="button" aria-pressed="false" aria-controls="view-files">Arquivos</button></nav>
 <div id="view-licenses">
-<form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label></div></form>
+<form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label><div class="copy-actions"><button id="copy-generated-keys" type="button" aria-label="Copiar chaves geradas" title="Copiar chaves">⧉ Copiar</button></div></div></form>
 <section id="sync-failures"><h2>Falhas de sincronização</h2><p>Erros individuais informados pelos aplicativos durante a sincronização dos pacotes.</p><label>Filtrar por licença (UUID) <input id="sync-filter-license" type="text" inputmode="text" autocomplete="off" placeholder="ID da licença"></label><label>Filtrar por pacote (UUID) <input id="sync-filter-package" type="text" inputmode="text" autocomplete="off" placeholder="ID do pacote"></label><label>Última ocorrência a partir de <input id="sync-filter-from" type="date"></label><label>Última ocorrência até <input id="sync-filter-to" type="date"></label><button id="sync-filter-apply" type="button">Aplicar filtros</button><button id="sync-filter-clear" type="button">Limpar filtros</button><div id="sync-failure-rows" aria-live="polite"></div><button id="sync-failure-previous" type="button" hidden>Falhas anteriores</button><button id="sync-failure-next" type="button" hidden>Mais falhas</button><button id="sync-failure-refresh" type="button">Atualizar falhas</button></section>
 <section><h2>Licenças</h2><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
 </div>
@@ -166,7 +171,7 @@ async function showPage(page){
     if(row.device_id)button(card,'Liberar dispositivo',async()=>{
       if(window.confirm('Liberar este dispositivo e preservar o vencimento atual?')) await manage('release_device')();
     });
-    button(card,'Histórico',async()=>{
+    const actions=document.createElement('div');actions.className='license-actions';card.append(actions);\n    const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='icon-action danger';deleteButton.textContent='⌫';deleteButton.title='Apagar licença';deleteButton.setAttribute('aria-label','Apagar licença');deleteButton.onclick=()=>action(deleteButton,async()=>{\n      if(!window.confirm('Apagar definitivamente esta licença? Esta ação não pode ser desfeita.\\n\\nID: '+row.id+'\\nStatus: '+(labels[row.status]||row.status)))return;\n      await api('manage-license',{action:'delete',license_id:row.id});\n      status('Licença apagada com sucesso.');\n      await showPage(offset);\n    });actions.append(deleteButton);\n    button(card,'Histórico',async()=>{
       const history=card.querySelector('div')||card.appendChild(document.createElement('div'));
       const load=async pos=>{
         let events;
@@ -375,7 +380,7 @@ el('upload-package').onsubmit=event=>{
   },el('upload-status'),()=>analyzePackage());
 };
 
-el('issue').onsubmit=event=>{
+el('copy-generated-keys').onclick=async()=>{\n  const value=el('keys').querySelector('textarea').value;\n  if(!value)return;\n  try{\n    if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(value);\n    else{const area=el('keys').querySelector('textarea');area.focus();area.select();if(!document.execCommand('copy'))throw Error('copy_failed');}\n    status('Chaves copiadas para a área de transferência.');\n  }catch{status('Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.');}\n};\nel('issue').onsubmit=event=>{
   event.preventDefault();const fields=new FormData(event.currentTarget);
   action(event.submitter,async()=>{
     const result=await api('generate-licenses',{duration_days:Number(fields.get('days')),count:Number(fields.get('count'))});
