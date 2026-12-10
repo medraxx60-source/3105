@@ -661,7 +661,7 @@ final class PatchProjectStore: ObservableObject {
                     packageID: rawID, filename: failedFilename,
                     errorMessage: error.localizedDescription
                 )
-                await self?.finishLicensedPackageSync(catalogSucceeded: false)
+                await self?.finishLicensedPackageSync(catalogSucceeded: true)
             }
         }
     }
