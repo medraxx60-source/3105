@@ -326,11 +326,7 @@ enum PatchProjectLibrary {
         }
 
         let root = try packageRootURL(fileManager: fileManager)
-        try removeIfPresent(root.appendingPathComponent(".original-\(packageID.uuidString).plist"), fileManager: fileManager)
-        try PatchWorkspaceService.deleteWorkspace(projectID: packageID, fileManager: fileManager)
-        try removeIfPresent(try originFileURL(packageID: packageID, fileManager: fileManager), fileManager: fileManager)
-        try removeIfPresent(try authorCopyMarkerURL(packageID: packageID, fileManager: fileManager), fileManager: fileManager)
-
+        let validatedPackageURL: URL?
         if let packageURL {
             let expectedRoot = root.standardizedFileURL
             let candidate = packageURL.standardizedFileURL
@@ -338,6 +334,28 @@ enum PatchProjectLibrary {
                   candidate.pathExtension.lowercased() == "3105" else {
                 throw PatchPackageError.invalidProject
             }
+            let values = try candidate.resourceValues(
+                forKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+            )
+            guard values.isRegularFile == true, values.isSymbolicLink != true else {
+                throw PatchPackageError.invalidProject
+            }
+            let summary = try PatchPackageCodec.inspect(readPackage(at: candidate))
+            guard summary.packageID == packageID else {
+                throw PatchPackageError.invalidProject
+            }
+            validatedPackageURL = candidate
+        } else {
+            validatedPackageURL = nil
+        }
+
+        // Validate the package identity before removing any associated local data.
+        try removeIfPresent(root.appendingPathComponent(".original-\(packageID.uuidString).plist"), fileManager: fileManager)
+        try PatchWorkspaceService.deleteWorkspace(projectID: packageID, fileManager: fileManager)
+        try removeIfPresent(try originFileURL(packageID: packageID, fileManager: fileManager), fileManager: fileManager)
+        try removeIfPresent(try authorCopyMarkerURL(packageID: packageID, fileManager: fileManager), fileManager: fileManager)
+
+        if let candidate = validatedPackageURL {
             try removeIfPresent(candidate, fileManager: fileManager)
         } else {
             let candidates = try fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants])
