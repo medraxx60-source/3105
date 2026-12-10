@@ -54,6 +54,7 @@ final class PatchProjectStore: ObservableObject {
     private var lastLicensedSyncAt: Date?
     private let networkMonitor = NWPathMonitor()
     private let networkMonitorQueue = DispatchQueue(label: "FireSiX.NetworkMonitor")
+    private var realtimeCatalogListener: FireSiXRealtimeCatalogListener?
 
     init() {
         isBusy = true
@@ -68,6 +69,11 @@ final class PatchProjectStore: ObservableObject {
             }
         }
         networkMonitor.start(queue: networkMonitorQueue)
+        let realtimeListener = FireSiXRealtimeCatalogListener()
+        realtimeCatalogListener = realtimeListener
+        realtimeListener.start { [weak self] in
+            self?.syncLicensedPackages(force: true)
+        }
     }
 
     deinit {
