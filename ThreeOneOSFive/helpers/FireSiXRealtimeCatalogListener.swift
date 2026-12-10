@@ -52,7 +52,7 @@ final class FireSiXRealtimeCatalogListener {
                 let joinRef = UUID().uuidString
                 try await sendJoin(on: task, joinRef: joinRef)
                 try await waitForJoinConfirmation(on: task, joinRef: joinRef)
-                print("[FireSiX Realtime] Canal inscrito: \\(topic)")
+                print("[FireSiX Realtime] Canal inscrito: \(topic)")
                 retryDelay = 2
                 let heartbeat = Task { [weak self, weak task] in
                     while !Task.isCancelled {
@@ -86,7 +86,7 @@ final class FireSiXRealtimeCatalogListener {
                     }
                 }
             } catch {
-                print("[FireSiX Realtime] Conexão encerrada: \\(error.localizedDescription)")
+                print("[FireSiX Realtime] Conexão encerrada: \(error.localizedDescription)")
                 // Network interruptions are expected; periodic sync remains the fallback.
             }
 
@@ -158,7 +158,7 @@ final class FireSiXRealtimeCatalogListener {
         }
         if let message = payload["message"] as? String { return message }
         if let reason = payload["reason"] as? String { return reason }
-        if let status = payload["status"] as? String { return "status=\\(status)" }
+        if let status = payload["status"] as? String { return "status=\(status)" }
         return "resposta sem detalhe do servidor"
     }
 
@@ -169,9 +169,9 @@ final class FireSiXRealtimeCatalogListener {
         var errorDescription: String? {
             switch self {
             case .joinRejected(let reason):
-                return "Inscrição no canal rejeitada: \\(reason)"
+                return "Inscrição no canal rejeitada: \(reason)"
             case .serverRejected(let reason):
-                return "Servidor encerrou/rejeitou o canal: \\(reason)"
+                return "Servidor encerrou/rejeitou o canal: \(reason)"
             }
         }
     }
