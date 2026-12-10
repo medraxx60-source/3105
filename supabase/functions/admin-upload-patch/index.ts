@@ -51,7 +51,9 @@ async function unlockContentKey(
       wrapped.subarray(12),
     ));
   } else {
-    if (password || !envelope.publicContentKey) throw new Error("unexpected_password_or_missing_key");
+    // The IPA uses the embedded publicContentKey and does not require a password
+    // for unprotected packages, even if a password field happens to be populated.
+    if (!envelope.publicContentKey) throw new Error("missing_public_content_key");
     contentKey = envelope.publicContentKey;
   }
   if (contentKey.length !== 32 || !equalBytes(await sha256(contentKey), envelope.keyFingerprint)) {
