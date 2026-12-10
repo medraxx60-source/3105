@@ -37,7 +37,7 @@ Deno.serve(async (request: Request) => {
     }
 
     const query = new URLSearchParams({
-      select: "package_id,filename,schema_version,key_fingerprint,is_active,created_at",
+      select: "package_id,filename,schema_version,key_fingerprint,is_active,revision,content_sha256,file_size,created_at,updated_at",
       order: "created_at.desc,package_id.desc",
       limit: "51",
       offset: String(offset),
