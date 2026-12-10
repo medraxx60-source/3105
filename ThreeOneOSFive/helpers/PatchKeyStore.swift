@@ -69,4 +69,40 @@ enum PatchKeyStore {
             throw PatchPackageError.keychainFailed
         }
     }
+
+    static func deleteAll(for packageID: UUID) throws {
+        let prefix = packageID.uuidString + "."
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return }
+        guard status == errSecSuccess,
+              let records = result as? [[String: Any]] else {
+            throw PatchPackageError.keychainFailed
+        }
+
+        for record in records {
+            guard let account = record[kSecAttrAccount as String] as? String,
+                  account.hasPrefix(prefix) else { continue }
+            let fingerprint = String(account.dropFirst(prefix.count))
+            guard fingerprint.count == 64,
+                  fingerprint.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
+                throw PatchPackageError.keychainFailed
+            }
+            let deleteQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account
+            ]
+            let deleteStatus = SecItemDelete(deleteQuery as CFDictionary)
+            guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
+                throw PatchPackageError.keychainFailed
+            }
+        }
+    }
 }
