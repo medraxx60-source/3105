@@ -313,7 +313,11 @@ enum PatchProjectLibrary {
 
     static func completeRevokedRemoval(packageID: UUID, packageURL: URL?, fileManager: FileManager = .default) throws {
         let backupRoot = try backupRootURL(fileManager: fileManager)
-        guard PatchTransaction.latestReceipt(projectID: packageID, backupRoot: backupRoot, fileManager: fileManager) == nil else {
+        guard try !PatchTransaction.hasActiveReceipt(
+            projectID: packageID,
+            backupRoot: backupRoot,
+            fileManager: fileManager
+        ) else {
             throw PatchPackageError.activePatchCannotBeDeleted
         }
         var pending = try loadPendingRevokedRemovals(fileManager: fileManager)
@@ -328,7 +332,13 @@ enum PatchProjectLibrary {
         try removeIfPresent(try authorCopyMarkerURL(packageID: packageID, fileManager: fileManager), fileManager: fileManager)
 
         if let packageURL {
-            try removeIfPresent(packageURL, fileManager: fileManager)
+            let expectedRoot = root.standardizedFileURL
+            let candidate = packageURL.standardizedFileURL
+            guard candidate.deletingLastPathComponent() == expectedRoot,
+                  candidate.pathExtension.lowercased() == "3105" else {
+                throw PatchPackageError.invalidProject
+            }
+            try removeIfPresent(candidate, fileManager: fileManager)
         } else {
             let candidates = try fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants])
             for candidate in candidates where candidate.pathExtension.lowercased() == "3105" {
@@ -340,10 +350,9 @@ enum PatchProjectLibrary {
             }
         }
 
-        for fingerprint in pending[index].keyFingerprints {
-            let summary = PatchPackageSummary(packageID: packageID, schemaVersion: 1, isPasswordProtected: true, keyFingerprint: fingerprint)
-            try PatchKeyStore.delete(for: summary)
-        }
+        // Remove every key belonging to this package, including fingerprints
+        // not present in the current library item or an older pending journal.
+        try PatchKeyStore.deleteAll(for: packageID)
         pending.remove(at: index)
         try savePendingRevokedRemovals(pending, fileManager: fileManager)
     }
