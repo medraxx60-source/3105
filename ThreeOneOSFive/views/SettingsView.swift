@@ -28,7 +28,8 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
                 }
 
-                Section(language.text("sync.settings_title")) {
+                Section {
+                    // Licensed package synchronization status and controls.
                     LabeledContent(language.text("sync.status")) {
                         HStack(spacing: 6) {
                             Circle()
@@ -63,6 +64,8 @@ struct SettingsView: View {
                             .font(.footnote)
                             .foregroundStyle(.orange)
                     }
+                } header: {
+                    Text(language.text("sync.settings_title"))
                 } footer: {
                     Text(language.text("sync.settings_footer"))
                 }
