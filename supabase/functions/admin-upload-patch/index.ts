@@ -68,7 +68,7 @@ async function unlockContentKey(
     contentCryptoKey,
     payload.subarray(12),
   ));
-  await validateDecryptedPayload(plaintext, uuid);
+  await validateDecryptedPayload(plaintext, uuid, envelope.schemaVersion);
   return contentKey;
 }
 
@@ -91,7 +91,7 @@ function validRelativePath(value: unknown): value is string {
       value.includes("\\") || value.includes("//") || /[\u0000-\u001f\u007f]/.test(value)) return false;
   return value.split("/").every(part => !!part && part !== "." && part !== "..");
 }
-async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string): Promise<void> {
+async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string, schemaVersion: number): Promise<void> {
   const payload = parseBinaryPlist(plaintext);
   const project = payload.project;
   const digests = payload.replacementDigests;
@@ -102,6 +102,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
       typeof project.author !== "string" || new TextEncoder().encode(project.author).length > 160 ||
       /[\u0000-\u001f\u007f]/.test(project.author) ||
       typeof project.isPrivate !== "boolean" ||
+      (project.isPrivate && schemaVersion < 3) ||
       !(project.createdAt instanceof Date) || !(project.updatedAt instanceof Date) ||
       !Array.isArray(project.bundleIdentifiers) ||
       !Array.isArray(project.directories) || !Array.isArray(project.rules)) {
