@@ -15,6 +15,7 @@ private enum WallpaperPackagePickerPolicy {
 
 struct PatchProjectsView: View {
     @Environment(\.appLanguage) private var language
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var draftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var store: PatchProjectStore
     @EnvironmentObject private var licenseManager: LicenseManager
@@ -80,6 +81,16 @@ struct PatchProjectsView: View {
         !filteredItems.isEmpty
     }
 
+    private var syncStatusMessage: String? {
+        if !store.licensedPackageFailures.isEmpty || store.lastLicensedSyncError != nil {
+            return "Arquivo desatualizado — aguardando sincronização ou correção."
+        }
+        if store.lastLicensedSyncSucceededAt != nil {
+            return "Sincronização concluída"
+        }
+        return store.isBusy ? "Sincronizando arquivos…" : nil
+    }
+
     init(
         onOpenSettings: @escaping () -> Void = {},
         onOpenLogs: @escaping () -> Void = {}
@@ -97,7 +108,6 @@ struct PatchProjectsView: View {
         NavigationStack {
             VStack(spacing: 14) {
                 HStack {
-                    Spacer()
                     Button {
                         store.syncLicensedPackages(force: true)
                     } label: {
@@ -110,6 +120,13 @@ struct PatchProjectsView: View {
                     }
                     .disabled(store.isBusy || isImportingWallpapers)
                     .accessibilityLabel("Refresh installed files")
+
+                    Spacer(minLength: 8)
+                    Text(language.text("tab.installed"))
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
 
                     Button(action: onOpenSettings) {
                         Image(systemName: "gearshape")
@@ -154,15 +171,22 @@ struct PatchProjectsView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 2)
 
-                HStack {
-                    Spacer()
-                    Text(language.text("tab.installed"))
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.white)
-                    Spacer()
+                if let syncMessage = syncStatusMessage {
+                    HStack(spacing: 8) {
+                        Image(systemName: store.lastLicensedSyncError == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .foregroundStyle(store.lastLicensedSyncError == nil ? AppTheme.accent : Color.orange)
+                        Text(syncMessage)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(store.lastLicensedSyncError == nil ? AppTheme.mutedText : Color.orange)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 10))
+                    .padding(.horizontal, 18)
+                    .accessibilityElement(children: .combine)
                 }
-                .padding(.horizontal, 22)
-                .padding(.vertical, 6)
 
                 List {
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
@@ -201,12 +225,17 @@ struct PatchProjectsView: View {
             }
             .background(AppTheme.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
-            .onAppear { store.syncLicensedPackages() }
+            .onAppear { store.syncLicensedPackages(force: true) }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active {
+                    store.syncLicensedPackages(force: true)
+                }
+            }
             .task {
-                // Keep Installed in sync while the screen remains visible.
-                // The store enforces its own 60-second throttle.
+                // Poll while Installed is visible. The store enforces a 10-second
+                // minimum interval so overlapping UI triggers cannot flood the API.
                 while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 65_000_000_000)
+                    try? await Task.sleep(nanoseconds: 15_000_000_000)
                     guard !Task.isCancelled else { break }
                     store.syncLicensedPackages()
                 }
