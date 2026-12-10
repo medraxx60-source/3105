@@ -80,6 +80,7 @@ function validUUID(value: unknown): value is string {
 }
 function validBundleID(value: unknown): value is string {
   if (typeof value !== "string" || !value || value.trim() !== value ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ||
       new TextEncoder().encode(value).length > 255 || value.includes("/") || value.includes("\\") ||
       /[\u0000-\u001f\u007f]/.test(value)) return false;
   const parts = value.split(".");
