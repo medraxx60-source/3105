@@ -94,9 +94,37 @@ struct PatchProjectsView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 14) {
+                HStack {
+                    Spacer()
+                    Button {
+                        store.syncLicensedPackages(force: true)
+                    } label: {
+                        Image(systemName: "arrow.clockwise.circle")
+                            .font(.system(size: 23, weight: .medium))
+                            .foregroundStyle(AppTheme.accent)
+                            .frame(width: 42, height: 42)
+                            .background(AppTheme.cardBackground, in: Circle())
+                            .overlay(Circle().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
+                    }
+                    .disabled(store.isBusy || isImportingWallpapers)
+                    .accessibilityLabel("Refresh installed files")
+
+                    Button(action: onOpenSettings) {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(AppTheme.accent)
+                            .frame(width: 42, height: 42)
+                            .background(AppTheme.cardBackground, in: Circle())
+                            .overlay(Circle().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
+                    }
+                    .accessibilityLabel(language.text("settings.title"))
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
+
                 deviceStatusCard
                     .padding(.horizontal, 16)
-                    .padding(.top, 12)
+                    .padding(.top, 2)
 
                 HStack {
                     Spacer()
@@ -104,45 +132,6 @@ struct PatchProjectsView: View {
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.white)
                     Spacer()
-                }
-                .overlay(alignment: .trailing) {
-                    HStack(spacing: 8) {
-                        Button {
-                            store.syncLicensedPackages(force: true)
-                        } label: {
-                            Image(systemName: "arrow.clockwise.circle")
-                                .font(.system(size: 23, weight: .medium))
-                                .foregroundStyle(AppTheme.accent)
-                                .frame(width: 42, height: 42)
-                                .background(AppTheme.cardBackground, in: Circle())
-                                .overlay(Circle().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
-                        }
-                        .disabled(store.isBusy || isImportingWallpapers)
-                        .accessibilityLabel("Refresh installed files")
-
-                        Button(action: onOpenSettings) {
-                            Image(systemName: "gearshape")
-                                .font(.system(size: 20, weight: .medium))
-                                .foregroundStyle(AppTheme.accent)
-                                .frame(width: 42, height: 42)
-                                .background(AppTheme.cardBackground, in: Circle())
-                                .overlay(Circle().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
-                        }
-                        .accessibilityLabel(language.text("settings.title"))
-
-                        Button {
-                            showImporter = true
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 21, weight: .medium))
-                                .foregroundStyle(AppTheme.accent)
-                                .frame(width: 52, height: 42)
-                                .background(AppTheme.cardBackground, in: Capsule())
-                                .overlay(Capsule().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
-                        }
-                        .disabled(store.isBusy || isImportingWallpapers)
-                        .accessibilityLabel("Import .3105")
-                    }
                 }
                 .padding(.horizontal, 22)
                 .padding(.vertical, 6)
@@ -157,19 +146,6 @@ struct PatchProjectsView: View {
                                 if !searchText.isEmpty { Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(language.text("common.clear")) }
                             }.padding(.vertical, 4)
                         }
-                    }
-                    if store.lastLicensedSyncError != nil || !store.licensedPackageFailures.isEmpty {
-                        Section {
-                            Text(language.text(store.lastLicensedSyncError == "catalog_unavailable" ? "sync.error_catalog" : "sync.error_packages"))
-                            ForEach(store.licensedPackageFailures.keys.sorted(), id: \.self) { packageID in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(store.licensedFilename(for: packageID)).font(.subheadline.weight(.semibold))
-                                    Text(store.licensedPackageFailures[packageID] ?? "").font(.caption).foregroundStyle(.secondary)
-                                    Button(language.text("sync.refresh")) { store.retryLicensedPackage(packageID) }.disabled(store.isBusy)
-                                }.padding(.vertical, 4)
-                            }
-                            Button(language.text("sync.refresh")) { store.syncLicensedPackages(force: true) }.disabled(store.isBusy || isImportingWallpapers)
-                        } header: { Text(language.text("sync.settings_title")) }
                     }
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
@@ -193,29 +169,17 @@ struct PatchProjectsView: View {
                                 .font(.subheadline.weight(.semibold))
                         }
                     }
-                    Menu {
-                        Link(
-                            "Canal de avisos",
-                            destination: URL(string: "https://whatsapp.com/channel/0029Vb9rgVIHrDZdkLsO2629")!
-                        )
-                        Link(
-                            "Grupo aberto",
-                            destination: URL(string: "https://chat.whatsapp.com/IEVijYH87VyHFFsL9REsbG?s=cl&p=a&iam=2")!
-                        )
-                    } label: {
-                        Label("Canais oficiais", systemImage: "bubble.left.and.bubble.right")
-                            .font(.footnote)
-                            .foregroundStyle(Color(white: 0.74))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 .background(AppTheme.pageBackground)
                 .listRowBackground(AppTheme.cardBackground)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    officialChannels
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                        .background(AppTheme.pageBackground)
+                }
             }
             .background(AppTheme.pageBackground)
             .toolbar(.hidden, for: .navigationBar)
@@ -353,6 +317,25 @@ struct PatchProjectsView: View {
                 consumeExternalImport()
             }
         }
+    }
+
+    private var officialChannels: some View {
+        Menu {
+            Link(
+                "Canal de avisos",
+                destination: URL(string: "https://whatsapp.com/channel/0029Vb9rgVIHrDZdkLsO2629")!
+            )
+            Link(
+                "Grupo aberto",
+                destination: URL(string: "https://chat.whatsapp.com/IEVijYH87VyHFFsL9REsbG?s=cl&p=a&iam=2")!
+            )
+        } label: {
+            Label("Canais oficiais", systemImage: "bubble.left.and.bubble.right")
+                .font(.footnote)
+                .foregroundStyle(Color(white: 0.74))
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.plain)
     }
 
     private func consumeExternalImport() {
