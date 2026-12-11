@@ -1,14 +1,8 @@
 name: Build unsigned IPA
 
+# IPA builds are manual-only. Ordinary commits must never consume a macOS runner.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/licensed-3105-key-delivery
-      - feat/gamex-palette-contrast
-      - teste/ipa-mais-recente
-      - teste/integracao-licencas
-      - feat/firesix-branding
 
 permissions:
   contents: read
