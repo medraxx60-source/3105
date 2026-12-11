@@ -113,7 +113,7 @@ final class PatchProjectStore: ObservableObject {
                     if !inspection.changedTargets.isEmpty {
                         await self?.requestChangedRestoreConfirmation(
                             packageID: item.id,
-                            paths: inspection.changedTargets.map(\\.displayPath)
+                            paths: inspection.changedTargets.map(\.displayPath)
                         )
                         return
                     }
