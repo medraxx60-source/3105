@@ -710,7 +710,7 @@ struct PatchProjectsView: View {
                     shouldApply: !isApplied
                 )
             } label: {
-                ZStack(alignment: displayedApplied ? .trailing : .leading) {
+                ZStack(alignment: .leading) {
                     Capsule()
                         .fill(displayedApplied ? AppTheme.accent : Color.secondary.opacity(0.22))
                         .frame(width: 54, height: 32)
@@ -724,7 +724,7 @@ struct PatchProjectsView: View {
                                     .tint(AppTheme.accent)
                             }
                         }
-                        .padding(3)
+                        .offset(x: displayedApplied ? 22 : 0)
                 }
                 .frame(width: 58, height: 36)
                 .contentShape(Rectangle())
