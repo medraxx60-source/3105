@@ -1,6 +1,16 @@
-const adminId='762294a1-273c-4d43-9595-2c27d39c0d84';
 const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const reply=(status:number,body:unknown)=>Response.json(body,{status,headers});
+async function currentAdminRole(url: string, anon: string, authorization: string): Promise<"admin" | "superadmin" | null> {
+  const response = await fetch(url + "/rest/v1/rpc/current_admin_role", {
+    method: "POST",
+    headers: { apikey: anon, authorization, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!response.ok) return null;
+  const role = await response.json().catch(() => null);
+  return role === "admin" || role === "superadmin" ? role : null;
+}
+
 Deno.serve(async request=>{
   if(request.method==='OPTIONS') return new Response(null,{status:204,headers});
   if(request.method!=='POST') return reply(405,{error:'method_not_allowed'});
@@ -14,7 +24,8 @@ Deno.serve(async request=>{
     const auth=await fetch(url+'/auth/v1/user',{headers:{apikey:anon,authorization}});
     if(auth.status===401||auth.status===403) return reply(401,{error:'unauthorized'});
     if(!auth.ok) return reply(503,{error:'unavailable'});
-    if((await auth.json()).id!==adminId) return reply(403,{error:'forbidden'});
+    const user = await auth.json();
+    if (!(await currentAdminRole(url, anon, authorization))) return reply(403,{error:"forbidden"});
     const body=await request.json().catch(()=>null);
     const action=body?.action;
     const id=body?.license_id;
@@ -27,8 +38,8 @@ Deno.serve(async request=>{
       method:'POST',
       headers:{apikey:service,authorization:'Bearer '+service,'Content-Type':'application/json'},
       body:JSON.stringify(deleting
-        ?{p_license_id:id,p_admin:adminId}
-        :{p_license_id:id,p_action:action,p_admin:adminId}),
+        ?{p_license_id:id,p_admin:user.id}
+        :{p_license_id:id,p_action:action,p_admin:user.id}),
     });
     if(!result.ok) return reply(503,{error:'unavailable'});
     const state=await result.json();
