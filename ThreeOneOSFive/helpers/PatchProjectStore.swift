@@ -92,7 +92,7 @@ final class PatchProjectStore: ObservableObject {
 
     func setApplied(_ shouldApply: Bool, for item: PatchLibraryItem) {
         guard !isBusy else { return }
-        guard let project = item.project else {
+        guard let baseProject = item.project else {
             alert = PatchStoreAlert(titleKey: "common.failed", messageKey: "patch.error.invalid_project")
             return
         }
@@ -103,28 +103,27 @@ final class PatchProjectStore: ObservableObject {
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 if shouldApply {
+                    let project = item.summary.schemaVersion >= 2 && item.canInspectContents
+                        ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
+                        : baseProject
                     _ = try DevicePatchService.apply(project: project)
-                    await self?.finishPatchToggle(
-                        messageKey: "patch.applied_message"
-                    )
+                    await self?.finishPatchToggle(messageKey: "patch.applied_message")
                 } else if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
                     let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
                     if !inspection.changedTargets.isEmpty {
                         await self?.requestChangedRestoreConfirmation(
                             packageID: item.id,
-                            paths: inspection.changedTargets.map(\.displayPath)
+                            paths: inspection.changedTargets.map(\\.displayPath)
                         )
                         return
                     }
                     try DevicePatchService.restore(receipt: receipt)
-                    await self?.finishPatchToggle(
-                        messageKey: "patch.restored_message"
-                    )
+                    await self?.finishPatchToggle(messageKey: "patch.restored_message")
                 }
             } catch let error as PatchPackageError {
                 await self?.failPatchToggle(
-                    messageKey: error.localizationKey,
-                    argument: error.localizationArgument
+                    messageKey: Self.privateErrorKey(for: error, item: item),
+                    argument: Self.privateErrorArgument(for: error, item: item)
                 )
             } catch {
                 await self?.failPatchToggle(
@@ -132,6 +131,20 @@ final class PatchProjectStore: ObservableObject {
                 )
             }
         }
+    }
+
+    private nonisolated static func privateErrorKey(for error: PatchPackageError, item: PatchLibraryItem) -> String {
+        guard item.project?.isPrivate == true, item.isAuthorCopy == false else {
+            return error.localizationKey
+        }
+        return "patch.error.private_operation"
+    }
+
+    private nonisolated static func privateErrorArgument(for error: PatchPackageError, item: PatchLibraryItem) -> String? {
+        guard item.project?.isPrivate == true, item.isAuthorCopy == false else {
+            return error.localizationArgument
+        }
+        return nil
     }
 
     func confirmChangedRestore() {
