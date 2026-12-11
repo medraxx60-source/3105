@@ -72,6 +72,14 @@ header h1{min-width:0;overflow-wrap:anywhere}
 header #logout{flex:none;margin:0;padding:8px 12px;font-size:14px;min-height:44px;background:transparent;color:var(--muted)}
 body:not(:has(#panel:not([hidden]))) header #logout{display:none}
 #sync-failures button{width:auto}
+#sync-diagnostics{margin:16px 0;border:1px solid var(--line);border-radius:14px;background:#0F141B;overflow:hidden}
+#sync-diagnostics>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;cursor:pointer;list-style:none;color:#dce2e9;font-weight:650}
+#sync-diagnostics>summary::-webkit-details-marker{display:none}
+#sync-diagnostics>summary::after{content:"＋";color:var(--muted);font-size:18px;flex:none}
+#sync-diagnostics[open]>summary::after{content:"−"}
+.sync-indicator{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500;text-align:right}
+#sync-failures{margin:0;border:0;border-top:1px solid var(--line);border-radius:0}
+@media(max-width:600px){#sync-diagnostics>summary{align-items:flex-start;padding:13px 12px}.sync-indicator{max-width:44%;overflow-wrap:anywhere}#sync-failures button{width:100%}}
 @media(max-width:600px){#sync-failures button{width:100%}}
 body:has(#panel:not([hidden]) #view-files:not([hidden])) #status{order:2;min-height:0;margin:-4px 0 12px;padding:10px 12px;overflow-wrap:anywhere}
 body:has(#panel:not([hidden]) #view-files:not([hidden])) #status:empty{display:none}
@@ -113,8 +121,9 @@ body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-se
 <nav class="panel-nav" aria-label="Seções do painel"><button id="tab-licenses" type="button" aria-pressed="true" aria-controls="view-licenses">Licenças</button><button id="tab-files" type="button" aria-pressed="false" aria-controls="view-files">Arquivos</button></nav>
 <div id="view-licenses">
 <form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label><div class="copy-actions"><button id="copy-generated-keys" type="button" aria-label="Copiar todas as chaves geradas" title="Copiar todas as chaves">⧉ Copiar todas</button></div><div id="generated-key-rows" aria-live="polite"></div></div></form>
-<section id="sync-failures"><h2>Falhas de sincronização</h2><p>Erros individuais informados pelos aplicativos durante a sincronização dos pacotes.</p><label>Filtrar por licença (UUID) <input id="sync-filter-license" type="text" inputmode="text" autocomplete="off" placeholder="ID da licença"></label><label>Filtrar por pacote (UUID) <input id="sync-filter-package" type="text" inputmode="text" autocomplete="off" placeholder="ID do pacote"></label><label>Última ocorrência a partir de <input id="sync-filter-from" type="date"></label><label>Última ocorrência até <input id="sync-filter-to" type="date"></label><button id="sync-filter-apply" type="button">Aplicar filtros</button><button id="sync-filter-clear" type="button">Limpar filtros</button><div id="sync-failure-rows" aria-live="polite"></div><button id="sync-failure-previous" type="button" hidden>Falhas anteriores</button><button id="sync-failure-next" type="button" hidden>Mais falhas</button><button id="sync-failure-refresh" type="button">Atualizar falhas</button></section>
 <section><h2>Licenças</h2><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
+<details id="sync-diagnostics"><summary><span>Diagnóstico e sincronização</span><span id="sync-failure-indicator" class="sync-indicator" aria-live="polite">Verificando registros…</span></summary>
+<section id="sync-failures"><h2>Falhas de sincronização</h2><p>Registros de erros informados pelos aplicativos durante a sincronização dos pacotes. Consulte esta área quando precisar investigar algum problema.</p><label>Filtrar por licença (UUID) <input id="sync-filter-license" type="text" inputmode="text" autocomplete="off" placeholder="ID da licença"></label><label>Filtrar por pacote (UUID) <input id="sync-filter-package" type="text" inputmode="text" autocomplete="off" placeholder="ID do pacote"></label><label>Última ocorrência a partir de <input id="sync-filter-from" type="date"></label><label>Última ocorrência até <input id="sync-filter-to" type="date"></label><button id="sync-filter-apply" type="button">Aplicar filtros</button><button id="sync-filter-clear" type="button">Limpar filtros</button><div id="sync-failure-rows" aria-live="polite"></div><button id="sync-failure-previous" type="button" hidden>Falhas anteriores</button><button id="sync-failure-next" type="button" hidden>Mais falhas</button><button id="sync-failure-refresh" type="button">Atualizar falhas</button></section></details>
 </div>
 <div id="view-files" hidden>
 <section id="file-management"><h2>Arquivos .3105 enviados</h2><p>Confira os pacotes enviados, seus status e informações de identificação.</p><button id="refresh-files" type="button">Atualizar lista</button><div id="file-rows" aria-live="polite"></div><button id="file-previous" type="button" hidden>Anterior</button><button id="file-next" type="button" hidden>Próxima</button></section>
@@ -163,6 +172,10 @@ async function loadSyncFailures(page=0){
   const data=await api('list-admin-sync-failures',{offset:page,...syncFailureFilters()});
   if(!data||!Array.isArray(data.rows)||typeof data.has_more!=='boolean')throw Error('Não foi possível carregar as falhas de sincronização.');
   syncFailureOffset=page;const container=el('sync-failure-rows');container.replaceChildren();
+  if(page===0&&!syncFailureFilters().license_id&&!syncFailureFilters().package_id&&!syncFailureFilters().from&&!syncFailureFilters().to){
+    const total=data.rows.reduce((sum,row)=>sum+Number(row.occurrence_count||1),0);
+    el('sync-failure-indicator').textContent=data.has_more?'50+ registros':total+' ocorrência(s) registrada(s)';
+  }
   if(!data.rows.length)line(container,'Nenhuma falha encontrada para os filtros informados.');
   for(const failure of data.rows){
     const card=document.createElement('article');container.append(card);
@@ -296,7 +309,7 @@ el('login').onsubmit=event=>{
     selectView('licenses');
     form.hidden=true;el('panel').hidden=false;
     try{await showPage(0)}catch(error){status('Login concluído, mas não foi possível carregar as licenças.');showRetry(true,()=>showPage(0));}
-    try{await loadSyncFailures(0)}catch(error){status('Painel aberto, mas as falhas não carregaram: '+error.message);showRetry(true,()=>loadSyncFailures(syncFailureOffset));}
+    try{await loadSyncFailures(0)}catch(error){el('sync-failure-indicator').textContent='Não foi possível consultar';status('Painel aberto, mas o diagnóstico não carregou: '+error.message);showRetry(true,()=>loadSyncFailures(syncFailureOffset));}
   });
 };
 el('logout').onclick=()=>action(el('logout'),async()=>{
