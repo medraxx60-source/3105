@@ -348,8 +348,10 @@ async function validateSessionOnReturn(){
   if(!token||!refreshToken||el('panel').hidden)return;
   try{
     await refreshAdminSession();
+    adminRole=await fetchAdminRole();
+    if(!adminRole){reset();status('Esta conta não está autorizada a acessar o painel administrativo.');}
   }catch(error){
-    status(error.message||'Não foi possível validar a sessão. Tente novamente.');
+    if(!el('panel').hidden)status(error.message||'Não foi possível validar a sessão. Tente novamente.');
   }
 }
 document.addEventListener('visibilitychange',()=>{
@@ -361,7 +363,7 @@ let fileOffset=0;
 function showRetry(visible,operation=null){retryOperation=visible?operation:null;el('retry').hidden=!visible;}
 const labels={available:'Disponível',active:'Ativa',blocked:'Bloqueada',expired:'Expirada',created:'Criada',activated:'Ativada',block:'Bloqueada',unblock:'Desbloqueada',release_device:'Dispositivo liberado'};
 const date=value=>value?new Date(value).toLocaleString('pt-BR'):'—';
-let token='',refreshToken='',tokenExpiresAt=0,refreshPromise=null,offset=0;
+let token='',refreshToken='',tokenExpiresAt=0,refreshPromise=null,offset=0,adminRole='';
 let generatedLicenses=[];
 async function copyText(value){
   if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);return;}
@@ -454,7 +456,7 @@ function button(parent,label,run){
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
 }
 function line(parent,text,tag='p'){const n=document.createElement(tag);n.textContent=text;parent.append(n);}
-function reset(){token='';refreshToken='';tokenExpiresAt=0;refreshPromise=null;offset=0;generatedLicenses=[];el('rows').replaceChildren();el('generated-key-rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
+function reset(){token='';refreshToken='';tokenExpiresAt=0;refreshPromise=null;offset=0;adminRole='';generatedLicenses=[];el('rows').replaceChildren();el('generated-key-rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
 async function showPage(page){
   lastPage=page;
   const data=await api('list-admin-licenses',{offset:page});
@@ -558,6 +560,12 @@ async function showFilesPage(page){
 el('refresh-files').onclick=()=>action(el('refresh-files'),()=>showFilesPage(fileOffset));
 el('file-previous').onclick=()=>action(el('file-previous'),()=>showFilesPage(Math.max(0,fileOffset-50)));
 el('file-next').onclick=()=>action(el('file-next'),()=>showFilesPage(fileOffset+50));
+async function fetchAdminRole(){
+  const response=await fetch(url+'/rest/v1/rpc/current_admin_role',{method:'POST',headers:{apikey,'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:'{}'});
+  if(!response.ok)return '';
+  const role=await response.json().catch(()=>null);
+  return role==='superadmin'||role==='admin'?role:'';
+}
 el('login').onsubmit=event=>{
   event.preventDefault();
   const form=event.currentTarget;
@@ -569,6 +577,8 @@ el('login').onsubmit=event=>{
     token=auth.access_token;
     refreshToken=auth.refresh_token;
     tokenExpiresAt=Date.now()+Math.max(0,Number(auth.expires_in)||3600)*1000;
+    adminRole=await fetchAdminRole();
+    if(!adminRole){reset();throw Error('Esta conta não está autorizada a acessar o painel administrativo. Solicite ao superadministrador a liberação do acesso.');}
     selectView('licenses');
     form.hidden=true;el('panel').hidden=false;
     el('dashboard-home').hidden=false;
