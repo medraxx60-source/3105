@@ -212,16 +212,25 @@ struct PatchProjectsView: View {
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
-                .background(AppTheme.pageBackground)
-                .listRowBackground(AppTheme.cardBackground)
+                .background(Color.clear)
+                .listRowBackground(Color.clear)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     officialChannels
                         .padding(.horizontal, 16)
                         .padding(.bottom, 8)
-                        .background(AppTheme.pageBackground)
+                        .background(Color.clear)
                 }
             }
-            .background(AppTheme.pageBackground)
+            .background {
+                GeometryReader { proxy in
+                    Image("FireSixBackground")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                }
+                .ignoresSafeArea()
+            }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear { store.syncLicensedPackages(force: true) }
             .onChange(of: scenePhase) { phase in
