@@ -34,6 +34,7 @@ struct PatchProjectsView: View {
     @State private var showStaticResources = false
     @State private var pendingPackageToggle: PendingPackageToggle?
     @State private var applyingPackageToggle: PendingPackageToggle?
+    @State private var selectedPackageID: UUID?
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
 
@@ -232,6 +233,16 @@ struct PatchProjectsView: View {
                 .ignoresSafeArea()
             }
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(
+                isPresented: Binding(
+                    get: { selectedPackageID != nil },
+                    set: { if !$0 { selectedPackageID = nil } }
+                )
+            ) {
+                if let selectedPackageID {
+                    PatchProjectDetailView(store: store, projectID: selectedPackageID)
+                }
+            }
             .onAppear { store.syncLicensedPackages(force: true) }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {
@@ -666,8 +677,8 @@ struct PatchProjectsView: View {
                 .buttonStyle(.plain)
                 .disabled(store.isBusy)
             } else {
-                NavigationLink {
-                    PatchProjectDetailView(store: store, projectID: item.id)
+                Button {
+                    selectedPackageID = item.id
                 } label: {
                     packageRowContent(item)
                 }
