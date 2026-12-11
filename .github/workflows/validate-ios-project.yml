@@ -1,14 +1,12 @@
 name: Validate iOS Project
 
+# Retired from automatic execution to avoid unnecessary runner usage.
+# Kept manual-only in case a validation is explicitly requested later.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/firesix-branding
-    paths:
-      - ".github/workflows/validate-ios-project.yml"
-      - "ThreeOneOSFive/**"
-      - "ThreeOneOSFive.xcodeproj/**"
+
+permissions:
+  contents: read
 
 jobs:
   build-ios-simulator:
