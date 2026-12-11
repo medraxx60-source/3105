@@ -1,4 +1,3 @@
-const adminId = '762294a1-273c-4d43-9595-2c27d39c0d84';
 const headers = {
   'Cache-Control': 'no-store, max-age=0',
   'Pragma': 'no-cache',
@@ -7,6 +6,17 @@ const headers = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const reply = (status: number, body: unknown) => Response.json(body, {status, headers});
+async function currentAdminRole(url: string, anon: string, authorization: string): Promise<"admin" | "superadmin" | null> {
+  const response = await fetch(url + "/rest/v1/rpc/current_admin_role", {
+    method: "POST",
+    headers: { apikey: anon, authorization, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!response.ok) return null;
+  const role = await response.json().catch(() => null);
+  return role === "admin" || role === "superadmin" ? role : null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, {status: 204, headers});
   if (req.method !== 'POST') return reply(405, {error: 'method_not_allowed'});
@@ -20,7 +30,8 @@ Deno.serve(async (req) => {
     const auth = await fetch(url + '/auth/v1/user', {headers: {apikey: anon, authorization}});
     if (auth.status === 401 || auth.status === 403) return reply(401, {error: 'unauthorized'});
     if (!auth.ok) return reply(503, {error: 'unavailable'});
-    if ((await auth.json()).id !== adminId) return reply(403, {error: 'forbidden'});
+    const user = await auth.json();
+    if (!(await currentAdminRole(url, anon, authorization))) return reply(403, {error: "forbidden"});
     const body = await req.json().catch(() => null);
     const licenseId = body?.license_id;
     if (typeof licenseId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(licenseId)) {
