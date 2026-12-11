@@ -355,22 +355,32 @@ enum PatchProjectLibrary {
         try removeIfPresent(try originFileURL(packageID: packageID, fileManager: fileManager), fileManager: fileManager)
         try removeIfPresent(try authorCopyMarkerURL(packageID: packageID, fileManager: fileManager), fileManager: fileManager)
 
-        if let candidate = validatedPackageURL {
-            try removeIfPresent(candidate, fileManager: fileManager)
-        } else {
-            let candidates = try fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants])
-            for candidate in candidates where candidate.pathExtension.lowercased() == "3105" {
-                let values = try candidate.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-                guard values.isRegularFile == true, values.isSymbolicLink != true else { throw PatchPackageError.invalidProject }
-                // An unreadable local package cannot be safely attributed to an ID.
-                // Fail closed so the server is not told cleanup completed while an
-                // unidentifiable encrypted file may still belong to this package.
-                let summary = try PatchPackageCodec.inspect(readPackage(at: candidate))
-                if summary.packageID == packageID {
-                    try fileManager.removeItem(at: candidate)
-                    guard !fileManager.fileExists(atPath: candidate.path) else {
-                        throw PatchPackageError.invalidProject
-                    }
+        // A package ID can exist in more than one local .3105 file (for
+        // example, after importing the same licensed package more than once).
+        // Removing only the URL selected by load() leaves duplicate copies behind;
+        // load() then rediscovers one of them after the next app launch.
+        // Validate the supplied URL when present, but always scan the package root
+        // and remove every regular, non-symlink file with this exact package ID.
+        _ = validatedPackageURL
+        let candidates = try fileManager.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
+        )
+        for candidate in candidates where candidate.pathExtension.lowercased() == "3105" {
+            let values = try candidate.resourceValues(
+                forKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+            )
+            guard values.isRegularFile == true, values.isSymbolicLink != true else {
+                throw PatchPackageError.invalidProject
+            }
+            // Fail closed if any package cannot be inspected: do not acknowledge
+            // revocation while an unidentifiable file may still belong to this ID.
+            let summary = try PatchPackageCodec.inspect(readPackage(at: candidate))
+            if summary.packageID == packageID {
+                try fileManager.removeItem(at: candidate)
+                guard !fileManager.fileExists(atPath: candidate.path) else {
+                    throw PatchPackageError.invalidProject
                 }
             }
         }
