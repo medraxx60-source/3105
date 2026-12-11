@@ -277,7 +277,7 @@ struct PatchProjectsView: View {
                 }
             } message: {
                 let paths = store.restoreConfirmation?.changedPaths ?? []
-                Text("Some files changed after the patch was applied. Restoring will overwrite these changes: " + paths.prefix(5).joined(separator: "\\n"))
+                Text("Some files changed after the patch was applied. Restoring will overwrite these changes: " + paths.prefix(5).joined(separator: "\n"))
             }
             .confirmationDialog(
                 pendingPackageToggle?.shouldApply == true ? "Activate .3105 package?" : "Deactivate .3105 package?",
