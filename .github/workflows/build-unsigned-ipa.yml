@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-14 # Runner validation for the latest FireSiX branch build
 
     steps:
       - name: Checkout repository
