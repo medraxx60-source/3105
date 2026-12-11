@@ -251,6 +251,24 @@ struct PatchProjectsView: View {
                 if !isBusy { applyingPackageToggle = nil }
             }
             .confirmationDialog(
+                "Restore modified files?",
+                isPresented: Binding(
+                    get: { store.restoreConfirmation != nil },
+                    set: { if !$0 { store.restoreConfirmation = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Restore Originals", role: .destructive) {
+                    store.confirmChangedRestore()
+                }
+                Button("Cancel", role: .cancel) {
+                    store.restoreConfirmation = nil
+                }
+            } message: {
+                let paths = store.restoreConfirmation?.changedPaths ?? []
+                Text("Some files changed after the patch was applied. Restoring will overwrite these changes: " + paths.prefix(5).joined(separator: "\\n"))
+            }
+            .confirmationDialog(
                 pendingPackageToggle?.shouldApply == true ? "Activate .3105 package?" : "Deactivate .3105 package?",
                 isPresented: Binding(
                     get: { pendingPackageToggle != nil },
