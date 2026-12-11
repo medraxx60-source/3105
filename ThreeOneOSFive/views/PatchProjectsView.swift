@@ -265,18 +265,25 @@ struct PatchProjectsView: View {
                     }
                 }
             }
+            .alert(item: $store.alert) { alert in
+                Alert(
+                    title: Text(language.text(alert.titleKey)),
+                    message: Text(alert.message(language: language)),
+                    dismissButton: .default(Text(language.text("common.ok")))
+                )
+            }
             .confirmationDialog(
-                "Restore modified files?",
+                language.text("patch.restore_changed_title"),
                 isPresented: Binding(
                     get: { store.restoreConfirmation != nil },
                     set: { if !$0 { store.restoreConfirmation = nil } }
                 ),
                 titleVisibility: .visible
             ) {
-                Button("Restore Originals", role: .destructive) {
+                Button(language.text("patch.restore_changed_action"), role: .destructive) {
                     store.confirmChangedRestore()
                 }
-                Button("Cancel", role: .cancel) {
+                Button(language.text("common.cancel"), role: .cancel) {
                     store.restoreConfirmation = nil
                     withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
                         applyingPackageToggle = nil
@@ -284,10 +291,17 @@ struct PatchProjectsView: View {
                 }
             } message: {
                 let paths = store.restoreConfirmation?.changedPaths ?? []
-                Text("Some files changed after the patch was applied. Restoring will overwrite these changes: " + paths.prefix(5).joined(separator: "\n"))
+                let visiblePaths = paths.prefix(5).joined(separator: "\n")
+                Text(language.text(
+                    "patch.restore_changed_message",
+                    Int64(paths.count),
+                    paths.count > 5 ? visiblePaths + "\n…" : visiblePaths
+                ))
             }
             .confirmationDialog(
-                pendingPackageToggle?.shouldApply == true ? "Activate .3105 package?" : "Deactivate .3105 package?",
+                language.text(pendingPackageToggle?.shouldApply == true
+                    ? "patch.apply_confirm_title"
+                    : "patch.restore_confirm_title"),
                 isPresented: Binding(
                     get: { pendingPackageToggle != nil },
                     set: { if !$0 { pendingPackageToggle = nil } }
@@ -296,16 +310,16 @@ struct PatchProjectsView: View {
             ) {
                 if let pendingPackageToggle {
                     if pendingPackageToggle.shouldApply {
-                        Button("Activate", action: applyPendingPackageToggle)
+                        Button(language.text("patch.apply"), action: applyPendingPackageToggle)
                     } else {
-                        Button("Deactivate", role: .destructive, action: applyPendingPackageToggle)
+                        Button(language.text("patch.restore"), role: .destructive, action: applyPendingPackageToggle)
                     }
                 }
-                Button("Cancel", role: .cancel) { pendingPackageToggle = nil }
+                Button(language.text("common.cancel"), role: .cancel) { pendingPackageToggle = nil }
             } message: {
-                Text(pendingPackageToggle?.shouldApply == true
-                    ? "This applies the .3105 package to the device."
-                    : "This restores the original files changed by the package.")
+                Text(language.text(pendingPackageToggle?.shouldApply == true
+                    ? "patch.apply_confirm_message"
+                    : "patch.restore_confirm_message"))
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppTheme.pageBackground, for: .navigationBar)
