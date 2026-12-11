@@ -259,7 +259,11 @@ struct PatchProjectsView: View {
                 }
             }
             .onChange(of: store.isBusy) { isBusy in
-                if !isBusy { applyingPackageToggle = nil }
+                if !isBusy && store.restoreConfirmation == nil {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                        applyingPackageToggle = nil
+                    }
+                }
             }
             .confirmationDialog(
                 "Restore modified files?",
@@ -274,6 +278,9 @@ struct PatchProjectsView: View {
                 }
                 Button("Cancel", role: .cancel) {
                     store.restoreConfirmation = nil
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                        applyingPackageToggle = nil
+                    }
                 }
             } message: {
                 let paths = store.restoreConfirmation?.changedPaths ?? []
@@ -566,9 +573,15 @@ struct PatchProjectsView: View {
         guard let operation = pendingPackageToggle,
               let item = store.items.first(where: { $0.id == operation.packageID }) else { return }
         pendingPackageToggle = nil
-        applyingPackageToggle = operation
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+            applyingPackageToggle = operation
+        }
         store.setApplied(operation.shouldApply, for: item)
-        if !store.isBusy { applyingPackageToggle = nil }
+        if !store.isBusy {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                applyingPackageToggle = nil
+            }
+        }
     }
 
     private var cleanerRow: some View {
@@ -685,36 +698,43 @@ struct PatchProjectsView: View {
                 .buttonStyle(.plain)
             }
 
-            if let operation = applyingPackageToggle,
-               operation.packageID == item.id,
-               store.isBusy {
-                HStack(spacing: 6) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(language.text(operation.shouldApply ? "patch.apply" : "patch.restore"))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.trailing)
-                }
-                .frame(width: 112, alignment: .trailing)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(language.text(
-                    operation.shouldApply ? "patch.apply" : "patch.restore"
-                ))
-            } else {
-                Toggle(
-                    item.project?.name ?? language.text("patch.locked_project"),
-                    isOn: Binding(
-                        get: { DevicePatchService.latestReceipt(projectID: item.id) != nil },
-                        set: { pendingPackageToggle = PendingPackageToggle(packageID: item.id, shouldApply: $0) }
-                    )
+            let isApplied = DevicePatchService.latestReceipt(projectID: item.id) != nil
+            let operation = applyingPackageToggle?.packageID == item.id ? applyingPackageToggle : nil
+            let isAnimatingOperation = operation != nil && store.isBusy
+            let displayedApplied = isAnimatingOperation ? (operation?.shouldApply ?? isApplied) : isApplied
+
+            Button {
+                guard !item.isLocked, !store.isBusy else { return }
+                pendingPackageToggle = PendingPackageToggle(
+                    packageID: item.id,
+                    shouldApply: !isApplied
                 )
-                .labelsHidden()
-                .tint(AppTheme.accent)
-                .disabled(item.isLocked || store.isBusy)
-                .accessibilityLabel("Activate \(item.project?.name ?? "3105 package")")
+            } label: {
+                ZStack(alignment: displayedApplied ? .trailing : .leading) {
+                    Capsule()
+                        .fill(displayedApplied ? AppTheme.accent : Color.secondary.opacity(0.22))
+                        .frame(width: 54, height: 32)
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 26, height: 26)
+                        .overlay {
+                            if isAnimatingOperation {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                    .tint(AppTheme.accent)
+                            }
+                        }
+                        .padding(3)
+                }
+                .frame(width: 58, height: 36)
+                .contentShape(Rectangle())
+                .animation(.spring(response: 0.28, dampingFraction: 0.78), value: displayedApplied)
             }
+            .buttonStyle(.plain)
+            .disabled(item.isLocked || store.isBusy)
+            .accessibilityLabel(item.project?.name ?? language.text("patch.locked_project"))
+            .accessibilityValue(displayedApplied ? "Active" : "Inactive")
+            .accessibilityAddTraits(.isButton)
         }
         .padding(.vertical, 8)
         .listRowBackground(AppTheme.cardBackground)
