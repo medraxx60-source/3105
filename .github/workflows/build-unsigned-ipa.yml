@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15-intel # Previously verified runner for FireSiX IPA builds
+    runs-on: macos-15-intel # Previously verified runner for FireSiX IPA builds; latest IPA requested
 
     steps:
       - name: Checkout repository
