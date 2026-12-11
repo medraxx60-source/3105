@@ -344,25 +344,85 @@ document.querySelectorAll('.back-dashboard').forEach(back=>back.addEventListener
 el('tab-licenses').onclick=()=>selectView('licenses');
 el('tab-files').onclick=()=>{selectView('files');action(el('tab-files'),()=>showFilesPage(0));};
 el('settings-logout').onclick=()=>el('logout').click();
+async function validateSessionOnReturn(){
+  if(!token||!refreshToken||el('panel').hidden)return;
+  try{
+    await refreshAdminSession();
+  }catch(error){
+    status(error.message||'Não foi possível validar a sessão. Tente novamente.');
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')validateSessionOnReturn();
+});
+window.addEventListener('pageshow',()=>validateSessionOnReturn());
 let lastPage=0,retryOperation=null;
 let fileOffset=0;
 function showRetry(visible,operation=null){retryOperation=visible?operation:null;el('retry').hidden=!visible;}
 const labels={available:'Disponível',active:'Ativa',blocked:'Bloqueada',expired:'Expirada',created:'Criada',activated:'Ativada',block:'Bloqueada',unblock:'Desbloqueada',release_device:'Dispositivo liberado'};
 const date=value=>value?new Date(value).toLocaleString('pt-BR'):'—';
-let token='',offset=0;
+let token='',refreshToken='',tokenExpiresAt=0,refreshPromise=null,offset=0;
 let generatedLicenses=[];
 async function copyText(value){
   if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);return;}
   const area=document.createElement('textarea');area.value=value;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();
   const copied=document.execCommand('copy');area.remove();if(!copied)throw Error('copy_failed');
 }
-async function call(path,data,session=token){
-  const headers={apikey,'Content-Type':'application/json'};
-  if(session)headers.Authorization='Bearer '+session;
+async function refreshAdminSession(force=false){
+  if(!refreshToken)throw Error('Sessão administrativa ausente. Entre novamente.');
+  if(!force&&token&&tokenExpiresAt>Date.now()+60000)return token;
+  if(refreshPromise)return refreshPromise;
+  const currentRefreshToken=refreshToken;
+  refreshPromise=(async()=>{
+    let response;
+    try{
+      response=await fetch(url+'/auth/v1/token?grant_type=refresh_token',{
+        method:'POST',headers:{apikey,'Content-Type':'application/json'},
+        body:JSON.stringify({refresh_token:currentRefreshToken})
+      });
+    }catch(error){throw Error('Não foi possível validar a sessão. Verifique sua conexão e tente novamente.');}
+    const auth=await response.json().catch(()=>null);
+    if(!response.ok||!auth||typeof auth.access_token!=='string'||!auth.access_token){
+      if(response.status===400||response.status===401){
+        reset();
+        throw Error('Sua sessão administrativa expirou. Entre novamente para continuar.');
+      }
+      throw Error('Não foi possível renovar a sessão administrativa. Tente novamente.');
+    }
+    token=auth.access_token;
+    refreshToken=typeof auth.refresh_token==='string'&&auth.refresh_token?auth.refresh_token:currentRefreshToken;
+    tokenExpiresAt=Date.now()+Math.max(0,Number(auth.expires_in)||3600)*1000;
+    return token;
+  })();
+  try{return await refreshPromise;}finally{refreshPromise=null;}
+}
+async function authorizedFetch(path,options={}){
+  const accessToken=await refreshAdminSession();
+  const send=access=>{
+    const headers=new Headers(options.headers||{});
+    headers.set('apikey',apikey);
+    headers.set('Authorization','Bearer '+access);
+    return fetch(url+path,{...options,headers});
+  };
   let response;
-  try{response=await fetch(url+path,{method:'POST',headers,body:JSON.stringify(data)});}
+  try{response=await send(accessToken);}
   catch(error){throw Error('Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.');}
-  if(!response.ok)throw Error(response.status===401?'E-mail, senha ou sessão inválida.':response.status===403?'Acesso administrativo necessário.':response.status>=500?'Serviço temporariamente indisponível. Tente novamente em instantes.':'Falha na operação (HTTP '+response.status+').');
+  if(response.status===401){
+    const renewed=await refreshAdminSession(true);
+    try{response=await send(renewed);}
+    catch(error){throw Error('Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.');}
+  }
+  return response;
+}
+async function call(path,data,session=token){
+  let response;
+  if(session===''){
+    try{response=await fetch(url+path,{method:'POST',headers:{apikey,'Content-Type':'application/json'},body:JSON.stringify(data)});}
+    catch(error){throw Error('Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.');}
+  }else{
+    response=await authorizedFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  }
+  if(!response.ok)throw Error(response.status===401?'Sessão inválida. Entre novamente.':response.status===403?'Acesso administrativo necessário.':response.status>=500?'Serviço temporariamente indisponível. Tente novamente em instantes.':'Falha na operação (HTTP '+response.status+').');
   try{return await response.json();}catch(error){throw Error('O servidor respondeu em um formato inesperado. Tente atualizar a lista.');}
 }
 const api=(name,data)=>call('/functions/v1/'+name,data);
@@ -394,7 +454,7 @@ function button(parent,label,run){
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b,run);parent.append(b);return b;
 }
 function line(parent,text,tag='p'){const n=document.createElement(tag);n.textContent=text;parent.append(n);}
-function reset(){token='';offset=0;generatedLicenses=[];el('rows').replaceChildren();el('generated-key-rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
+function reset(){token='';refreshToken='';tokenExpiresAt=0;refreshPromise=null;offset=0;generatedLicenses=[];el('rows').replaceChildren();el('generated-key-rows').replaceChildren();el('keys').hidden=true;el('keys').querySelector('textarea').value='';el('panel').hidden=true;el('login').hidden=false;showRetry(false);}
 async function showPage(page){
   lastPage=page;
   const data=await api('list-admin-licenses',{offset:page});
@@ -505,7 +565,10 @@ el('login').onsubmit=event=>{
     const fields=new FormData(form);form.elements.password.value='';
     const auth=await call('/auth/v1/token?grant_type=password',Object.fromEntries(fields),'');
     if(!auth||typeof auth.access_token!=='string'||!auth.access_token)throw Error('O login retornou uma resposta inválida.');
+    if(typeof auth.refresh_token!=='string'||!auth.refresh_token)throw Error('O login não retornou o token de renovação da sessão. Tente entrar novamente.');
     token=auth.access_token;
+    refreshToken=auth.refresh_token;
+    tokenExpiresAt=Date.now()+Math.max(0,Number(auth.expires_in)||3600)*1000;
     selectView('licenses');
     form.hidden=true;el('panel').hidden=false;
     el('dashboard-home').hidden=false;
@@ -544,8 +607,8 @@ async function analyzePackage(){
   if(!file){throw Error('Selecione um arquivo .3105 para analisar.');}
   const fields=new FormData(form);
   fields.set('mode','analyze');
-  const response=await fetch(url+'/functions/v1/admin-upload-patch',{
-    method:'POST',headers:{apikey,Authorization:'Bearer '+token},body:fields
+  const response=await authorizedFetch('/functions/v1/admin-upload-patch',{
+    method:'POST',body:fields
   });
   const result=await response.json().catch(()=>null);
   if(!response.ok){
@@ -623,8 +686,8 @@ el('upload-package').onsubmit=event=>{
     const revisionMatch=existingCard?.textContent.match(/Revisão publicada:\\s*(\\d+)/);
     const currentRevision=revisionMatch?revisionMatch[1]:'não encontrada na página atual';
     if(!window.confirm('Confirmar publicação/atualização?\\n\\nArquivo: '+currentFile.name+'\\nID: '+analyzedID+'\\nRevisão atual: '+currentRevision+'\\nA publicação criará a revisão 1 ou atualizará a revisão existente.'))return;
-    const response=await fetch(url+'/functions/v1/admin-upload-patch',{
-      method:'POST',headers:{apikey,Authorization:'Bearer '+token},body:fields
+    const response=await authorizedFetch('/functions/v1/admin-upload-patch',{
+      method:'POST',body:fields
     });
     const result=await response.json().catch(()=>null);
     if(!response.ok){
