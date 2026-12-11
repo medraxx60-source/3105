@@ -27,12 +27,18 @@ struct PatchStoreAlert: Identifiable {
     }
 }
 
+struct PatchRestoreConfirmation {
+    let packageID: UUID
+    let changedPaths: [String]
+}
+
 @MainActor
 final class PatchProjectStore: ObservableObject {
     @Published private(set) var items: [PatchLibraryItem] = []
     @Published private(set) var isBusy = false
     @Published var passwordRequest: PatchPasswordRequest?
     @Published var alert: PatchStoreAlert?
+    @Published var restoreConfirmation: PatchRestoreConfirmation?
     @Published var unlockErrorKey: String?
     @Published private(set) var licensedPackageFailures: [String: String] = [:]
     @Published private(set) var licensedPackageFilenames: [String: String] = [:]
@@ -98,37 +104,74 @@ final class PatchProjectStore: ObservableObject {
             do {
                 if shouldApply {
                     _ = try DevicePatchService.apply(project: project)
+                    await self?.finishPatchToggle(
+                        messageKey: "patch.applied_message"
+                    )
                 } else if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
+                    let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
+                    if !inspection.changedTargets.isEmpty {
+                        await self?.requestChangedRestoreConfirmation(
+                            packageID: item.id,
+                            paths: inspection.changedTargets.map(\\.displayPath)
+                        )
+                        return
+                    }
                     try DevicePatchService.restore(receipt: receipt)
-                }
-                await MainActor.run {
-                    guard let self else { return }
-                    self.isBusy = false
-                    self.reload()
-                    self.alert = PatchStoreAlert(
-                        titleKey: "common.done",
-                        messageKey: shouldApply ? "patch.applied_message" : "patch.restored_message"
+                    await self?.finishPatchToggle(
+                        messageKey: "patch.restored_message"
                     )
                 }
             } catch let error as PatchPackageError {
-                await MainActor.run {
-                    self?.isBusy = false
-                    self?.alert = PatchStoreAlert(
-                        titleKey: "common.failed",
-                        messageKey: error.localizationKey,
-                        messageArgument: error.localizationArgument
-                    )
-                }
+                await self?.failPatchToggle(
+                    messageKey: error.localizationKey,
+                    argument: error.localizationArgument
+                )
             } catch {
-                await MainActor.run {
-                    self?.isBusy = false
-                    self?.alert = PatchStoreAlert(
-                        titleKey: "common.failed",
-                        messageKey: shouldApply ? "patch.error.apply" : "patch.error.restore"
-                    )
-                }
+                await self?.failPatchToggle(
+                    messageKey: shouldApply ? "patch.error.apply" : "patch.error.restore"
+                )
             }
         }
+    }
+
+    func confirmChangedRestore() {
+        guard !isBusy, let confirmation = restoreConfirmation,
+              let receipt = DevicePatchService.latestReceipt(projectID: confirmation.packageID) else { return }
+        restoreConfirmation = nil
+        isBusy = true
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                try DevicePatchService.restore(receipt: receipt, allowChangedTargets: true)
+                await self?.finishPatchToggle(messageKey: "patch.restored_message")
+            } catch let error as PatchPackageError {
+                await self?.failPatchToggle(
+                    messageKey: error.localizationKey,
+                    argument: error.localizationArgument
+                )
+            } catch {
+                await self?.failPatchToggle(messageKey: "patch.error.restore")
+            }
+        }
+    }
+
+    private func requestChangedRestoreConfirmation(packageID: UUID, paths: [String]) {
+        isBusy = false
+        restoreConfirmation = PatchRestoreConfirmation(packageID: packageID, changedPaths: paths)
+    }
+
+    private func finishPatchToggle(messageKey: String) {
+        reload()
+        isBusy = false
+        alert = PatchStoreAlert(titleKey: "common.done", messageKey: messageKey)
+    }
+
+    private func failPatchToggle(messageKey: String, argument: String? = nil) {
+        isBusy = false
+        alert = PatchStoreAlert(
+            titleKey: "common.failed",
+            messageKey: messageKey,
+            messageArgument: argument
+        )
     }
 
     func syncLicensedPackages(force: Bool = false) {
