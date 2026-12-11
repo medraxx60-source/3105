@@ -122,8 +122,8 @@ final class PatchProjectStore: ObservableObject {
                 }
             } catch let error as PatchPackageError {
                 await self?.failPatchToggle(
-                    messageKey: Self.privateErrorKey(for: error, item: item),
-                    argument: Self.privateErrorArgument(for: error, item: item)
+                    messageKey: Self.privateErrorKey(for: error, item: Optional(item)),
+                    argument: Self.privateErrorArgument(for: error, item: Optional(item))
                 )
             } catch {
                 await self?.failPatchToggle(
@@ -133,15 +133,15 @@ final class PatchProjectStore: ObservableObject {
         }
     }
 
-    private nonisolated static func privateErrorKey(for error: PatchPackageError, item: PatchLibraryItem) -> String {
-        guard item.project?.isPrivate == true, item.isAuthorCopy == false else {
+    private nonisolated static func privateErrorKey(for error: PatchPackageError, item: PatchLibraryItem?) -> String {
+        guard item?.project?.isPrivate == true, item?.isAuthorCopy == false else {
             return error.localizationKey
         }
         return "patch.error.private_operation"
     }
 
-    private nonisolated static func privateErrorArgument(for error: PatchPackageError, item: PatchLibraryItem) -> String? {
-        guard item.project?.isPrivate == true, item.isAuthorCopy == false else {
+    private nonisolated static func privateErrorArgument(for error: PatchPackageError, item: PatchLibraryItem?) -> String? {
+        guard item?.project?.isPrivate == true, item?.isAuthorCopy == false else {
             return error.localizationArgument
         }
         return nil
@@ -157,9 +157,10 @@ final class PatchProjectStore: ObservableObject {
                 try DevicePatchService.restore(receipt: receipt, allowChangedTargets: true)
                 await self?.finishPatchToggle(messageKey: "patch.restored_message")
             } catch let error as PatchPackageError {
+                let item = await self?.items.first(where: { $0.id == confirmation.packageID })
                 await self?.failPatchToggle(
-                    messageKey: error.localizationKey,
-                    argument: error.localizationArgument
+                    messageKey: Self.privateErrorKey(for: error, item: item),
+                    argument: Self.privateErrorArgument(for: error, item: item)
                 )
             } catch {
                 await self?.failPatchToggle(messageKey: "patch.error.restore")
