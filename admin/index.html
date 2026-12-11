@@ -316,6 +316,17 @@ body:has(#login:not([hidden]))>#login .login-brand{width:min(210px,72%);margin:0
 <div id="view-settings" hidden>
 <div class="view-heading"><button type="button" class="back-dashboard">← Painel</button><span class="screen-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.8 1.8 0 0 0 .4 2l-1.8 1.8a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1.1 1.6h-2.6a1.8 1.8 0 0 0-1.1-1.6 1.8 1.8 0 0 0-2 .4l-1.8-1.8a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.6-1.1v-2.6A1.8 1.8 0 0 0 7.8 10a1.8 1.8 0 0 0-.4-2l1.8-1.8a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1.1-1.6h2.6A1.8 1.8 0 0 0 16 6.6a1.8 1.8 0 0 0 2-.4l1.8 1.8a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.6 1.1v2.6a1.8 1.8 0 0 0-1.6 1.3Z"/></svg></span><h2>Configurações</h2></div>
 <section><h2>Sessão administrativa</h2><p class="settings-note">Gerencie o acesso à sua sessão neste dispositivo. As permissões administrativas continuam sendo validadas pelo servidor.</p><button id="settings-logout" type="button">Encerrar sessão</button></section>
+<section id="admin-management" hidden>
+<h2>Gerenciar administradores</h2>
+<p class="settings-note">Somente o superadministrador pode convidar, ativar, desativar ou remover contas administrativas.</p>
+<form id="admin-invite-form">
+<label>E-mail do novo administrador <input id="admin-invite-email" type="email" autocomplete="off" required></label>
+<label>Permissão <select id="admin-invite-role"><option value="admin">Administrador operacional</option><option value="superadmin">Superadministrador</option></select></label>
+<button type="submit">Enviar convite</button>
+</form>
+<div id="admin-user-rows" aria-live="polite"></div>
+<button id="admin-user-refresh" type="button">Atualizar administradores</button>
+</section>
 </div></main>
 <script type="module">
 const url='https://tiaogsfbvxyzfpkvchhs.supabase.co';
@@ -427,7 +438,52 @@ async function call(path,data,session=token){
   if(!response.ok)throw Error(response.status===401?'Sessão inválida. Entre novamente.':response.status===403?'Acesso administrativo necessário.':response.status>=500?'Serviço temporariamente indisponível. Tente novamente em instantes.':'Falha na operação (HTTP '+response.status+').');
   try{return await response.json();}catch(error){throw Error('O servidor respondeu em um formato inesperado. Tente atualizar a lista.');}
 }
+
 const api=(name,data)=>call('/functions/v1/'+name,data);
+async function loadAdminUsers(){
+  const result=await api('manage-admin-users',{action:'list'});
+  const users=Array.isArray(result?.data)?result.data:[];
+  const container=el('admin-user-rows');container.replaceChildren();
+  if(!users.length)line(container,'Nenhum administrador cadastrado.');
+  for(const user of users){
+    const card=document.createElement('article');container.append(card);
+    line(card,user.email||user.user_id,'h3');
+    line(card,'Perfil: '+(user.role==='superadmin'?'Superadministrador':'Administrador'));
+    line(card,'Status: '+(user.is_active?'Ativo':'Inativo'));
+    line(card,'ID: '+user.user_id,'small');
+    if(user.user_id=== (await currentUserID())){line(card,'Esta é a sua própria conta.');continue;}
+    if(user.is_active)button(card,'Desativar',async()=>{
+      if(!confirm('Desativar o acesso de '+(user.email||'este administrador')+'?'))return;
+      await api('manage-admin-users',{action:'deactivate',user_id:user.user_id});await loadAdminUsers();status('Administrador desativado.');
+    });
+    else button(card,'Ativar',async()=>{
+      await api('manage-admin-users',{action:'activate',user_id:user.user_id});await loadAdminUsers();status('Administrador ativado.');
+    });
+    button(card,'Remover',async()=>{
+      if(!confirm('Remover definitivamente '+(user.email||'este administrador')+' da lista administrativa? A conta de autenticação não será apagada.'))return;
+      await api('manage-admin-users',{action:'remove',user_id:user.user_id});await loadAdminUsers();status('Administrador removido.');
+    });
+  }
+}
+async function currentUserID(){
+  const response=await authorizedFetch('/auth/v1/user');
+  if(!response.ok)return '';
+  const user=await response.json().catch(()=>null);
+  return user?.id||'';
+}
+el('admin-invite-form').onsubmit=event=>{
+  event.preventDefault();
+  action(event.submitter,async()=>{
+    const email=el('admin-invite-email').value.trim();
+    const role=el('admin-invite-role').value;
+    await api('manage-admin-users',{action:'invite',email,role});
+    el('admin-invite-form').reset();
+    await loadAdminUsers();
+    status('Convite enviado. O administrador deverá concluir o cadastro pelo e-mail recebido.');
+  });
+};
+el('admin-user-refresh').onclick=()=>action(el('admin-user-refresh'),loadAdminUsers);
+
 let syncFailureOffset=0;
 function syncFailureFilters(){return {license_id:el('sync-filter-license').value.trim(),package_id:el('sync-filter-package').value.trim(),from:el('sync-filter-from').value,to:el('sync-filter-to').value};}
 async function loadSyncFailures(page=0){
@@ -579,6 +635,8 @@ el('login').onsubmit=event=>{
     tokenExpiresAt=Date.now()+Math.max(0,Number(auth.expires_in)||3600)*1000;
     adminRole=await fetchAdminRole();
     if(!adminRole){reset();throw Error('Esta conta não está autorizada a acessar o painel administrativo. Solicite ao superadministrador a liberação do acesso.');}
+    el('admin-management').hidden=adminRole!=='superadmin';
+    if(adminRole==='superadmin'){try{await loadAdminUsers()}catch(error){status('Painel aberto, mas a lista de administradores não carregou: '+error.message);}}
     selectView('licenses');
     form.hidden=true;el('panel').hidden=false;
     el('dashboard-home').hidden=false;
