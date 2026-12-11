@@ -237,6 +237,49 @@ body:has(#login:not([hidden]))::before{content:"";position:fixed;inset:0;z-index
 body:has(#login:not([hidden])) #login{background:rgba(5,9,7,.78);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:1px solid rgba(198,255,0,.24);box-shadow:0 24px 80px rgba(0,0,0,.55)}
 body:has(#login:not([hidden])) #login .login-brand{width:min(190px,65%);filter:drop-shadow(0 4px 20px rgba(0,0,0,.45))}
 @media(max-width:600px){body:has(#login:not([hidden]))::before{background-position:center center;background-size:cover}body:has(#login:not([hidden])) #login{margin:clamp(28px,9vh,72px) auto}}
+
+/* Login screen: use the supplied vertical FireSiX artwork as the actual page background. */
+body:has(#login:not([hidden])){
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:center;
+  justify-items:center;
+  gap:0;
+  width:100%;
+  max-width:none;
+  min-height:100vh;
+  min-height:100svh;
+  margin:0;
+  padding:clamp(20px,5vw,48px);
+  background-color:#050805;
+  background-image:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.48)),url("./firesix-login-bg.webp");
+  background-position:center center;
+  background-repeat:no-repeat;
+  background-size:cover;
+  background-attachment:fixed;
+}
+body:has(#login:not([hidden]))::before{content:none!important;display:none!important}
+body:has(#login:not([hidden]))>header,
+body:has(#login:not([hidden]))>#status,
+body:has(#login:not([hidden]))>#retry{display:none!important}
+body:has(#login:not([hidden]))>#login{
+  align-self:center;
+  justify-self:center;
+  width:min(100%,440px);
+  margin:0;
+  padding:clamp(22px,5vw,34px);
+  background:rgba(5,9,7,.76);
+  border:1px solid rgba(198,255,0,.28);
+  border-radius:22px;
+  box-shadow:0 24px 80px rgba(0,0,0,.52);
+  backdrop-filter:blur(7px);
+  -webkit-backdrop-filter:blur(7px);
+}
+body:has(#login:not([hidden]))>#login .login-brand{width:min(210px,72%);margin:0 auto 22px}
+@media(max-width:600px){
+ body:has(#login:not([hidden])){padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));background-attachment:scroll;background-position:center center}
+ body:has(#login:not([hidden]))>#login{width:100%;padding:24px 20px}
+}
 </style></head><body>
 <header><h1><img class="brand-mark" src="firesix-logo.svg" alt="FireSiX Pro"><span class="brand-divider" aria-hidden="true"></span><span class="brand-name">FireSiX · Painel</span></h1><button id="logout" type="button">Sair</button></header>
 <p id="status" role="status"></p><button id="retry" type="button" hidden>Tentar atualizar novamente</button>
