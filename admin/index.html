@@ -74,6 +74,7 @@ body:not(:has(#panel:not([hidden]))) header #logout{display:none}
 #sync-failures button{width:auto}
 #sync-diagnostics{margin:16px 0;border:1px solid var(--line);border-radius:14px;background:#0F141B;overflow:hidden}
 #sync-diagnostics>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;cursor:pointer;list-style:none;color:#dce2e9;font-weight:650}
+.sync-summary-help{margin-left:auto;color:var(--muted);font-size:12px;font-weight:400}
 #sync-diagnostics>summary::-webkit-details-marker{display:none}
 #sync-diagnostics>summary::after{content:"＋";color:var(--muted);font-size:18px;flex:none}
 #sync-diagnostics[open]>summary::after{content:"−"}
@@ -113,37 +114,117 @@ body:has(#panel:not([hidden]) #view-files:not([hidden])) #retry{order:3;align-se
 .icon-action svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .icon-action.danger{color:#ff8585}
 @media(max-width:600px){.license-heading h3{font-size:15px}.license-actions{gap:4px}.icon-action{width:28px;min-width:28px;height:28px;min-height:28px;padding:4px}}
+
+/* Dashboard and sign-in redesign */
+body{max-width:1040px}
+#login{width:min(100%,480px);margin:clamp(28px,8vh,76px) auto;padding:clamp(24px,5vw,36px);background:linear-gradient(155deg,#151d25,#0f141b 65%);border:1px solid #303943;border-radius:22px;box-shadow:0 24px 70px #0008}
+#login:before{content:"3105";display:flex;align-items:center;justify-content:center;width:54px;height:54px;margin:0 0 22px;border-radius:16px;background:var(--accent);color:#0b0f14;font-size:19px;font-weight:900;letter-spacing:-1px}
+#login h2{font-size:clamp(25px,5vw,32px);letter-spacing:-.04em;margin-bottom:7px}
+#login:after{content:"Acesso administrativo seguro";display:block;order:0;color:var(--muted);font-size:14px;margin:-2px 0 22px}
+#login label{display:grid;gap:8px;color:#d9e0e8;font-size:14px;font-weight:600;margin:0 0 16px}
+#login input{width:100%;height:50px;background:#090d12;border-color:#343e49}
+#login button{width:100%;min-height:50px;margin:8px 0 0;border-radius:12px;font-weight:750}
+#panel{width:100%}
+.panel-nav{display:none}
+.dashboard{border:1px solid var(--line);border-radius:22px;padding:clamp(16px,3vw,26px);background:#0d1218;margin:4px 0 20px}
+.dashboard-title{font-size:clamp(24px,4vw,30px);letter-spacing:-.04em;margin:0 0 18px}
+.dashboard-hero{display:flex;align-items:center;gap:14px;padding:22px 20px;border-radius:16px;background:linear-gradient(110deg,#c6ff00 0%,#a9dc00 100%);color:#0b0f14;margin-bottom:16px}
+.dashboard-hero-icon{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:13px;background:#0b0f14;color:var(--accent);font-size:23px}
+.dashboard-hero h3{color:#0b0f14;margin:0 0 4px;font-size:22px}
+.dashboard-hero p{color:#253000;margin:0;font-size:14px}
+.dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dashboard-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:18px;min-height:126px;padding:18px;border:1px solid #303943;border-radius:15px;background:#090e14;color:#eef2f6;text-align:left;transition:border-color .15s,background .15s}
+.dashboard-card:hover{border-color:var(--accent);background:#121a21}
+.dashboard-card .tile-icon{font-size:24px;line-height:1;color:var(--accent)}
+.dashboard-card strong{font-size:18px}
+.dashboard-card small{margin:0;font-size:12px;font-weight:400}
+.dashboard-divider{height:1px;background:var(--line);margin:22px 0 16px}
+.dashboard-section{display:flex;align-items:center;gap:10px;color:#e8edf3;font-weight:700;font-size:18px}
+.dashboard-section .section-icon{color:#aab2bc;font-size:19px}
+.dashboard-card:disabled{opacity:.55;cursor:not-allowed}
+.view-heading{display:flex;align-items:center;gap:12px;margin:0 0 16px}
+.view-heading button{margin:0;min-height:40px}
+.view-heading h2{margin:0}
+#view-settings{max-width:680px}
+#view-settings .settings-note{color:var(--muted);font-size:14px}
+#view-licenses>section>h2{margin-bottom:14px}
+#view-licenses>section,#issue,#file-management,#upload-package{scroll-margin-top:18px}
+#sync-diagnostics{background:#0f141b}
+@media(max-width:600px){
+ body{max-width:100%}
+ #login{margin:clamp(22px,7vh,54px) auto;padding:24px 20px}
+ .dashboard{padding:14px;border-radius:18px}
+ .dashboard-hero{padding:18px 15px}
+ .dashboard-hero h3{font-size:20px}
+ .dashboard-grid{gap:10px}
+ .dashboard-card{min-height:112px;padding:15px}
+ .dashboard-card strong{font-size:16px}
+ .dashboard-section{font-size:16px}
+}
 </style></head><body>
 <header><h1>3105 · Painel</h1><button id="logout" type="button">Sair</button></header>
 <p id="status" role="status"></p><button id="retry" type="button" hidden>Tentar atualizar novamente</button>
 <form id="login"><h2>Entrar</h2><label>E-mail <input name="email" type="email" autocomplete="username" required></label><label>Senha <input name="password" type="password" autocomplete="current-password" required></label><button>Entrar</button></form>
 <main id="panel" hidden>
 <nav class="panel-nav" aria-label="Seções do painel"><button id="tab-licenses" type="button" aria-pressed="true" aria-controls="view-licenses">Licenças</button><button id="tab-files" type="button" aria-pressed="false" aria-controls="view-files">Arquivos</button></nav>
+<section class="dashboard" id="dashboard-home">
+<h2 class="dashboard-title">Painel administrativo</h2>
+<button class="dashboard-hero" type="button" data-destination="licenses">
+<span class="dashboard-hero-icon" aria-hidden="true">⌁</span><span><h3>Licenças</h3><p>Área principal · gerenciamento de Keys e dispositivos</p></span>
+</button>
+<div class="dashboard-grid">
+<button class="dashboard-card" type="button" data-destination="keys"><span class="tile-icon" aria-hidden="true">⚿</span><strong>Gerenciar Keys</strong><small>Gerar e administrar licenças</small></button>
+<button class="dashboard-card" type="button" data-destination="files"><span class="tile-icon" aria-hidden="true">▱</span><strong>Arquivos</strong><small>Publicar e gerenciar pacotes .3105</small></button>
+<button class="dashboard-card" type="button" data-destination="history"><span class="tile-icon" aria-hidden="true">◷</span><strong>Histórico</strong><small>Consultar eventos por licença</small></button>
+<button class="dashboard-card" type="button" data-destination="settings"><span class="tile-icon" aria-hidden="true">⚙</span><strong>Configurações</strong><small>Sessão e acesso administrativo</small></button>
+</div>
+<div class="dashboard-divider"></div>
+<div class="dashboard-section"><span class="section-icon" aria-hidden="true">△</span><span>Diagnóstico e sincronização</span><span id="sync-failure-indicator" class="sync-indicator" aria-live="polite">Verificando…</span></div>
+<details id="sync-diagnostics"><summary><span>Falhas de sincronização</span><span class="sync-summary-help">Consultar quando necessário</span></summary>
+<section id="sync-failures"><h2>Falhas de sincronização</h2><p>Registros de erros informados pelos aplicativos durante a sincronização dos pacotes. Consulte esta área quando precisar investigar algum problema.</p><label>Filtrar por licença (UUID) <input id="sync-filter-license" type="text" inputmode="text" autocomplete="off" placeholder="ID da licença"></label><label>Filtrar por pacote (UUID) <input id="sync-filter-package" type="text" inputmode="text" autocomplete="off" placeholder="ID do pacote"></label><label>Última ocorrência a partir de <input id="sync-filter-from" type="date"></label><label>Última ocorrência até <input id="sync-filter-to" type="date"></label><button id="sync-filter-apply" type="button">Aplicar filtros</button><button id="sync-filter-clear" type="button">Limpar filtros</button><div id="sync-failure-rows" aria-live="polite"></div><button id="sync-failure-previous" type="button" hidden>Falhas anteriores</button><button id="sync-failure-next" type="button" hidden>Mais falhas</button><button id="sync-failure-refresh" type="button">Atualizar falhas</button></section></details>
+</section>
 <div id="view-licenses">
+<div class="view-heading"><h2>Gerenciar licenças</h2></div>
 <form id="issue"><h2>Gerar chaves</h2><label>Validade <select name="days"><option>1</option><option>3</option><option>7</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as chaves agora <textarea readonly></textarea></label><div class="copy-actions"><button id="copy-generated-keys" type="button" aria-label="Copiar todas as chaves geradas" title="Copiar todas as chaves">⧉ Copiar todas</button></div><div id="generated-key-rows" aria-live="polite"></div></div></form>
 <section><h2>Licenças</h2><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
-<details id="sync-diagnostics"><summary><span>Diagnóstico e sincronização</span><span id="sync-failure-indicator" class="sync-indicator" aria-live="polite">Verificando registros…</span></summary>
-<section id="sync-failures"><h2>Falhas de sincronização</h2><p>Registros de erros informados pelos aplicativos durante a sincronização dos pacotes. Consulte esta área quando precisar investigar algum problema.</p><label>Filtrar por licença (UUID) <input id="sync-filter-license" type="text" inputmode="text" autocomplete="off" placeholder="ID da licença"></label><label>Filtrar por pacote (UUID) <input id="sync-filter-package" type="text" inputmode="text" autocomplete="off" placeholder="ID do pacote"></label><label>Última ocorrência a partir de <input id="sync-filter-from" type="date"></label><label>Última ocorrência até <input id="sync-filter-to" type="date"></label><button id="sync-filter-apply" type="button">Aplicar filtros</button><button id="sync-filter-clear" type="button">Limpar filtros</button><div id="sync-failure-rows" aria-live="polite"></div><button id="sync-failure-previous" type="button" hidden>Falhas anteriores</button><button id="sync-failure-next" type="button" hidden>Mais falhas</button><button id="sync-failure-refresh" type="button">Atualizar falhas</button></section></details>
+
 </div>
 <div id="view-files" hidden>
+<div class="view-heading"><button type="button" class="back-dashboard">← Painel</button><h2>Arquivos</h2></div>
 <section id="file-management"><h2>Arquivos .3105 enviados</h2><p>Confira os pacotes enviados, seus status e informações de identificação.</p><button id="refresh-files" type="button">Atualizar lista</button><div id="file-rows" aria-live="polite"></div><button id="file-previous" type="button" hidden>Anterior</button><button id="file-next" type="button" hidden>Próxima</button></section>
 <form id="upload-package"><h2>Adicionar arquivo .3105</h2><p>Primeiro analise o pacote. A análise verifica o formato, a versão, a chave, a descriptografia, a estrutura do projeto e os hashes. A senha não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha do pacote (somente se ele for protegido) <input name="password" type="password" autocomplete="off"></label><button id="analyze-package" type="button">Analisar arquivo</button><section id="package-analysis" hidden aria-live="polite"><h3>Resultado da análise</h3><div id="package-analysis-details"></div></section><button id="publish-package" type="submit" disabled>Publicar para licenças válidas</button></form><p id="upload-status" role="status" aria-live="polite"></p>
 </div>
-</main>
+<div id="view-settings" hidden>
+<div class="view-heading"><button type="button" class="back-dashboard">← Painel</button><h2>Configurações</h2></div>
+<section><h2>Sessão administrativa</h2><p class="settings-note">Gerencie o acesso à sua sessão neste dispositivo. As permissões administrativas continuam sendo validadas pelo servidor.</p><button id="settings-logout" type="button">Encerrar sessão</button></section>
+</div></main>
 <script type="module">
 const url='https://tiaogsfbvxyzfpkvchhs.supabase.co';
 const apikey="sb_publishable_gMCjAy6q-E_8bnUjYJn2PA_pU8md9vH";
 const el=id=>document.getElementById(id);
 const status=message=>el('status').textContent=message;
 function selectView(view){
-  const licenses=view==='licenses';
-  el('view-licenses').hidden=!licenses;
-  el('view-files').hidden=licenses;
-  el('tab-licenses').setAttribute('aria-pressed',String(licenses));
-  el('tab-files').setAttribute('aria-pressed',String(!licenses));
+  for(const name of ['licenses','files','settings'])el('view-'+name).hidden=view!==name;
+  el('dashboard-home').hidden=view!=='licenses';
+  el('tab-licenses').setAttribute('aria-pressed',String(view==='licenses'));
+  el('tab-files').setAttribute('aria-pressed',String(view==='files'));
 }
+function openDashboardDestination(destination){
+  if(destination==='files'){selectView('files');action(el('tab-files'),()=>showFilesPage(0));return;}
+  if(destination==='settings'){selectView('settings');return;}
+  selectView('licenses');
+  if(destination==='keys')el('issue').scrollIntoView({behavior:'smooth',block:'start'});
+  else if(destination==='history'){
+    const heading=el('rows').closest('section');
+    heading.scrollIntoView({behavior:'smooth',block:'start'});
+    status('Escolha uma licença e toque em “Histórico” para consultar a linha do tempo.');
+  }else if(destination==='licenses')el('view-licenses').scrollIntoView({behavior:'smooth',block:'start'});
+}
+document.querySelectorAll('[data-destination]').forEach(tile=>tile.addEventListener('click',()=>openDashboardDestination(tile.dataset.destination)));
+document.querySelectorAll('.back-dashboard').forEach(back=>back.addEventListener('click',()=>{selectView('licenses');el('dashboard-home').scrollIntoView({behavior:'smooth',block:'start'});}));
 el('tab-licenses').onclick=()=>selectView('licenses');
 el('tab-files').onclick=()=>{selectView('files');action(el('tab-files'),()=>showFilesPage(0));};
+el('settings-logout').onclick=()=>el('logout').click();
 let lastPage=0,retryOperation=null;
 let fileOffset=0;
 function showRetry(visible,operation=null){retryOperation=visible?operation:null;el('retry').hidden=!visible;}
@@ -174,7 +255,7 @@ async function loadSyncFailures(page=0){
   syncFailureOffset=page;const container=el('sync-failure-rows');container.replaceChildren();
   if(page===0&&!syncFailureFilters().license_id&&!syncFailureFilters().package_id&&!syncFailureFilters().from&&!syncFailureFilters().to){
     const total=data.rows.reduce((sum,row)=>sum+Number(row.occurrence_count||1),0);
-    el('sync-failure-indicator').textContent=data.has_more?'50+ registros':total+' ocorrência(s) registrada(s)';
+    el('sync-failure-indicator').textContent=data.has_more?'50+ registros':total+' ocorrência(s)';
   }
   if(!data.rows.length)line(container,'Nenhuma falha encontrada para os filtros informados.');
   for(const failure of data.rows){
@@ -308,6 +389,7 @@ el('login').onsubmit=event=>{
     token=auth.access_token;
     selectView('licenses');
     form.hidden=true;el('panel').hidden=false;
+    el('dashboard-home').hidden=false;
     try{await showPage(0)}catch(error){status('Login concluído, mas não foi possível carregar as licenças.');showRetry(true,()=>showPage(0));}
     try{await loadSyncFailures(0)}catch(error){el('sync-failure-indicator').textContent='Não foi possível consultar';status('Painel aberto, mas o diagnóstico não carregou: '+error.message);showRetry(true,()=>loadSyncFailures(syncFailureOffset));}
   });
