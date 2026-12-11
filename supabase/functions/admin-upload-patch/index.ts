@@ -1,6 +1,5 @@
 import { decodePatchEnvelope, parseBinaryPlist, toBase64, toHex } from "../_shared/patch-envelope.ts";
 
-const ADMIN_ID = "762294a1-273c-4d43-9595-2c27d39c0d84";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -181,6 +180,17 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   };
 }
 
+async function currentAdminRole(url: string, anon: string, authorization: string): Promise<"admin" | "superadmin" | null> {
+  const response = await fetch(url + "/rest/v1/rpc/current_admin_role", {
+    method: "POST",
+    headers: { apikey: anon, authorization, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!response.ok) return null;
+  const role = await response.json().catch(() => null);
+  return role === "admin" || role === "superadmin" ? role : null;
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (request.method !== "POST") return reply(405, { error: "method_not_allowed" });
@@ -199,7 +209,7 @@ Deno.serve(async (request: Request) => {
     });
     if (!auth.ok) return reply(401, { error: "unauthorized" });
     const user = await auth.json();
-    if (user?.id !== ADMIN_ID) return reply(403, { error: "forbidden" });
+    if (!(await currentAdminRole(url, anon, authorization))) return reply(403, { error: "forbidden" });
 
     stage = "upload_form";
     const form = await request.formData();
