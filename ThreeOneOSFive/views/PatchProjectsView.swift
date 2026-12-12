@@ -35,8 +35,19 @@ struct PatchProjectsView: View {
     @State private var pendingPackageToggle: PendingPackageToggle?
     @State private var applyingPackageToggle: PendingPackageToggle?
     @State private var selectedPackageID: UUID?
+    @State private var lastForegroundSyncTriggerAt: Date?
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
+
+    private func syncLicensedPackagesOnForeground() {
+        let now = Date()
+        if let lastForegroundSyncTriggerAt,
+           now.timeIntervalSince(lastForegroundSyncTriggerAt) < 20 {
+            return
+        }
+        lastForegroundSyncTriggerAt = now
+        store.syncLicensedPackages(force: true)
+    }
 
     private var filteredItems: [PatchLibraryItem] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -278,10 +289,10 @@ struct PatchProjectsView: View {
                     PatchProjectDetailView(store: store, projectID: selectedPackageID)
                 }
             }
-            .onAppear { store.syncLicensedPackages() }
+            .onAppear { syncLicensedPackagesOnForeground() }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {
-                    store.syncLicensedPackages()
+                    syncLicensedPackagesOnForeground()
                 }
             }
             .onChange(of: store.isBusy) { isBusy in
