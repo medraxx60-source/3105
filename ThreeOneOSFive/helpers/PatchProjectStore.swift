@@ -58,7 +58,7 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private var pendingUnlock: PendingUnlock?
-    private var lastLicensedSyncAt: Date?
+    private var lastLicensedSyncAt: Date? = UserDefaults.standard.object(forKey: "FireSiX.lastLicensedSyncAt") as? Date
     private var realtimeDebounceTask: Task<Void, Never>?
     private let licensedSyncInterval: TimeInterval = 6 * 60 * 60
     private let networkMonitor = NWPathMonitor()
@@ -81,7 +81,9 @@ final class PatchProjectStore: ObservableObject {
         let realtimeListener = FireSiXRealtimeCatalogListener()
         realtimeCatalogListener = realtimeListener
         realtimeListener.start { [weak self] in
-            self?.syncLicensedPackages(force: true)
+            Task { @MainActor [weak self] in
+                self?.scheduleRealtimeSync()
+            }
         }
     }
 
@@ -773,6 +775,7 @@ final class PatchProjectStore: ObservableObject {
         lastLicensedSyncAttemptAt = now
         if catalogSucceeded {
             lastLicensedSyncAt = now
+            UserDefaults.standard.set(now, forKey: "FireSiX.lastLicensedSyncAt")
             lastLicensedSyncSucceededAt = now
             lastLicensedSyncError = licensedPackageFailures.isEmpty ? nil : "package_failures"
             if licensedPackageFailures.isEmpty && syncNoticeKey == "sync.notice_stale" {
