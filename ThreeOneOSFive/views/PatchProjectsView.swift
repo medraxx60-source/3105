@@ -299,7 +299,7 @@ struct PatchProjectsView: View {
                 guard scenePhase == .active else { return }
                 while !Task.isCancelled {
                     do {
-                        try await Task.sleep(nanoseconds: 30_000_000_000)
+                        try await Task.sleep(nanoseconds: 16_000_000_000)
                     } catch {
                         break
                     }
