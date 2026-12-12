@@ -1234,7 +1234,14 @@ private struct PatchProjectDetailView: View {
                     Button {
                         showApplyConfirmation = true
                     } label: {
-                        actionLabel("patch.apply", systemImage: "checkmark.shield.fill")
+                        Label {
+                            Text(language.text("patch.apply"))
+                                .foregroundStyle(.red)
+                        } icon: {
+                            Image(systemName: "checkmark.shield.fill")
+                                .foregroundStyle(AppTheme.accent)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .disabled(isWorking || receipt != nil)
 
