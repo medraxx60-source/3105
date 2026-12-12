@@ -626,10 +626,10 @@ enum PatchTransaction {
                     continue
                 }
                 let journalURL = transactionDirectory.appendingPathComponent(journalFilename)
-                let journalValues = try journalURL.resourceValues(
+                guard let journalValues = try? journalURL.resourceValues(
                     forKeys: [.isRegularFileKey, .isSymbolicLinkKey]
-                )
-                guard journalValues.isRegularFile == true,
+                ),
+                      journalValues.isRegularFile == true,
                       journalValues.isSymbolicLink != true,
                       let candidate = try? readJournal(journalURL),
                       (minimumSchemaVersion...schemaVersion).contains(candidate.schemaVersion),
