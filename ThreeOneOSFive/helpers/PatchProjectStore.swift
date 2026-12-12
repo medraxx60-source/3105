@@ -36,6 +36,7 @@ struct PatchRestoreConfirmation {
 final class PatchProjectStore: ObservableObject {
     @Published private(set) var items: [PatchLibraryItem] = []
     @Published private(set) var isBusy = false
+    @Published private(set) var isSyncing = false
     @Published var passwordRequest: PatchPasswordRequest?
     @Published var alert: PatchStoreAlert?
     @Published var restoreConfirmation: PatchRestoreConfirmation?
@@ -58,6 +59,8 @@ final class PatchProjectStore: ObservableObject {
 
     private var pendingUnlock: PendingUnlock?
     private var lastLicensedSyncAt: Date?
+    private var realtimeDebounceTask: Task<Void, Never>?
+    private let licensedSyncInterval: TimeInterval = 6 * 60 * 60
     private let networkMonitor = NWPathMonitor()
     private let networkMonitorQueue = DispatchQueue(label: "FireSiX.NetworkMonitor")
     private var realtimeCatalogListener: FireSiXRealtimeCatalogListener?
@@ -71,7 +74,7 @@ final class PatchProjectStore: ObservableObject {
         networkMonitor.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
             Task { @MainActor [weak self] in
-                self?.syncLicensedPackages(force: true)
+                self?.syncLicensedPackages()
             }
         }
         networkMonitor.start(queue: networkMonitorQueue)
@@ -189,14 +192,14 @@ final class PatchProjectStore: ObservableObject {
     }
 
     func syncLicensedPackages(force: Bool = false) {
-        guard !isBusy else { return }
+        guard !isBusy, !isSyncing else { return }
         guard let licenseID = try? LicenseSecureStore.loadLicenseID(),
               let deviceToken = try? LicenseSecureStore.deviceToken() else { return }
         if !force, let lastLicensedSyncAt,
-           Date().timeIntervalSince(lastLicensedSyncAt) < 10 {
+           Date().timeIntervalSince(lastLicensedSyncAt) < licensedSyncInterval {
             return
         }
-        isBusy = true
+        isSyncing = true
 
         Task.detached(priority: .utility) { [weak self] in
             do {
@@ -356,6 +359,15 @@ final class PatchProjectStore: ObservableObject {
         }
     }
 
+
+    private func scheduleRealtimeSync() {
+        realtimeDebounceTask?.cancel()
+        realtimeDebounceTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.syncLicensedPackages(force: true)
+        }
+    }
 
     private func finishInitialLoad(_ loadedItems: [PatchLibraryItem]) {
         items = loadedItems
@@ -686,8 +698,8 @@ final class PatchProjectStore: ObservableObject {
             packageURL: item?.packageURL
         )
 
-        // The server ACK is sent only after restore and all local cleanup succeeds.
-        await recordPackageRevoked(reason: reason)
+        // Only show a notice when this device actually had the package.
+        if item != nil { await recordPackageRevoked(reason: reason) }
         try await LicensedPackageDeliveryClient.acknowledgeRemoval(
             licenseID: licenseID,
             deviceToken: deviceToken,
@@ -772,7 +784,7 @@ final class PatchProjectStore: ObservableObject {
             lastLicensedSyncError = "catalog_unavailable"
             showSyncNotice("sync.notice_stale", warning: true, persistent: true)
         }
-        isBusy = false
+        isSyncing = false
     }
 
     func licensedFilename(for packageID: String) -> String {
