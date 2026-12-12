@@ -187,6 +187,26 @@ struct PatchProjectsView: View {
                     .accessibilityElement(children: .combine)
                 }
 
+                if let operation = applyingPackageToggle, store.isBusy {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                            .tint(AppTheme.accent)
+                        Text(operation.shouldApply ? "Aplicando patch..." : "Restaurando originais...")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(AppTheme.accent.opacity(0.35), lineWidth: 1)
+                    }
+                    .padding(.horizontal, 18)
+                    .accessibilityElement(children: .combine)
+                }
+
                 List {
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
@@ -212,6 +232,7 @@ struct PatchProjectsView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .disabled(store.isBusy)
                 .scrollContentBackground(.hidden)
                 .background(Color.clear)
                 .listRowBackground(Color.clear)
@@ -1060,6 +1081,7 @@ private struct PatchProjectDetailView: View {
     @State private var showResetConfirmation = false
     @State private var restoreChangedPaths: [String] = []
     @State private var isWorking = false
+    @State private var workingMessage = "Aplicando patch..."
     @State private var actionAlert: PatchStoreAlert?
     @State private var shareRequest: PatchShareRequest?
 
@@ -1077,6 +1099,21 @@ private struct PatchProjectDetailView: View {
 
     var body: some View {
         List {
+            if isWorking {
+                Section {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                            .controlSize(.regular)
+                            .tint(AppTheme.accent)
+                        Text(workingMessage)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 6)
+                    .accessibilityElement(children: .combine)
+                }
+            }
             if let item, let project = item.project {
                 Section(language.text("patch.information")) {
                     if !project.author.isEmpty {
@@ -1227,6 +1264,7 @@ private struct PatchProjectDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .disabled(isWorking)
         .navigationTitle(item?.project?.name ?? language.text("patch.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -1381,7 +1419,8 @@ private struct PatchProjectDetailView: View {
     }
 
     private func apply() {
-        guard let item, let baseProject = item.project else { return }
+        guard !isWorking, let item, let baseProject = item.project else { return }
+        workingMessage = "Aplicando patch..."
         isWorking = true
         Task.detached(priority: .userInitiated) {
             do {
@@ -1413,7 +1452,8 @@ private struct PatchProjectDetailView: View {
     }
 
     private func prepareExport() {
-        guard let item else { return }
+        guard !isWorking, let item else { return }
+        workingMessage = "Preparando arquivo..."
         isWorking = true
         Task.detached(priority: .userInitiated) {
             do {
@@ -1465,7 +1505,8 @@ private struct PatchProjectDetailView: View {
     }
 
     private func prepareRestore() {
-        guard let receipt else { return }
+        guard !isWorking, let receipt else { return }
+        workingMessage = "Verificando arquivos para restauração..."
         isWorking = true
         Task.detached(priority: .userInitiated) {
             do {
@@ -1508,7 +1549,8 @@ private struct PatchProjectDetailView: View {
     }
 
     private func restore(allowChangedTargets: Bool) {
-        guard let receipt else { return }
+        guard !isWorking, let receipt else { return }
+        workingMessage = "Restaurando originais..."
         isWorking = true
         Task.detached(priority: .userInitiated) {
             do {
@@ -1539,7 +1581,8 @@ private struct PatchProjectDetailView: View {
     }
 
     private func resetToAppliedState() {
-        guard let receipt, let project = item?.project else { return }
+        guard !isWorking, let receipt, let project = item?.project else { return }
+        workingMessage = "Reaplicando patch..."
         isWorking = true
         Task.detached(priority: .userInitiated) {
             do {
