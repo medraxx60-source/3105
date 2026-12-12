@@ -58,7 +58,13 @@ final class FireSiXRealtimeCatalogListener {
                     while !Task.isCancelled {
                         try? await Task.sleep(nanoseconds: 20_000_000_000)
                         guard !Task.isCancelled, let self, let task else { return }
-                        try? await self.sendHeartbeat(on: task)
+                        do {
+                            try await self.sendHeartbeat(on: task)
+                        } catch {
+                            print("[FireSiX Realtime] Heartbeat falhou: \\(error.localizedDescription)")
+                            task.cancel(with: .goingAway, reason: nil)
+                            return
+                        }
                     }
                 }
 
@@ -70,9 +76,8 @@ final class FireSiXRealtimeCatalogListener {
                           let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                     else { continue }
 
-                    if object["event"] as? String == "broadcast",
-                       let payload = object["payload"] as? [String: Any],
-                       payload["event"] as? String == eventName {
+                    if Self.isCatalogBroadcast(object, eventName: eventName) {
+                        print("[FireSiX Realtime] Evento de catálogo recebido.")
                         let now = Date()
                         guard now.timeIntervalSince(lastSignalAt) >= 2 else { continue }
                         lastSignalAt = now
@@ -96,6 +101,27 @@ final class FireSiXRealtimeCatalogListener {
             try? await Task.sleep(nanoseconds: retryDelay * 1_000_000_000)
             retryDelay = min(retryDelay * 2, 30)
         }
+    }
+
+    private static func isCatalogBroadcast(_ object: [String: Any], eventName: String) -> Bool {
+        guard object["event"] as? String == "broadcast",
+              let payload = object["payload"] as? [String: Any] else {
+            return false
+        }
+
+        if payload["event"] as? String == eventName {
+            return true
+        }
+
+        // Accept the nested envelope as well, without trusting any package data
+        // from the public broadcast. The authenticated catalog endpoint remains
+        // the only source of package IDs and revocation reasons.
+        if let nestedPayload = payload["payload"] as? [String: Any],
+           nestedPayload["event"] as? String == eventName {
+            return true
+        }
+
+        return false
     }
 
     private func sendJoin(on task: URLSessionWebSocketTask, joinRef: String) async throws {
