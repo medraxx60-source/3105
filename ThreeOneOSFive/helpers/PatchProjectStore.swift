@@ -873,7 +873,7 @@ final class PatchProjectStore: ObservableObject {
 
     private func recordPackageRevoked(reason: String) {
         let key = reason == "disabled" ? "sync.notice_disabled" : "sync.notice_removed"
-        showSyncNotice(key, warning: true, persistent: true)
+        showSyncNotice(key, warning: true, persistent: false)
     }
     private func recordLicensedCatalog(_ records: [LicensedPatchDeliveryRecord]) {
         licensedPackageFilenames = Dictionary(
