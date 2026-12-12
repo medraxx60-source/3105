@@ -35,8 +35,16 @@ struct PatchRestoreConfirmation {
 @MainActor
 final class PatchProjectStore: ObservableObject {
     @Published private(set) var items: [PatchLibraryItem] = []
-    @Published private(set) var isBusy = false
-    @Published private(set) var isSyncing = false
+    @Published private(set) var isBusy = false {
+        didSet {
+            if !isBusy { processPendingLicensedSyncIfPossible() }
+        }
+    }
+    @Published private(set) var isSyncing = false {
+        didSet {
+            if !isSyncing { processPendingLicensedSyncIfPossible() }
+        }
+    }
     @Published var passwordRequest: PatchPasswordRequest?
     @Published var alert: PatchStoreAlert?
     @Published var restoreConfirmation: PatchRestoreConfirmation?
@@ -58,6 +66,7 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private var pendingUnlock: PendingUnlock?
+    private var hasPendingForcedLicensedSync = false
     private var lastLicensedSyncAt: Date? = UserDefaults.standard.object(forKey: "FireSiX.lastLicensedSyncAt") as? Date
     private var realtimeDebounceTask: Task<Void, Never>?
     private let licensedSyncInterval: TimeInterval = 6 * 60 * 60
@@ -194,7 +203,10 @@ final class PatchProjectStore: ObservableObject {
     }
 
     func syncLicensedPackages(force: Bool = false) {
-        guard !isBusy, !isSyncing else { return }
+        guard !isBusy, !isSyncing else {
+            if force { hasPendingForcedLicensedSync = true }
+            return
+        }
         guard let licenseID = try? LicenseSecureStore.loadLicenseID(),
               let deviceToken = try? LicenseSecureStore.deviceToken() else { return }
         if !force, let lastLicensedSyncAt,
@@ -361,6 +373,12 @@ final class PatchProjectStore: ObservableObject {
         }
     }
 
+
+    private func processPendingLicensedSyncIfPossible() {
+        guard hasPendingForcedLicensedSync, !isBusy, !isSyncing else { return }
+        hasPendingForcedLicensedSync = false
+        syncLicensedPackages(force: true)
+    }
 
     private func scheduleRealtimeSync() {
         realtimeDebounceTask?.cancel()
