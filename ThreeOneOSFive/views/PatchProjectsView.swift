@@ -295,6 +295,18 @@ struct PatchProjectsView: View {
                     syncLicensedPackagesOnForeground()
                 }
             }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                while !Task.isCancelled {
+                    do {
+                        try await Task.sleep(nanoseconds: 30_000_000_000)
+                    } catch {
+                        break
+                    }
+                    guard !Task.isCancelled, scenePhase == .active else { break }
+                    store.syncLicensedPackages(force: true)
+                }
+            }
             .onChange(of: store.isBusy) { isBusy in
                 if !isBusy && store.restoreConfirmation == nil {
                     withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
