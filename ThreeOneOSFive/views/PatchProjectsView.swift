@@ -87,7 +87,7 @@ struct PatchProjectsView: View {
         if !store.licensedPackageFailures.isEmpty || store.lastLicensedSyncError != nil {
             return language.text("sync.notice_stale")
         }
-        return store.isBusy ? language.text("sync.syncing") : nil
+        return store.isSyncing ? language.text("sync.syncing") : nil
     }
 
     init(
@@ -117,7 +117,7 @@ struct PatchProjectsView: View {
                             .background(AppTheme.cardBackground, in: Circle())
                             .overlay(Circle().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
                     }
-                    .disabled(store.isBusy || isImportingWallpapers)
+                    .disabled(store.isBusy || store.isSyncing || isImportingWallpapers)
                     .accessibilityLabel("Refresh installed files")
 
                     Spacer(minLength: 8)
@@ -170,23 +170,6 @@ struct PatchProjectsView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 2)
 
-                if let syncMessage = syncStatusMessage {
-                    HStack(spacing: 8) {
-                        Image(systemName: store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                            .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? Color.orange : AppTheme.accent)
-                        Text(syncMessage)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? Color.orange : AppTheme.mutedText)
-                            .lineLimit(2)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 10))
-                    .padding(.horizontal, 18)
-                    .accessibilityElement(children: .combine)
-                }
-
                 if let operation = applyingPackageToggle, store.isBusy {
                     HStack(spacing: 12) {
                         ProgressView()
@@ -208,7 +191,7 @@ struct PatchProjectsView: View {
                 }
 
                 List {
-                    if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
+                    if !hasLocalContent && (store.isBusy || store.isSyncing || isImportingWallpapers) {
                         loadingState
                             .listRowSeparator(.hidden)
                     } else if !hasLocalContent {
@@ -243,6 +226,37 @@ struct PatchProjectsView: View {
                         .background(Color.clear)
                 }
             }
+            .overlay(alignment: .top) {
+                if let syncMessage = syncStatusMessage {
+                    HStack(spacing: 9) {
+                        if store.isSyncing {
+                            ProgressView().tint(AppTheme.accent)
+                        } else {
+                            Image(systemName: store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
+                                ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                                .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
+                                    ? Color.orange : AppTheme.accent)
+                        }
+                        Text(syncMessage)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
+                                ? Color.orange : AppTheme.mutedText)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(AppTheme.cardBackground.opacity(0.96), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(AppTheme.accent.opacity(0.22), lineWidth: 1)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 62)
+                    .accessibilityElement(children: .combine)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
             .background {
                 GeometryReader { proxy in
                     Image("FireSixBackground")
@@ -264,18 +278,9 @@ struct PatchProjectsView: View {
                     PatchProjectDetailView(store: store, projectID: selectedPackageID)
                 }
             }
-            .onAppear { store.syncLicensedPackages(force: true) }
+            .onAppear { store.syncLicensedPackages() }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {
-                    store.syncLicensedPackages(force: true)
-                }
-            }
-            .task {
-                // Poll while Installed is visible. The store enforces a 10-second
-                // minimum interval so overlapping UI triggers cannot flood the API.
-                while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 15_000_000_000)
-                    guard !Task.isCancelled else { break }
                     store.syncLicensedPackages()
                 }
             }
