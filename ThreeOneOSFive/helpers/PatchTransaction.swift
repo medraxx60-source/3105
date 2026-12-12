@@ -589,9 +589,11 @@ enum PatchTransaction {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let targetKeys = Set(journal.records.map {
-            $0.bundleID + "\0" + $0.relativePath
-        })
+        func targetKey(for record: Record) -> String {
+            record.bundleID + "\0" + record.relativePath + "\0"
+                + record.containerFingerprint.base64EncodedString()
+        }
+        let targetKeys = Set(journal.records.map(targetKey))
         guard !targetKeys.isEmpty else { return }
 
         let projectDirectories = try fileManager.contentsOfDirectory(
@@ -605,7 +607,7 @@ enum PatchTransaction {
             )
             guard projectValues.isDirectory == true,
                   projectValues.isSymbolicLink != true,
-                  UUID(uuidString: projectDirectory.lastPathComponent) != nil else {
+                  let projectID = UUID(uuidString: projectDirectory.lastPathComponent) else {
                 continue
             }
             let transactionDirectories = try fileManager.contentsOfDirectory(
@@ -624,22 +626,25 @@ enum PatchTransaction {
                     continue
                 }
                 let journalURL = transactionDirectory.appendingPathComponent(journalFilename)
-                guard fileManager.fileExists(atPath: journalURL.path),
+                let journalValues = try journalURL.resourceValues(
+                    forKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+                )
+                guard journalValues.isRegularFile == true,
+                      journalValues.isSymbolicLink != true,
                       let candidate = try? readJournal(journalURL),
                       (minimumSchemaVersion...schemaVersion).contains(candidate.schemaVersion),
+                      candidate.projectID == projectID,
                       candidate.transactionID == transactionID,
                       candidate.status == .applied || candidate.status == .prepared,
-                      candidate.createdAt > journal.createdAt else {
+                      candidate.createdAt > journal.createdAt,
+                      let overlappingRecord = candidate.records.first(where: {
+                          targetKeys.contains(targetKey(for: $0))
+                      }) else {
                     continue
                 }
-                if candidate.records.contains(where: {
-                    targetKeys.contains($0.bundleID + "\0" + $0.relativePath)
-                }) {
-                    let path = candidate.records.first(where: {
-                        targetKeys.contains($0.bundleID + "\0" + $0.relativePath)
-                    }).map { $0.bundleID + "/" + $0.relativePath } ?? "patch target"
-                    throw PatchPackageError.targetOccupied(path)
-                }
+                throw PatchPackageError.targetOccupied(
+                    overlappingRecord.bundleID + "/" + overlappingRecord.relativePath
+                )
             }
         }
     }
