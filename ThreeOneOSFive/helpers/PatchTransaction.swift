@@ -189,20 +189,6 @@ enum PatchTransaction {
             resolvedRules.append(ResolvedRule(rule: rule, containerRoot: root, target: target))
         }
 
-        let occupied = appliedTargetKeys(
-            backupRoot: backupRoot,
-            excludingProjectID: project.id,
-            fileManager: fileManager
-        )
-        for resolved in resolvedRules {
-            let occupancyKey = resolved.rule.bundleID + "\0" + resolved.rule.relativePath
-            if occupied.contains(occupancyKey) {
-                throw PatchPackageError.targetOccupied(
-                    resolved.rule.bundleID + "/" + resolved.rule.relativePath
-                )
-            }
-        }
-
         let transactionID = UUID()
         let transactionDirectory = backupRoot
             .appendingPathComponent(project.id.uuidString, isDirectory: true)
@@ -332,6 +318,7 @@ enum PatchTransaction {
             guard journal.status == .applied else {
                 return PatchRestoreInspection(changedTargets: [])
             }
+            try ensureTopmostTransaction(for: journal, receipt: receipt, fileManager: fileManager)
             let roots = try resolvedRoots(
                 journal: journal,
                 containerResolver: containerResolver
@@ -345,6 +332,9 @@ enum PatchTransaction {
             return PatchRestoreInspection(
                 changedTargets: try changedTargets(in: resolved, fileManager: fileManager)
             )
+        } catch let error as PatchPackageError {
+            if case .targetOccupied = error { throw error }
+            throw PatchPackageError.restoreFailed
         } catch {
             throw PatchPackageError.restoreFailed
         }
@@ -359,6 +349,7 @@ enum PatchTransaction {
     ) throws {
         do {
             var journal = try activeJournal(for: receipt)
+            try ensureTopmostTransaction(for: journal, receipt: receipt, fileManager: fileManager)
             let transactionDirectory = receipt.journalURL.deletingLastPathComponent()
             let roots = try resolvedRoots(
                 journal: journal,
@@ -406,6 +397,7 @@ enum PatchTransaction {
             removeEmptyCreatedDirectories(createdDirectoryURLs, fileManager: fileManager)
         } catch let error as PatchPackageError {
             if case .restoreTargetsChanged = error { throw error }
+            if case .targetOccupied = error { throw error }
             throw PatchPackageError.restoreFailed
         } catch {
             throw PatchPackageError.restoreFailed
@@ -586,6 +578,70 @@ enum PatchTransaction {
             }
         }
         return keys
+    }
+
+    private static func ensureTopmostTransaction(
+        for journal: Journal,
+        receipt: PatchTransactionReceipt,
+        fileManager: FileManager
+    ) throws {
+        let backupRoot = receipt.journalURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let targetKeys = Set(journal.records.map {
+            $0.bundleID + "\0" + $0.relativePath
+        })
+        guard !targetKeys.isEmpty else { return }
+
+        let projectDirectories = try fileManager.contentsOfDirectory(
+            at: backupRoot,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        )
+        for projectDirectory in projectDirectories {
+            let projectValues = try projectDirectory.resourceValues(
+                forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+            )
+            guard projectValues.isDirectory == true,
+                  projectValues.isSymbolicLink != true,
+                  UUID(uuidString: projectDirectory.lastPathComponent) != nil else {
+                continue
+            }
+            let transactionDirectories = try fileManager.contentsOfDirectory(
+                at: projectDirectory,
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                options: [.skipsHiddenFiles]
+            )
+            for transactionDirectory in transactionDirectories {
+                let transactionValues = try transactionDirectory.resourceValues(
+                    forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+                )
+                guard transactionValues.isDirectory == true,
+                      transactionValues.isSymbolicLink != true,
+                      let transactionID = UUID(uuidString: transactionDirectory.lastPathComponent),
+                      transactionID != journal.transactionID else {
+                    continue
+                }
+                let journalURL = transactionDirectory.appendingPathComponent(journalFilename)
+                guard fileManager.fileExists(atPath: journalURL.path),
+                      let candidate = try? readJournal(journalURL),
+                      (minimumSchemaVersion...schemaVersion).contains(candidate.schemaVersion),
+                      candidate.transactionID == transactionID,
+                      candidate.status == .applied || candidate.status == .prepared,
+                      candidate.createdAt > journal.createdAt else {
+                    continue
+                }
+                if candidate.records.contains(where: {
+                    targetKeys.contains($0.bundleID + "\0" + $0.relativePath)
+                }) {
+                    let path = candidate.records.first(where: {
+                        targetKeys.contains($0.bundleID + "\0" + $0.relativePath)
+                    }).map { $0.bundleID + "/" + $0.relativePath } ?? "patch target"
+                    throw PatchPackageError.targetOccupied(path)
+                }
+            }
+        }
     }
 
     static func requiredBundleIdentifiers(for receipt: PatchTransactionReceipt) throws -> [String] {
