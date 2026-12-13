@@ -692,3 +692,8 @@
 "device_status.supported" = "受支持";
 "device_status.unsupported" = "不支持";
 "device_status.key" = "密钥";
+
+/* FireSiX reminder before applying game patches. */
+"game_reminder.title" = "应用补丁前";
+"game_reminder.message" = "为确保正常运行，请先正常打开游戏，再应用补丁。\n\n等待游戏完成可能的更新后，再返回 FireSiX。\n\n游戏更新后尤其需要执行此操作。";
+"game_reminder.acknowledge" = "知道了";
