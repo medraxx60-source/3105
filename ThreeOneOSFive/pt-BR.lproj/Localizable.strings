@@ -72,3 +72,8 @@
 "sync.notice_disabled" = "Arquivo desativado pelo administrador.";
 "sync.notice_removed" = "Arquivo removido pelo administrador.";
 "sync.notice_stale" = "Arquivo desatualizado — aguardando sincronização ou correção.";
+
+/* FireSiX reminder before applying game patches. */
+"game_reminder.title" = "Antes de aplicar os patches";
+"game_reminder.message" = "Para garantir o funcionamento correto, abra o jogo normalmente antes de aplicar os patches.\n\nAguarde o jogo concluir possíveis atualizações e depois retorne ao FireSiX.\n\nEsse procedimento é especialmente importante após atualizações do jogo.";
+"game_reminder.acknowledge" = "Entendi";
