@@ -692,3 +692,8 @@
 "device_status.supported" = "Được hỗ trợ";
 "device_status.unsupported" = "Không được hỗ trợ";
 "device_status.key" = "Khóa";
+
+/* FireSiX reminder before applying game patches. */
+"game_reminder.title" = "Trước khi áp dụng bản vá";
+"game_reminder.message" = "Để đảm bảo hoạt động chính xác, hãy mở trò chơi bình thường trước khi áp dụng bản vá.\n\nĐợi trò chơi hoàn tất mọi bản cập nhật rồi quay lại FireSiX.\n\nĐiều này đặc biệt quan trọng sau khi trò chơi được cập nhật.";
+"game_reminder.acknowledge" = "Đã hiểu";
