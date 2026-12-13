@@ -715,3 +715,8 @@
 "sync.notice_disabled" = "File disabled by the administrator.";
 "sync.notice_removed" = "File removed by the administrator.";
 "sync.notice_stale" = "File is out of date — waiting for synchronization or repair.";
+
+/* FireSiX reminder before applying game patches. */
+"game_reminder.title" = "Before applying patches";
+"game_reminder.message" = "To help ensure everything works correctly, open the game normally before applying patches.\n\nWait for any updates to finish, then return to FireSiX.\n\nThis is especially important after game updates.";
+"game_reminder.acknowledge" = "Got it";
