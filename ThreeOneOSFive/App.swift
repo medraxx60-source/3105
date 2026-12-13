@@ -12,7 +12,7 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var licenseManager = LicenseManager()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showOnboarding = OnboardingStore.shouldShow()
-    @AppStorage("firesix.lastGameReminderShownAt") private var lastGameReminderShownAt = 0.0
+    @AppStorage("firesix.lastGameReminderDay") private var lastGameReminderDay = ""
     @State private var showGameReminder = false
     @State private var showAttribution = false
     @Environment(\.scenePhase) private var scenePhase
@@ -23,10 +23,19 @@ struct ThreeOneOSFiveApp: App {
         log("app: 3105 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
+    private func currentLocalCalendarDay() -> String {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        return String(
+            format: "%04d-%02d-%02d",
+            components.year ?? 0,
+            components.month ?? 0,
+            components.day ?? 0
+        )
+    }
+
     private func presentGameReminderIfDue() {
         guard licenseManager.isLicensed, !showOnboarding, !showGameReminder else { return }
-        let now = Date().timeIntervalSince1970
-        guard lastGameReminderShownAt == 0 || now - lastGameReminderShownAt >= 24 * 60 * 60 else { return }
+        guard lastGameReminderDay != currentLocalCalendarDay() else { return }
         showGameReminder = true
     }
 
@@ -72,7 +81,7 @@ struct ThreeOneOSFiveApp: App {
                     .displayIdentityAttribution(isPresented: $showAttribution, enabled: !showOnboarding)
                     .alert(language.text("game_reminder.title"), isPresented: $showGameReminder) {
                         Button(language.text("game_reminder.acknowledge"), role: .cancel) {
-                            lastGameReminderShownAt = Date().timeIntervalSince1970
+                            lastGameReminderDay = currentLocalCalendarDay()
                         }
                     } message: {
                         Text(language.text("game_reminder.message"))
