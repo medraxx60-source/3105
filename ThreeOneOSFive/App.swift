@@ -12,6 +12,8 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var licenseManager = LicenseManager()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showOnboarding = OnboardingStore.shouldShow()
+    @AppStorage("firesix.lastGameReminderShownAt") private var lastGameReminderShownAt = 0.0
+    @State private var showGameReminder = false
     @State private var showAttribution = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,6 +21,13 @@ struct ThreeOneOSFiveApp: App {
     init() {
         setupLogCapture()
         log("app: 3105 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+    }
+
+    private func presentGameReminderIfDue() {
+        guard licenseManager.isLicensed, !showOnboarding, !showGameReminder else { return }
+        let now = Date().timeIntervalSince1970
+        guard lastGameReminderShownAt == 0 || now - lastGameReminderShownAt >= 24 * 60 * 60 else { return }
+        showGameReminder = true
     }
 
     private var language: AppLanguage {
@@ -61,17 +70,29 @@ struct ThreeOneOSFiveApp: App {
                         }
                     }
                     .displayIdentityAttribution(isPresented: $showAttribution, enabled: !showOnboarding)
+                    .alert(language.text("game_reminder.title"), isPresented: $showGameReminder) {
+                        Button(language.text("game_reminder.acknowledge"), role: .cancel) {
+                            lastGameReminderShownAt = Date().timeIntervalSince1970
+                        }
+                    } message: {
+                        Text(language.text("game_reminder.message"))
+                    }
+                    .onChange(of: showOnboarding) { isShowing in
+                        if !isShowing { presentGameReminderIfDue() }
+                    }
                     .sheet(isPresented: $showAttribution) {
                         DisplayAttributionSheet()
                     }
                     .onAppear {
                         if !showOnboarding {
                             appState.detectSupport()
+                            presentGameReminderIfDue()
                         }
                     }
                     .onChange(of: scenePhase) { phase in
                         guard phase == .active, !showOnboarding else { return }
                         appState.detectSupport()
+                        presentGameReminderIfDue()
                     }
                     .onOpenURL { url in
                         patchDraftCoordinator.presentImport(url)
