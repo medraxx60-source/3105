@@ -697,3 +697,6 @@
 "game_reminder.title" = "应用补丁前";
 "game_reminder.message" = "为确保正常运行，请先正常打开游戏，再应用补丁。\n\n等待游戏完成可能的更新后，再返回 FireSiX。\n\n游戏更新后尤其需要执行此操作。";
 "game_reminder.acknowledge" = "知道了";
+"game_reminder.open_game" = "知道了，打开游戏";
+"game_reminder.open_failed_title" = "无法打开游戏";
+"game_reminder.open_failed" = "FireSiX 无法自动打开 eFootball。请手动打开游戏，然后返回 FireSiX。";
