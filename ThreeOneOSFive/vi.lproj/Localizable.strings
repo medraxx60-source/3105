@@ -697,3 +697,6 @@
 "game_reminder.title" = "Trước khi áp dụng bản vá";
 "game_reminder.message" = "Để đảm bảo hoạt động chính xác, hãy mở trò chơi bình thường trước khi áp dụng bản vá.\n\nĐợi trò chơi hoàn tất mọi bản cập nhật rồi quay lại FireSiX.\n\nĐiều này đặc biệt quan trọng sau khi trò chơi được cập nhật.";
 "game_reminder.acknowledge" = "Đã hiểu";
+"game_reminder.open_game" = "Đã hiểu, mở trò chơi";
+"game_reminder.open_failed_title" = "Không thể mở trò chơi";
+"game_reminder.open_failed" = "FireSiX không thể tự động mở eFootball. Hãy mở trò chơi thủ công rồi quay lại FireSiX.";
