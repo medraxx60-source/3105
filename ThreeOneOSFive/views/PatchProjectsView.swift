@@ -139,16 +139,13 @@ struct PatchProjectsView: View {
                     } else if !hasLocalContent {
                         emptyState
                             .listRowSeparator(.hidden)
-                    } else if !hasSearchResults && !store.isBusy {
-                        searchEmptyState
-                            .listRowSeparator(.hidden)
-                    } else if !filteredItems.isEmpty {
+                    } else {
                         Section {
-                            ForEach(filteredItems) { item in
+                            ForEach(store.items) { item in
                                 itemRow(item)
                             }
                             .onDelete { offsets in
-                                offsets.map { filteredItems[$0] }.forEach(store.delete)
+                                offsets.map { store.items[$0] }.forEach(store.delete)
                             }
                         } header: {
                             Text("FILES .3105")
