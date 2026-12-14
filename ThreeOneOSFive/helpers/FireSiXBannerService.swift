@@ -103,7 +103,7 @@ final class FireSiXBannerStore: ObservableObject {
                 self.pruneImageCache(keeping: Set(ordered.map { $0.id.uuidString + ".image" }))
             } catch {
                 // Keep the last known-good local catalog when offline or unavailable.
-                log("banners: refresh failed; keeping local cache ((error.localizedDescription))")
+                log("banners: refresh failed; keeping local cache (\\(error.localizedDescription))")
             }
         }
     }
