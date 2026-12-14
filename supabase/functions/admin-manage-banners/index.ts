@@ -8,17 +8,19 @@ const reply = (status: number, body: unknown) => Response.json(body, { status, h
 const validUUID = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
-async function isAdmin(url: string, anon: string, authorization: string): Promise<boolean> {
+async function authenticatedAdmin(url: string, anon: string, authorization: string): Promise<string | null> {
   const auth = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, authorization } });
-  if (!auth.ok) return false;
+  if (!auth.ok) return null;
+  const user = await auth.json().catch(() => null);
+  if (typeof user?.id !== "string" || !/^[0-9a-f-]{36}$/i.test(user.id)) return null;
   const role = await fetch(url + "/rest/v1/rpc/current_admin_role", {
     method: "POST",
     headers: { apikey: anon, authorization, "Content-Type": "application/json" },
     body: "{}",
   });
-  if (!role.ok) return false;
+  if (!role.ok) return null;
   const value = await role.json().catch(() => null);
-  return value === "admin" || value === "superadmin";
+  return value === "admin" || value === "superadmin" ? user.id : null;
 }
 
 Deno.serve(async (request: Request) => {
@@ -31,7 +33,8 @@ Deno.serve(async (request: Request) => {
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anon || !service) return reply(503, { error: "unavailable" });
   try {
-    if (!(await isAdmin(url, anon, authorization))) return reply(403, { error: "forbidden" });
+    const adminUserID = await authenticatedAdmin(url, anon, authorization);
+    if (!adminUserID) return reply(403, { error: "forbidden" });
     const text = await request.text();
     if (text.length > 8 * 1024 * 1024) return reply(413, { error: "payload_too_large" });
     const input = (() => { try { return JSON.parse(text); } catch { return null; } })();
@@ -69,7 +72,7 @@ Deno.serve(async (request: Request) => {
         image_path: path,
         display_order: Number.isSafeInteger(input.display_order) ? input.display_order : 0,
         is_active: typeof input.is_active === "boolean" ? input.is_active : true,
-        updated_by: input.user_id ?? null,
+        updated_by: adminUserID,
       };
       const saved = await fetch(tableURL, {
         method: "POST",
