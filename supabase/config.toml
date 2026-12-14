@@ -6,3 +6,11 @@ verify_jwt = false
 
 [functions.acknowledge-patch-removal]
 verify_jwt = false
+
+# Public banner catalog contains only active promotional image metadata.
+[functions.list-firesix-banners]
+verify_jwt = false
+
+# Admin endpoint verifies the Supabase user and admin role inside the function.
+[functions.admin-manage-banners]
+verify_jwt = false
