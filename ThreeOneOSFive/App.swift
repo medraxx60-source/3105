@@ -135,27 +135,28 @@ struct ThreeOneOSFiveApp: App {
                             presentGameReminderIfDue()
                         }
                     }
-                    .onChange(of: scenePhase) { phase in
-                        switch phase {
-                        case .active:
-                            patchStore.startRealtime()
-                            bannerStore.startRealtime()
-                            bannerStore.refresh()
-                            guard !showOnboarding else { return }
-                            appState.detectSupport()
-                            presentGameReminderIfDue()
-                        case .inactive, .background:
-                            patchStore.stopRealtime()
-                            bannerStore.stopRealtime()
-                        @unknown default:
-                            break
-                        }
-                    }
                     .onOpenURL { url in
                         patchDraftCoordinator.presentImport(url)
                     }
                 } else {
                     LicenseActivationView(manager: licenseManager)
+                }
+            }
+            .onChange(of: scenePhase) { phase in
+                switch phase {
+                case .active:
+                    patchStore.startRealtime()
+                    bannerStore.startRealtime()
+                    bannerStore.refresh()
+                    if licenseManager.isLicensed && !showOnboarding {
+                        appState.detectSupport()
+                        presentGameReminderIfDue()
+                    }
+                case .inactive, .background:
+                    patchStore.stopRealtime()
+                    bannerStore.stopRealtime()
+                @unknown default:
+                    break
                 }
             }
             .task {
