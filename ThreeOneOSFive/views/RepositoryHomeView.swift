@@ -4,6 +4,7 @@ struct RepositoryHomeView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: PackageRepositoryStore
+    @EnvironmentObject private var bannerStore: FireSiXBannerStore
     @State private var feed: [RepositoryPackageRecord] = []
 
     let onOpenSettings: () -> Void
@@ -31,6 +32,7 @@ struct RepositoryHomeView: View {
             .background(AppTheme.pageBackground)
             .refreshable {
                 await store.refreshAllAndWait()
+                bannerStore.refresh()
                 rebuildFeed()
             }
             .navigationTitle("FireSiX")
@@ -49,6 +51,7 @@ struct RepositoryHomeView: View {
             }
             .onAppear {
                 store.refreshAllIfNeeded()
+                bannerStore.refresh()
                 if feed.isEmpty {
                     rebuildFeed()
                 }
