@@ -13,6 +13,7 @@ struct RepositoryHomeView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
+                    FireSiXBannerCarousel()
                     if feed.isEmpty {
                         emptyContent
                     } else {
