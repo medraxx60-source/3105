@@ -58,14 +58,22 @@ final class FireSiXBannerStore: ObservableObject {
         )
         cacheURL = cacheDirectory.appendingPathComponent("banners.json")
         loadCachedBanners()
-        realtime.start { [weak self] in
-            self?.refresh()
-        }
+        startRealtime()
         refresh()
     }
 
     deinit {
         refreshTask?.cancel()
+    }
+
+    func startRealtime() {
+        realtime.start { [weak self] in
+            self?.refresh()
+        }
+    }
+
+    func stopRealtime() {
+        realtime.stop()
     }
 
     func refresh() {
