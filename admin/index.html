@@ -628,7 +628,10 @@ async function bannerCall(data){
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
   });
   const result=await response.json().catch(()=>null);
-  if(!response.ok)throw Error(({unauthorized:'Sessão inválida. Entre novamente.',forbidden:'Acesso administrativo necessário.',unsupported_image_type:'Formato de imagem não permitido.',image_signature_mismatch:'O conteúdo do arquivo não corresponde ao formato informado.',invalid_file_size:'A imagem ultrapassa 5 MB ou está vazia.',invalid_file_encoding:'Não foi possível interpretar o arquivo.',storage_upload_failed:'Falha ao enviar a imagem para o armazenamento.',metadata_save_failed:'A imagem foi enviada, mas o cadastro falhou. Tente novamente.'})[result?.error]||'Falha na operação de banner (HTTP '+response.status+').');
+  if(!response.ok){
+    const message=({unauthorized:'Sessão inválida. Entre novamente.',forbidden:'Acesso administrativo necessário.',unsupported_image_type:'Formato de imagem não permitido.',image_signature_mismatch:'O conteúdo do arquivo não corresponde ao formato informado.',invalid_file_size:'A imagem ultrapassa 5 MB ou está vazia.',invalid_file_encoding:'Não foi possível interpretar o arquivo.',storage_upload_failed:'Falha ao enviar a imagem para o armazenamento.',metadata_save_failed:'A imagem foi enviada, mas o cadastro falhou.'})[result?.error]||'Falha na operação de banner (HTTP '+response.status+').';
+    throw Error(message+(result?.storage_cleanup_pending?' O arquivo temporário permaneceu no armazenamento e precisa de limpeza manual.':''));
+  }
   return result;
 }
 async function fileToBase64(file){
@@ -655,7 +658,7 @@ async function loadBanners(){
     const save=document.createElement('button');save.type='submit';save.textContent='Salvar alterações';edit.append(save);
     edit.onsubmit=event=>{event.preventDefault();action(save,async()=>{await bannerCall({action:'update',id:banner.id,title:title.value,alt_text:alt.value,display_order:Number(order.value)});await loadBanners();status('Banner atualizado.');});};
     button(card,banner.is_active?'Desativar':'Ativar',async()=>{await bannerCall({action:'update',id:banner.id,is_active:!banner.is_active});await loadBanners();status('Status do banner atualizado.');});
-    button(card,'Remover',async()=>{if(!confirm('Remover definitivamente este banner?'))return;await bannerCall({action:'delete',id:banner.id});await loadBanners();status('Banner removido.');});
+    button(card,'Remover',async()=>{if(!confirm('Remover definitivamente este banner?'))return;const result=await bannerCall({action:'delete',id:banner.id});await loadBanners();status(result?.storage_cleanup_pending?'Banner removido do catálogo, mas a imagem permaneceu no armazenamento e precisa de limpeza manual.':'Banner removido.');});
   }
 }
 el('view-banners-refresh').onclick=()=>action(el('view-banners-refresh'),loadBanners);
