@@ -66,7 +66,6 @@ final class FireSiXBannerStore: ObservableObject {
 
     deinit {
         refreshTask?.cancel()
-        realtime.stop()
     }
 
     func refresh() {
