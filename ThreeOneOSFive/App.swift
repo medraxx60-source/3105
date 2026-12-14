@@ -13,7 +13,9 @@ struct ThreeOneOSFiveApp: App {
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showOnboarding = OnboardingStore.shouldShow()
     @AppStorage("firesix.lastGameReminderDay") private var lastGameReminderDay = ""
+    @AppStorage("firesix.firstGameOpenAcceptedAt") private var firstGameOpenAcceptedAt = ""
     @State private var showGameReminder = false
+    @State private var showGameLaunchError = false
     @State private var showAttribution = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -39,6 +41,30 @@ struct ThreeOneOSFiveApp: App {
         showGameReminder = true
     }
 
+    private func openGameAfterReminder() {
+        lastGameReminderDay = currentLocalCalendarDay()
+        showGameReminder = false
+
+        guard let gameURL = URL(string: "pesactionmobile://") else {
+            showGameLaunchError = true
+            return
+        }
+
+        UIApplication.shared.open(gameURL, options: [:]) { success in
+            if success {
+                if firstGameOpenAcceptedAt.isEmpty {
+                    firstGameOpenAcceptedAt = ISO8601DateFormatter().string(from: Date())
+                    log("game: first FireSiX-initiated launch request accepted by iOS")
+                } else {
+                    log("game: FireSiX-initiated launch request accepted by iOS")
+                }
+            } else {
+                log("game: iOS could not open the eFootball URL scheme")
+                showGameLaunchError = true
+            }
+        }
+    }
+
     private var language: AppLanguage {
         AppLanguage(rawValue: languageCode) ?? .english
     }
@@ -49,6 +75,14 @@ struct ThreeOneOSFiveApp: App {
                 if licenseManager.isLicensed {
                     ZStack {
                         ContentView()
+                            .sheet(isPresented: $showGameReminder) {
+                                GameReminderSheet(
+                                    title: language.text("game_reminder.title"),
+                                    message: language.text("game_reminder.message"),
+                                    actionTitle: language.text("game_reminder.open_game"),
+                                    onAcknowledge: openGameAfterReminder
+                                )
+                            }
                             .environmentObject(appState)
                             .environmentObject(patchDraftCoordinator)
                             .environmentObject(fileOperationCoordinator)
@@ -79,12 +113,10 @@ struct ThreeOneOSFiveApp: App {
                         }
                     }
                     .displayIdentityAttribution(isPresented: $showAttribution, enabled: !showOnboarding)
-                    .alert(language.text("game_reminder.title"), isPresented: $showGameReminder) {
-                        Button(language.text("game_reminder.acknowledge"), role: .cancel) {
-                            lastGameReminderDay = currentLocalCalendarDay()
-                        }
+                    .alert(language.text("game_reminder.open_failed_title"), isPresented: $showGameLaunchError) {
+                        Button(language.text("game_reminder.acknowledge"), role: .cancel) {}
                     } message: {
-                        Text(language.text("game_reminder.message"))
+                        Text(language.text("game_reminder.open_failed"))
                     }
                     .onChange(of: showOnboarding) { isShowing in
                         if !isShowing { presentGameReminderIfDue() }
@@ -621,6 +653,58 @@ private struct LicenseActivationView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .preferredColorScheme(.dark)
+    }
+}
+
+
+private struct GameReminderSheet: View {
+    let title: String
+    let message: String
+    let actionTitle: String
+    let onAcknowledge: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+                Text(title)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(AppTheme.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Text(message)
+                .font(.body)
+                .foregroundStyle(AppTheme.primaryText)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button(action: onAcknowledge) {
+                HStack(spacing: 10) {
+                    Image(systemName: "gamecontroller.fill")
+                    Text(actionTitle)
+                        .font(.headline)
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.subheadline.weight(.bold))
+                }
+                .foregroundStyle(AppTheme.pageBackground)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
+                .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(26)
+        .frame(maxWidth: 520, maxHeight: .infinity, alignment: .center)
+        .background(AppTheme.cardBackground)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
         .preferredColorScheme(.dark)
     }
 }
