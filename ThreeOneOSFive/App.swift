@@ -13,6 +13,7 @@ struct ThreeOneOSFiveApp: App {
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showOnboarding = OnboardingStore.shouldShow()
     @AppStorage("firesix.freeFireLaunchAcceptedAt") private var freeFireLaunchAcceptedAt = ""
+    @AppStorage("firesix.lastGameReminderDay") private var lastGameReminderDay = ""
     @State private var showGameReminder = false
     @State private var showGameLaunchError = false
     @State private var showAttribution = false
@@ -27,6 +28,14 @@ struct ThreeOneOSFiveApp: App {
     private func presentGameReminderIfDue() {
         guard licenseManager.isLicensed, !showOnboarding, !showGameReminder else { return }
         guard freeFireLaunchAcceptedAt.isEmpty else { return }
+
+        let today = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        guard let year = today.year, let month = today.month, let day = today.day else { return }
+        let todayKey = String(format: "%04d-%02d-%02d", year, month, day)
+        guard lastGameReminderDay != todayKey else { return }
+
+        // Record presentation, not dismissal, so foreground changes cannot repeat it today.
+        lastGameReminderDay = todayKey
         showGameReminder = true
     }
 
