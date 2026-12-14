@@ -24,7 +24,6 @@ struct PatchProjectsView: View {
     @State private var showImporter = false
     @State private var showWallpaperImporter = false
     @State private var showCleaner = false
-    @State private var searchText = ""
     @State private var wallpaperPackages: [WallpaperStagedPackage] = []
     @State private var wallpaperImportFeedback: WallpaperImportFeedback?
     @State private var wallpaperPendingDeletion: WallpaperStagedPackage?
@@ -49,49 +48,7 @@ struct PatchProjectsView: View {
         store.syncLicensedPackages(force: true)
     }
 
-    private var filteredItems: [PatchLibraryItem] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return store.items }
-        return store.items.filter { item in
-            if (item.originalFilename ?? item.packageURL.lastPathComponent)
-                .localizedCaseInsensitiveContains(query)
-                || item.packageURL.lastPathComponent.localizedCaseInsensitiveContains(query) {
-                return true
-            }
-            guard let project = item.project else { return false }
-            if project.name.localizedCaseInsensitiveContains(query)
-                || project.author.localizedCaseInsensitiveContains(query) {
-                return true
-            }
-            guard item.canInspectContents else { return false }
-            return project.allBundleIdentifiers.contains {
-                    $0.localizedCaseInsensitiveContains(query)
-                }
-                || project.directories.contains {
-                    $0.relativePath.localizedCaseInsensitiveContains(query)
-                }
-                || project.rules.contains {
-                    $0.relativePath.localizedCaseInsensitiveContains(query)
-                        || $0.replacementFilename.localizedCaseInsensitiveContains(query)
-                }
-        }
-    }
-
-    private var filteredWallpaperPackages: [WallpaperStagedPackage] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return wallpaperPackages }
-        return wallpaperPackages.filter {
-            $0.displayName.localizedCaseInsensitiveContains(query)
-        }
-    }
-
-    private var hasLocalContent: Bool {
-        !store.items.isEmpty
-    }
-
-    private var hasSearchResults: Bool {
-        !filteredItems.isEmpty
-    }
+    private var hasLocalContent: Bool { !store.items.isEmpty }
 
     private var syncStatusMessage: String? {
         if let key = store.syncNoticeKey { return language.text(key) }
@@ -132,11 +89,14 @@ struct PatchProjectsView: View {
                     .accessibilityLabel("Refresh installed files")
 
                     Spacer(minLength: 8)
-                    Text(language.text("tab.installed"))
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
+
+                    Image(systemName: "bell")
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(AppTheme.accent)
+                        .frame(width: 42, height: 42)
+                        .background(AppTheme.cardBackground, in: Circle())
+                        .overlay(Circle().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
+                        .accessibilityLabel("Notifications")
 
                     Button(action: onOpenSettings) {
                         Image(systemName: "gearshape")
@@ -151,35 +111,6 @@ struct PatchProjectsView: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 8)
 
-                if hasLocalContent {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(AppTheme.mutedText)
-                        TextField(language.text("installed.search"), text: $searchText)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        if !searchText.isEmpty {
-                            Button { searchText = "" } label: {
-                                Image(systemName: "xmark.circle.fill")
-                            }
-                            .accessibilityLabel(language.text("common.clear"))
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(AppTheme.accent.opacity(0.22), lineWidth: 1)
-                    }
-                    .padding(.horizontal, 16)
-                }
-
-                deviceStatusCard
-                    .frame(maxWidth: 360)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 2)
 
                 if let operation = applyingPackageToggle, store.isBusy {
                     HStack(spacing: 12) {
@@ -230,12 +161,6 @@ struct PatchProjectsView: View {
                 .scrollContentBackground(.hidden)
                 .background(Color.clear)
                 .listRowBackground(Color.clear)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    officialChannels
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
-                        .background(Color.clear)
-                }
             }
             .overlay(alignment: .top) {
                 if let syncMessage = syncStatusMessage {
@@ -481,25 +406,6 @@ struct PatchProjectsView: View {
         }
     }
 
-    private var officialChannels: some View {
-        Menu {
-            Link(
-                "Canal de avisos",
-                destination: URL(string: "https://whatsapp.com/channel/0029Vb9rgVIHrDZdkLsO2629")!
-            )
-            Link(
-                "Grupo aberto",
-                destination: URL(string: "https://chat.whatsapp.com/IEVijYH87VyHFFsL9REsbG?s=cl&p=a&iam=2")!
-            )
-        } label: {
-            Label("Canais oficiais", systemImage: "bubble.left.and.bubble.right")
-                .font(.footnote)
-                .foregroundStyle(Color(white: 0.74))
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(.plain)
-    }
-
     private func consumeExternalImport() {
         guard let request = draftCoordinator.importRequest else { return }
         draftCoordinator.clearImport()
@@ -528,108 +434,6 @@ struct PatchProjectsView: View {
             }
         }
         .padding(.vertical, 4)
-    }
-
-    private var currentDeviceIsSupported: Bool {
-        let version = AppInfo.versionTuple
-        return ExploitSupportPolicy.isSupported(
-            major: version.major,
-            minor: version.minor,
-            patch: version.patch,
-            build: AppInfo.osBuild
-        )
-    }
-
-    private var deviceStatusCard: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 9) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .foregroundStyle(AppTheme.accent)
-                Text(language.text("device_status.title").uppercased())
-                    .font(.caption.weight(.bold))
-                    .tracking(2)
-                    .foregroundStyle(AppTheme.accent)
-            }
-            .frame(maxWidth: .infinity)
-            .multilineTextAlignment(.center)
-
-            deviceStatusRow(
-                icon: "apple.logo",
-                label: language.text("device_status.ios"),
-                value: AppInfo.osVersion,
-                iconColor: .white
-            )
-            deviceStatusRow(
-                icon: "iphone",
-                label: language.text("device_status.device"),
-                value: AppInfo.displayMachineName,
-                iconColor: .white
-            )
-            deviceStatusRow(
-                icon: "checkmark.seal.fill",
-                label: language.text("device_status.support"),
-                value: language.text(
-                    currentDeviceIsSupported
-                        ? "device_status.supported"
-                        : "device_status.unsupported"
-                ).uppercased(),
-                iconColor: currentDeviceIsSupported ? AppTheme.accent : .orange,
-                valueColor: currentDeviceIsSupported ? AppTheme.accent : .orange
-            )
-
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                deviceStatusRow(
-                    icon: "key.fill",
-                    label: language.text("device_status.key"),
-                    value: licenseStatusText(at: context.date)
-                )
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16))
-        .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(AppTheme.accent.opacity(0.55), lineWidth: 1)
-        }
-    }
-
-    private func deviceStatusRow(
-        icon: String,
-        label: String,
-        value: String,
-        iconColor: Color = AppTheme.accent,
-        valueColor: Color = .white
-    ) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(iconColor)
-                .frame(width: 18)
-                .accessibilityHidden(true)
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(AppTheme.mutedText)
-            Spacer(minLength: 8)
-            Text(value)
-                .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
-                .foregroundStyle(valueColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-                .multilineTextAlignment(.trailing)
-        }
-    }
-
-    private func licenseStatusText(at date: Date) -> String {
-        guard licenseManager.isLicensed else { return "INACTIVE" }
-        guard let expiry = licenseManager.licenseExpiresAt else { return "ACTIVE" }
-        let total = max(0, Int(expiry.timeIntervalSince(date)))
-        let days = total / 86_400
-        let hours = (total % 86_400) / 3_600
-        let minutes = (total % 3_600) / 60
-        let seconds = total % 60
-        return String(format: "%02dd %02dh %02dm %02ds", days, hours, minutes, seconds)
     }
 
     private func applyPendingPackageToggle() {
@@ -865,21 +669,6 @@ struct PatchProjectsView: View {
         .padding(.vertical, 64)
     }
 
-    private var searchEmptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(.secondary)
-            Text(language.text("patch.search_empty"))
-                .font(.headline)
-            Text(language.text("patch.search_empty_message"))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
-    }
 }
 
 private struct WallpaperImportFeedback: Identifiable {
