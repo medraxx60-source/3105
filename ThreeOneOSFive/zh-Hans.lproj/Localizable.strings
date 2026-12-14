@@ -699,4 +699,4 @@
 "game_reminder.acknowledge" = "知道了";
 "game_reminder.open_game" = "知道了，打开游戏";
 "game_reminder.open_failed_title" = "无法打开游戏";
-"game_reminder.open_failed" = "FireSiX 无法自动打开 eFootball。请手动打开游戏，然后返回 FireSiX。";
+"game_reminder.open_failed" = "FireSiX 无法自动打开 Free Fire。请手动打开 Free Fire，然后返回 FireSiX。";
