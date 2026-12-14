@@ -9,6 +9,7 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
     @StateObject private var patchStore = PatchProjectStore()
     @StateObject private var repositoryStore = PackageRepositoryStore()
+    @StateObject private var bannerStore = FireSiXBannerStore()
     @StateObject private var licenseManager = LicenseManager()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showOnboarding = OnboardingStore.shouldShow()
@@ -91,6 +92,7 @@ struct ThreeOneOSFiveApp: App {
                             .environmentObject(fileOperationCoordinator)
                             .environmentObject(patchStore)
                             .environmentObject(repositoryStore)
+                            .environmentObject(bannerStore)
                             .environmentObject(licenseManager)
                             .environment(\.appLanguage, language)
                             .environment(\.locale, language.locale)
