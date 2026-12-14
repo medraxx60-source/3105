@@ -672,13 +672,13 @@ private struct GameReminderSheet: View {
                     .foregroundStyle(AppTheme.accent)
                 Text(title)
                     .font(.title2.weight(.bold))
-                    .foregroundStyle(AppTheme.primaryText)
+                    .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             Text(message)
                 .font(.body)
-                .foregroundStyle(AppTheme.primaryText)
+                .foregroundStyle(.white)
                 .lineSpacing(5)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
