@@ -7,6 +7,8 @@ const cors = {
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: cors });
 const validUUID = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+const validOrder = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= -2147483648 && (value as number) <= 2147483647;
 
 async function authenticatedAdmin(url: string, anon: string, authorization: string): Promise<string | null> {
   const auth = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, authorization } });
@@ -87,11 +89,32 @@ Deno.serve(async (request: Request) => {
         body: binary,
       });
       if (!storage.ok) return reply(503, { error: "storage_upload_failed" });
+      if (input.title !== undefined && (typeof input.title !== "string" || input.title.length > 120)) {
+        await fetch(url + "/storage/v1/object/firesix-banners", {
+          method: "DELETE", headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ prefixes: [path] }),
+        });
+        return reply(400, { error: "invalid_title" });
+      }
+      if (input.alt_text !== undefined && (typeof input.alt_text !== "string" || input.alt_text.length > 240)) {
+        await fetch(url + "/storage/v1/object/firesix-banners", {
+          method: "DELETE", headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ prefixes: [path] }),
+        });
+        return reply(400, { error: "invalid_alt_text" });
+      }
+      if (input.display_order !== undefined && !validOrder(input.display_order)) {
+        await fetch(url + "/storage/v1/object/firesix-banners", {
+          method: "DELETE", headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ prefixes: [path] }),
+        });
+        return reply(400, { error: "invalid_order" });
+      }
       const row = {
-        id, title: typeof input.title === "string" ? input.title.slice(0,120) : "",
-        alt_text: typeof input.alt_text === "string" ? input.alt_text.slice(0,240) : "",
+        id, title: input.title ?? "",
+        alt_text: input.alt_text ?? "",
         image_path: path,
-        display_order: Number.isSafeInteger(input.display_order) ? input.display_order : 0,
+        display_order: input.display_order ?? 0,
         is_active: typeof input.is_active === "boolean" ? input.is_active : true,
         updated_by: adminUserID,
       };
@@ -101,11 +124,11 @@ Deno.serve(async (request: Request) => {
         body: JSON.stringify(row),
       });
       if (!saved.ok) {
-        await fetch(url + "/storage/v1/object/firesix-banners", {
+        const cleanup = await fetch(url + "/storage/v1/object/firesix-banners", {
           method: "DELETE", headers: { ...headers, "Content-Type": "application/json" },
           body: JSON.stringify({ prefixes: [path] }),
         });
-        return reply(503, { error: "metadata_save_failed" });
+        return reply(503, { error: "metadata_save_failed", storage_cleanup_pending: !cleanup.ok });
       }
       return reply(200, { banner: (await saved.json())[0] });
     }
@@ -116,7 +139,7 @@ Deno.serve(async (request: Request) => {
       else if (input.title !== undefined) return reply(400, { error: "invalid_title" });
       if (typeof input.alt_text === "string" && input.alt_text.length <= 240) patch.alt_text = input.alt_text;
       else if (input.alt_text !== undefined) return reply(400, { error: "invalid_alt_text" });
-      if (Number.isSafeInteger(input.display_order)) patch.display_order = input.display_order;
+      if (validOrder(input.display_order)) patch.display_order = input.display_order;
       else if (input.display_order !== undefined) return reply(400, { error: "invalid_order" });
       if (typeof input.is_active === "boolean") patch.is_active = input.is_active;
       else if (input.is_active !== undefined) return reply(400, { error: "invalid_status" });
