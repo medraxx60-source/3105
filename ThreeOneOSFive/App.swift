@@ -136,9 +136,20 @@ struct ThreeOneOSFiveApp: App {
                         }
                     }
                     .onChange(of: scenePhase) { phase in
-                        guard phase == .active, !showOnboarding else { return }
-                        appState.detectSupport()
-                        presentGameReminderIfDue()
+                        switch phase {
+                        case .active:
+                            patchStore.startRealtime()
+                            bannerStore.startRealtime()
+                            bannerStore.refresh()
+                            guard !showOnboarding else { return }
+                            appState.detectSupport()
+                            presentGameReminderIfDue()
+                        case .inactive, .background:
+                            patchStore.stopRealtime()
+                            bannerStore.stopRealtime()
+                        @unknown default:
+                            break
+                        }
                     }
                     .onOpenURL { url in
                         patchDraftCoordinator.presentImport(url)
