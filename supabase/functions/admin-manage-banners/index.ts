@@ -80,15 +80,6 @@ Deno.serve(async (request: Request) => {
           (file.type === "image/webp" && !isWebP)) {
         return reply(400, { error: "image_signature_mismatch" });
       }
-      const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
-      const id = crypto.randomUUID();
-      const path = "banners/" + id + "/banner." + extension;
-      const storage = await fetch(url + "/storage/v1/object/firesix-banners/" + path, {
-        method: "POST",
-        headers: { ...headers, "Content-Type": file.type, "x-upsert": "false" },
-        body: binary,
-      });
-      if (!storage.ok) return reply(503, { error: "storage_upload_failed" });
       if (input.title !== undefined && (typeof input.title !== "string" || input.title.length > 120)) {
         await fetch(url + "/storage/v1/object/firesix-banners", {
           method: "DELETE", headers: { ...headers, "Content-Type": "application/json" },
@@ -110,6 +101,15 @@ Deno.serve(async (request: Request) => {
         });
         return reply(400, { error: "invalid_order" });
       }
+      const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+      const id = crypto.randomUUID();
+      const path = "banners/" + id + "/banner." + extension;
+      const storage = await fetch(url + "/storage/v1/object/firesix-banners/" + path, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": file.type, "x-upsert": "false" },
+        body: binary,
+      });
+      if (!storage.ok) return reply(503, { error: "storage_upload_failed" });
       const row = {
         id, title: input.title ?? "",
         alt_text: input.alt_text ?? "",
