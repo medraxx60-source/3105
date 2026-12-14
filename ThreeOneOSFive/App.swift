@@ -37,7 +37,7 @@ struct ThreeOneOSFiveApp: App {
 
     private func presentGameReminderIfDue() {
         guard licenseManager.isLicensed, !showOnboarding, !showGameReminder else { return }
-        guard lastGameReminderDay != currentLocalCalendarDay() else { return }
+        guard firstGameOpenAcceptedAt.isEmpty else { return }
         showGameReminder = true
     }
 
@@ -45,7 +45,13 @@ struct ThreeOneOSFiveApp: App {
         lastGameReminderDay = currentLocalCalendarDay()
         showGameReminder = false
 
-        guard let gameURL = URL(string: "pesactionmobile://") else {
+        let gameSchemes = ["freefire://", "freefireth://"]
+        openFreeFire(using: gameSchemes, at: 0)
+    }
+
+    private func openFreeFire(using schemes: [String], at index: Int) {
+        guard index < schemes.count, let gameURL = URL(string: schemes[index]) else {
+            log("game: no Free Fire URL scheme could be opened")
             showGameLaunchError = true
             return
         }
@@ -54,13 +60,13 @@ struct ThreeOneOSFiveApp: App {
             if success {
                 if firstGameOpenAcceptedAt.isEmpty {
                     firstGameOpenAcceptedAt = ISO8601DateFormatter().string(from: Date())
-                    log("game: first FireSiX-initiated launch request accepted by iOS")
+                    log("game: first Free Fire launch request accepted by iOS")
                 } else {
-                    log("game: FireSiX-initiated launch request accepted by iOS")
+                    log("game: Free Fire launch request accepted by iOS")
                 }
             } else {
-                log("game: iOS could not open the eFootball URL scheme")
-                showGameLaunchError = true
+                log("game: Free Fire URL scheme failed: \(schemes[index])")
+                openFreeFire(using: schemes, at: index + 1)
             }
         }
     }
