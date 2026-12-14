@@ -87,18 +87,26 @@ final class PatchProjectStore: ObservableObject {
             }
         }
         networkMonitor.start(queue: networkMonitorQueue)
-        let realtimeListener = FireSiXRealtimeCatalogListener()
-        realtimeCatalogListener = realtimeListener
-        realtimeListener.start { [weak self] in
+        realtimeCatalogListener = FireSiXRealtimeCatalogListener()
+        startRealtime()
+    }
+
+    deinit {
+        realtimeDebounceTask?.cancel()
+        networkMonitor.cancel()
+    }
+
+    func startRealtime() {
+        guard let realtimeCatalogListener else { return }
+        realtimeCatalogListener.start { [weak self] in
             Task { @MainActor [weak self] in
                 self?.scheduleRealtimeSync()
             }
         }
     }
 
-    deinit {
-        realtimeDebounceTask?.cancel()
-        networkMonitor.cancel()
+    func stopRealtime() {
+        realtimeCatalogListener?.stop()
     }
 
     func reload() {
