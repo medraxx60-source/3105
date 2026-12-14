@@ -79,4 +79,4 @@
 "game_reminder.acknowledge" = "Entendi";
 "game_reminder.open_game" = "Entendi, abrir jogo";
 "game_reminder.open_failed_title" = "Não foi possível abrir o jogo";
-"game_reminder.open_failed" = "O FireSiX não conseguiu abrir o eFootball automaticamente. Abra o jogo manualmente e depois volte ao FireSiX.";
+"game_reminder.open_failed" = "O FireSiX não conseguiu abrir o Free Fire automaticamente. Abra o Free Fire manualmente e depois volte ao FireSiX.";
