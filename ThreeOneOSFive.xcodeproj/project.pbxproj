@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3105N301 /* FireSiXBannerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105N101; };
 		3105N200 /* FireSiXRealtimeCatalogListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105N100; };
 		3105A200 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A020; };
 		3105A201 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A021; };
@@ -80,6 +81,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		3105N101 /* FireSiXBannerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FireSiXBannerService.swift; sourceTree = "<group>"; };
 		3105A010 /* 3105.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "3105.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3105A020 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		3105A021 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -279,6 +281,7 @@
 				3105B119 /* PatchProjectLibrary.swift */,
 				3105B120 /* PatchProjectStore.swift */,
 				3105N100 /* FireSiXRealtimeCatalogListener.swift */,
+				3105N101 /* FireSiXBannerService.swift */,
 				3105G103 /* PatchWorkspaceService.swift */,
 				3105H100 /* AppTabNavigationState.swift */,
 				3105C100 /* PatchDraftService.swift */,
@@ -418,6 +421,7 @@
 				3105B219,
 				3105B220,
 				3105N200,
+				3105N301,
 				3105B221,
 				3105B222,
 				3105C200,
