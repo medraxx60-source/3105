@@ -100,9 +100,23 @@ final class FireSiXBannerStore: ObservableObject {
                 }
                 self.banners = ordered
                 try? data.write(to: self.cacheURL, options: .atomic)
+                self.pruneImageCache(keeping: Set(ordered.map { $0.id.uuidString + ".image" }))
             } catch {
                 // Keep the last known-good local catalog when offline or unavailable.
                 log("banners: refresh failed; keeping local cache ((error.localizedDescription))")
+            }
+        }
+    }
+
+    private func pruneImageCache(keeping filenames: Set<String>) {
+        let directory = cacheURL.deletingLastPathComponent()
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil
+        ) else { return }
+        for file in files where file.pathExtension == "image" {
+            if !filenames.contains(file.lastPathComponent) {
+                try? FileManager.default.removeItem(at: file)
             }
         }
     }
