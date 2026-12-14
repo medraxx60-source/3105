@@ -97,6 +97,8 @@ final class PatchProjectStore: ObservableObject {
     }
 
     deinit {
+        realtimeDebounceTask?.cancel()
+        realtimeCatalogListener?.stop()
         networkMonitor.cancel()
     }
 
