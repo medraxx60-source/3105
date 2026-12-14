@@ -12,7 +12,7 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var licenseManager = LicenseManager()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showOnboarding = OnboardingStore.shouldShow()
-    @AppStorage("firesix.firstGameOpenAcceptedAt") private var firstGameOpenAcceptedAt = ""
+    @AppStorage("firesix.freeFireLaunchAcceptedAt") private var freeFireLaunchAcceptedAt = ""
     @State private var showGameReminder = false
     @State private var showGameLaunchError = false
     @State private var showAttribution = false
@@ -26,7 +26,7 @@ struct ThreeOneOSFiveApp: App {
 
     private func presentGameReminderIfDue() {
         guard licenseManager.isLicensed, !showOnboarding, !showGameReminder else { return }
-        guard firstGameOpenAcceptedAt.isEmpty else { return }
+        guard freeFireLaunchAcceptedAt.isEmpty else { return }
         showGameReminder = true
     }
 
@@ -46,8 +46,8 @@ struct ThreeOneOSFiveApp: App {
 
         UIApplication.shared.open(gameURL, options: [:]) { success in
             if success {
-                if firstGameOpenAcceptedAt.isEmpty {
-                    firstGameOpenAcceptedAt = ISO8601DateFormatter().string(from: Date())
+                if freeFireLaunchAcceptedAt.isEmpty {
+                    freeFireLaunchAcceptedAt = ISO8601DateFormatter().string(from: Date())
                     log("game: first Free Fire launch request accepted by iOS")
                 } else {
                     log("game: Free Fire launch request accepted by iOS")
