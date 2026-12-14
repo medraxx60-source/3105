@@ -73,6 +73,117 @@ struct SettingsView: View {
                     Text(language.text("sync.settings_footer"))
                 }
 
+                Section {
+                    private var currentDeviceIsSupported: Bool {
+                            let version = AppInfo.versionTuple
+                            return ExploitSupportPolicy.isSupported(
+                                major: version.major,
+                                minor: version.minor,
+                                patch: version.patch,
+                                build: AppInfo.osBuild
+                            )
+                        }
+                    
+                        private var deviceStatusCard: some View {
+                            VStack(alignment: .leading, spacing: 11) {
+                                HStack(spacing: 9) {
+                                    Image(systemName: "shield.lefthalf.filled")
+                                        .foregroundStyle(AppTheme.accent)
+                                    Text(language.text("device_status.title").uppercased())
+                                        .font(.caption.weight(.bold))
+                                        .tracking(2)
+                                        .foregroundStyle(AppTheme.accent)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .multilineTextAlignment(.center)
+                    
+                                deviceStatusRow(
+                                    icon: "apple.logo",
+                                    label: language.text("device_status.ios"),
+                                    value: AppInfo.osVersion,
+                                    iconColor: .white
+                                )
+                                deviceStatusRow(
+                                    icon: "iphone",
+                                    label: language.text("device_status.device"),
+                                    value: AppInfo.displayMachineName,
+                                    iconColor: .white
+                                )
+                                deviceStatusRow(
+                                    icon: "checkmark.seal.fill",
+                                    label: language.text("device_status.support"),
+                                    value: language.text(
+                                        currentDeviceIsSupported
+                                            ? "device_status.supported"
+                                            : "device_status.unsupported"
+                                    ).uppercased(),
+                                    iconColor: currentDeviceIsSupported ? AppTheme.accent : .orange,
+                                    valueColor: currentDeviceIsSupported ? AppTheme.accent : .orange
+                                )
+                    
+                                TimelineView(.periodic(from: .now, by: 1)) { context in
+                                    deviceStatusRow(
+                                        icon: "key.fill",
+                                        label: language.text("device_status.key"),
+                                        value: licenseStatusText(at: context.date)
+                                    )
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 16)
+                                    .stroke(AppTheme.accent.opacity(0.55), lineWidth: 1)
+                            }
+                        }
+                    
+                        private func deviceStatusRow(
+                            icon: String,
+                            label: String,
+                            value: String,
+                            iconColor: Color = AppTheme.accent,
+                            valueColor: Color = .white
+                        ) -> some View {
+                            HStack(spacing: 10) {
+                                Image(systemName: icon)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(iconColor)
+                                    .frame(width: 18)
+                                    .accessibilityHidden(true)
+                                Text(label)
+                                    .font(.subheadline)
+                                    .foregroundStyle(AppTheme.mutedText)
+                                Spacer(minLength: 8)
+                                Text(value)
+                                    .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(valueColor)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.72)
+                                    .multilineTextAlignment(.trailing)
+                            }
+                        }
+                    
+                        private func licenseStatusText(at date: Date) -> String {
+                            guard licenseManager.isLicensed else { return "INACTIVE" }
+                            guard let expiry = licenseManager.licenseExpiresAt else { return "ACTIVE" }
+                            let total = max(0, Int(expiry.timeIntervalSince(date)))
+                            let days = total / 86_400
+                            let hours = (total % 86_400) / 3_600
+                            let minutes = (total % 3_600) / 60
+                            let seconds = total % 60
+                            return String(format: "%02dd %02dh %02dm %02ds", days, hours, minutes, seconds)
+                        }
+                } header: {
+                    Text(language.text("device_status.title"))
+                }
+
+                Section("Canais oficiais") {
+                    Link("Canal de avisos", destination: URL(string: "https://whatsapp.com/channel/0029Vb9rgVIHrDZdkLsO2629")!)
+                    Link("Grupo aberto", destination: URL(string: "https://chat.whatsapp.com/IEVijYH87VyHFFsL9REsbG?s=cl&p=a&iam=2")!)
+                }
+
                 Section(language.text("settings.language")) {
                     Picker(language.text("settings.language"), selection: $languageCode) {
                         ForEach(AppLanguage.allCases) { option in
