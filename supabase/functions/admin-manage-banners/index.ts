@@ -55,8 +55,29 @@ Deno.serve(async (request: Request) => {
       }
       const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
       if (!allowed.has(file.type)) return reply(400, { error: "unsupported_image_type" });
-      const binary = Uint8Array.from(atob(file.base64), c => c.charCodeAt(0));
+      // Reject malformed/non-canonical base64 before decoding and enforce the
+      // bucket's 5 MiB limit against the actual decoded bytes.
+      if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(file.base64)) {
+        return reply(400, { error: "invalid_file_encoding" });
+      }
+      let binary: Uint8Array;
+      try { binary = Uint8Array.from(atob(file.base64), c => c.charCodeAt(0)); }
+      catch { return reply(400, { error: "invalid_file_encoding" }); }
       if (!binary.length || binary.length > 5 * 1024 * 1024) return reply(400, { error: "invalid_file_size" });
+
+      // Validate the actual file signature; the browser-supplied MIME type is not trusted.
+      const isJPEG = binary.length >= 3 && binary[0] === 0xff && binary[1] === 0xd8 && binary[2] === 0xff;
+      const isPNG = binary.length >= 8 &&
+        binary[0] === 0x89 && binary[1] === 0x50 && binary[2] === 0x4e && binary[3] === 0x47 &&
+        binary[4] === 0x0d && binary[5] === 0x0a && binary[6] === 0x1a && binary[7] === 0x0a;
+      const isWebP = binary.length >= 12 &&
+        String.fromCharCode(...binary.subarray(0, 4)) === "RIFF" &&
+        String.fromCharCode(...binary.subarray(8, 12)) === "WEBP";
+      if ((file.type === "image/jpeg" && !isJPEG) ||
+          (file.type === "image/png" && !isPNG) ||
+          (file.type === "image/webp" && !isWebP)) {
+        return reply(400, { error: "image_signature_mismatch" });
+      }
       const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
       const id = crypto.randomUUID();
       const path = "banners/" + id + "/banner." + extension;
