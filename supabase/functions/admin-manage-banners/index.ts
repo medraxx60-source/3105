@@ -81,24 +81,12 @@ Deno.serve(async (request: Request) => {
         return reply(400, { error: "image_signature_mismatch" });
       }
       if (input.title !== undefined && (typeof input.title !== "string" || input.title.length > 120)) {
-        await fetch(url + "/storage/v1/object/firesix-banners", {
-          method: "DELETE", headers: { ...headers, "Content-Type": "application/json" },
-          body: JSON.stringify({ prefixes: [path] }),
-        });
         return reply(400, { error: "invalid_title" });
       }
       if (input.alt_text !== undefined && (typeof input.alt_text !== "string" || input.alt_text.length > 240)) {
-        await fetch(url + "/storage/v1/object/firesix-banners", {
-          method: "DELETE", headers: { ...headers, "Content-Type": "application/json" },
-          body: JSON.stringify({ prefixes: [path] }),
-        });
         return reply(400, { error: "invalid_alt_text" });
       }
       if (input.display_order !== undefined && !validOrder(input.display_order)) {
-        await fetch(url + "/storage/v1/object/firesix-banners", {
-          method: "DELETE", headers: { ...headers, "Content-Type": "application/json" },
-          body: JSON.stringify({ prefixes: [path] }),
-        });
         return reply(400, { error: "invalid_order" });
       }
       const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
