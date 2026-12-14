@@ -12,7 +12,6 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var licenseManager = LicenseManager()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showOnboarding = OnboardingStore.shouldShow()
-    @AppStorage("firesix.lastGameReminderDay") private var lastGameReminderDay = ""
     @AppStorage("firesix.firstGameOpenAcceptedAt") private var firstGameOpenAcceptedAt = ""
     @State private var showGameReminder = false
     @State private var showGameLaunchError = false
@@ -25,16 +24,6 @@ struct ThreeOneOSFiveApp: App {
         log("app: 3105 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
-    private func currentLocalCalendarDay() -> String {
-        let components = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-        return String(
-            format: "%04d-%02d-%02d",
-            components.year ?? 0,
-            components.month ?? 0,
-            components.day ?? 0
-        )
-    }
-
     private func presentGameReminderIfDue() {
         guard licenseManager.isLicensed, !showOnboarding, !showGameReminder else { return }
         guard firstGameOpenAcceptedAt.isEmpty else { return }
@@ -42,7 +31,6 @@ struct ThreeOneOSFiveApp: App {
     }
 
     private func openGameAfterReminder() {
-        lastGameReminderDay = currentLocalCalendarDay()
         showGameReminder = false
 
         let gameSchemes = ["freefire://", "freefireth://"]
