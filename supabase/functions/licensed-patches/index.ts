@@ -41,7 +41,7 @@ Deno.serve(async (request: Request) => {
       return reply(403, { error: state?.status || "invalid_license" });
     }
 
-    const manifestFields = "package_id,filename,schema_version,key_fingerprint,revision,content_sha256,file_size,created_at,updated_at";
+    const manifestFields = "package_id,filename,schema_version,key_fingerprint,revision,content_sha256,file_size,created_at,updated_at,category_id";
     const fields = packageID
       ? manifestFields + ",package_data_base64,content_key_base64"
       : manifestFields;
@@ -86,7 +86,14 @@ Deno.serve(async (request: Request) => {
         !acknowledgedIDs.has(row.package_id.toLowerCase())
       );
     }
-    return reply(200, { packages, revoked_packages: revokedPackages });
+    const categoriesResponse = await fetch(
+      url + "/rest/v1/firesix_patch_categories?select=id,name,icon,display_order,is_active&is_active=eq.true&order=display_order.asc,name.asc",
+      { headers: { apikey: service, authorization: "Bearer " + service } },
+    );
+    if (!categoriesResponse.ok) return reply(503, { error: "unavailable" });
+    const categories = await categoriesResponse.json();
+    if (!Array.isArray(categories)) return reply(503, { error: "unavailable" });
+    return reply(200, { packages, revoked_packages: revokedPackages, categories });
   } catch {
     return reply(503, { error: "unavailable" });
   }
