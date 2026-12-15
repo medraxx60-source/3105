@@ -86,22 +86,20 @@ struct PatchProjectsView: View {
 
     private var inlineNotice: some View {
         VStack(alignment: .leading, spacing: 5) {
-            if hasAppliedPatch {
-                HStack(alignment: .center, spacing: 9) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Color.red)
-                        .frame(width: 25, height: 25)
-                        .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
-                    Text("Depois de entrar no jogo, volte ao FireSiX e toque em “Restaurar originais” quando terminar. Não deixe o patch aplicado ao sair do jogo.")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color.red)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .accessibilityElement(children: .combine)
+            HStack(alignment: .center, spacing: 9) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color.red)
+                    .frame(width: 25, height: 25)
+                    .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
+                Text("Não se esqueça de clicar em ‘Restaure originals’ após entrar no Lobby. Caso contrário, poderá levar ban.")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.red)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
+            .accessibilityElement(children: .combine)
 
             if let syncMessage = syncStatusMessage {
                 HStack(alignment: .center, spacing: 8) {
@@ -124,7 +122,7 @@ struct PatchProjectsView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 66, maxHeight: 66, alignment: .center)
+        .frame(maxWidth: .infinity, minHeight: 58, maxHeight: 58, alignment: .center)
         .accessibilityElement(children: .contain)
     }
 
@@ -143,7 +141,7 @@ struct PatchProjectsView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 14) {
+            VStack(spacing: 7) {
                 HStack {
                     Button {
                         store.syncLicensedPackages(force: true)
