@@ -356,41 +356,48 @@ struct FireSiXBannerCarousel: View {
     @State private var selectedIndex = 0
 
     var body: some View {
-        Group {
-            if !bannerStore.banners.isEmpty {
-                VStack(spacing: 9) {
-                    TabView(selection: $selectedIndex) {
-                        ForEach(Array(bannerStore.banners.enumerated()), id: \.element.id) { index, banner in
-                            FireSiXBannerCard(banner: banner)
-                                .tag(index)
-                        }
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
+        VStack(spacing: 9) {
+            if bannerStore.banners.isEmpty {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color(uiColor: .secondarySystemBackground))
                     .frame(height: 158)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-
-                    if bannerStore.banners.count > 1 {
-                        HStack(spacing: 6) {
-                            ForEach(bannerStore.banners.indices, id: \.self) { index in
-                                Capsule()
-                                    .fill(index == selectedIndex ? AppTheme.accent : Color.secondary.opacity(0.28))
-                                    .frame(width: index == selectedIndex ? 18 : 6, height: 6)
-                            }
-                        }
-                        .accessibilityHidden(true)
+                    .overlay {
+                        ProgressView()
+                            .tint(AppTheme.accent)
+                    }
+                    .accessibilityLabel("Banner loading")
+            } else {
+                TabView(selection: $selectedIndex) {
+                    ForEach(Array(bannerStore.banners.enumerated()), id: \.element.id) { index, banner in
+                        FireSiXBannerCard(banner: banner)
+                            .tag(index)
                     }
                 }
-                .task(id: bannerStore.banners.map(\.id)) {
-                    selectedIndex = 0
-                    guard bannerStore.banners.count > 1 else { return }
-                    while !Task.isCancelled {
-                        try? await Task.sleep(nanoseconds: 5_000_000_000)
-                        guard !Task.isCancelled else { return }
-                        let next = (selectedIndex + 1) % bannerStore.banners.count
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) {
-                            selectedIndex = next
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .frame(height: 158)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                if bannerStore.banners.count > 1 {
+                    HStack(spacing: 6) {
+                        ForEach(bannerStore.banners.indices, id: \.self) { index in
+                            Capsule()
+                                .fill(index == selectedIndex ? AppTheme.accent : Color.secondary.opacity(0.28))
+                                .frame(width: index == selectedIndex ? 18 : 6, height: 6)
                         }
                     }
+                    .accessibilityHidden(true)
+                }
+            }
+        }
+        .task(id: bannerStore.banners.map(\.id)) {
+            selectedIndex = 0
+            guard bannerStore.banners.count > 1 else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard !Task.isCancelled else { return }
+                let next = (selectedIndex + 1) % bannerStore.banners.count
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) {
+                    selectedIndex = next
                 }
             }
         }
