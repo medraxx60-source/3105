@@ -1048,6 +1048,7 @@ struct LicensedPatchDeliveryRecord: Decodable {
     let revision: Int?
     let content_sha256: String?
     let file_size: Int64?
+    let category_id: String?
     let package_data_base64: String?
     let content_key_base64: String?
 }
@@ -1056,6 +1057,7 @@ private struct LicensedPatchDeliveryResponse: Decodable {
     let packages: [LicensedPatchDeliveryRecord]
     let revoked_package_ids: [String]?
     let revoked_packages: [LicensedRevocationRecord]?
+    let categories: [LicensedPatchCategory]?
 }
 
 private enum LicensedPackageDeliveryClient {
