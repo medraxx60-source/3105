@@ -105,7 +105,7 @@ struct PatchProjectsView: View {
                     .frame(width: 25, height: 25)
                     .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
                 Text("Não se esqueça de clicar em “Restaurar arquivos” após estar no Lobby. Caso contrário, sua conta poderá ser banida.")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(Color.red)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
