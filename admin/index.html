@@ -614,6 +614,7 @@ el('patch-category-cancel').onclick=resetPatchCategoryForm;
 el('patch-category-refresh').onclick=()=>action(el('patch-category-refresh'),loadPatchCategories);
 async function showFilesPage(page){
   fileOffset=page;
+  await loadPatchCategories();
   const data=await api('admin-list-patches',{offset:page});
   if(!data||!Array.isArray(data.rows)||typeof data.has_more!=='boolean')throw Error('A resposta da listagem de arquivos veio em formato inesperado.');
   const container=el('file-rows');container.replaceChildren();
