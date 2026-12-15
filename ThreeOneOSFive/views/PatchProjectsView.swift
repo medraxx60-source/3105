@@ -217,7 +217,9 @@ struct PatchProjectsView: View {
                             }
                         } header: {
                             HStack {
-                                Text("FILES .3105")
+                                Text(selectedCategoryID.flatMap { id in
+                                    store.categories.first(where: { $0.id == id })?.name
+                                } ?? "Todos os arquivos")
                                     .font(.subheadline.weight(.semibold))
                                 Spacer()
                                 Text("\(filteredItems.count)")
