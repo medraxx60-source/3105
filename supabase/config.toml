@@ -30,3 +30,7 @@ verify_jwt = false
 # validated in the handler. It does not expose database or license data.
 [functions.report-firesix-banner-diagnostic]
 verify_jwt = false
+
+# Admin display-name editor validates the authenticated admin role in the handler.
+[functions.admin-set-patch-display-name]
+verify_jwt = true
