@@ -311,6 +311,7 @@ body:has(#login:not([hidden]))>#login .login-brand{width:min(210px,72%);margin:0
 </div>
 <div id="view-files" hidden>
 <div class="view-heading"><button type="button" class="back-dashboard">← Painel</button><span class="screen-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/></svg></span><h2>Arquivos</h2></div>
+<section id="patch-category-management"><h2>Categorias dos patches</h2><p>Crie, edite, ordene e ative categorias. Desativar não remove os pacotes.</p><form id="patch-category-form"><input name="id" type="hidden"><label>Nome <input name="name" maxlength="48" required></label><label>Ícone SF Symbol <input name="icon" maxlength="48" value="folder" required></label><label>Ordem <input name="display_order" type="number" step="1" value="0"></label><label><input name="is_active" type="checkbox" checked> Categoria ativa</label><button type="submit">Salvar categoria</button><button id="patch-category-cancel" type="button" hidden>Cancelar edição</button></form><div id="patch-category-rows" aria-live="polite"></div><button id="patch-category-refresh" type="button">Atualizar categorias</button></section>
 <section id="file-management"><h2>Arquivos .3105 enviados</h2><p>Confira os pacotes enviados, seus status e informações de identificação.</p><button id="refresh-files" type="button">Atualizar lista</button><div id="file-rows" aria-live="polite"></div><button id="file-previous" type="button" hidden>Anterior</button><button id="file-next" type="button" hidden>Próxima</button></section>
 <form id="upload-package"><h2>Adicionar arquivo .3105</h2><p>Primeiro analise o pacote. A análise verifica o formato, a versão, a chave, a descriptografia, a estrutura do projeto e os hashes. A senha não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Senha do pacote (somente se ele for protegido) <input name="password" type="password" autocomplete="off"></label><button id="analyze-package" type="button">Analisar arquivo</button><section id="package-analysis" hidden aria-live="polite"><h3>Resultado da análise</h3><div id="package-analysis-details"></div></section><button id="publish-package" type="submit" disabled>Publicar para licenças válidas</button></form><p id="upload-status" role="status" aria-live="polite"></p>
 </div>
@@ -587,6 +588,30 @@ async function showPage(page){
 
   }
 }
+let patchCategories=[];
+async function patchCategoryCall(data){
+ const response=await authorizedFetch('/functions/v1/admin-manage-patch-categories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const result=await response.json().catch(()=>null);
+ if(!response.ok)throw Error(result?.error==='forbidden'?'Acesso administrativo necessário.':'Falha ao gerenciar categorias (HTTP '+response.status+').');
+ return result;
+}
+function resetPatchCategoryForm(){
+ const form=el('patch-category-form');form.reset();form.elements.id.value='';form.elements.icon.value='folder';form.elements.display_order.value='0';form.elements.is_active.checked=true;el('patch-category-cancel').hidden=true;
+}
+async function loadPatchCategories(){
+ const result=await patchCategoryCall({action:'list'});patchCategories=Array.isArray(result.categories)?result.categories:[];
+ const host=el('patch-category-rows');host.replaceChildren();
+ if(!patchCategories.length)line(host,'Nenhuma categoria cadastrada.');
+ for(const category of patchCategories){
+  const row=document.createElement('article');host.append(row);
+  line(row,category.name+' · '+category.icon+' · ordem '+category.display_order+' · '+(category.is_active?'Ativa':'Inativa'),'strong');
+  button(row,'Editar',()=>{const form=el('patch-category-form');form.elements.id.value=category.id;form.elements.name.value=category.name;form.elements.icon.value=category.icon;form.elements.display_order.value=category.display_order;form.elements.is_active.checked=category.is_active;el('patch-category-cancel').hidden=false;form.scrollIntoView({behavior:'smooth',block:'center'});});
+  button(row,category.is_active?'Desativar':'Ativar',async()=>{await patchCategoryCall({action:'save',id:category.id,name:category.name,icon:category.icon,display_order:category.display_order,is_active:!category.is_active});await loadPatchCategories();await showFilesPage(fileOffset);status('Categoria atualizada.');});
+ }
+}
+el('patch-category-form').onsubmit=e=>action(e.submitter,async()=>{e.preventDefault();const f=e.currentTarget;await patchCategoryCall({action:'save',id:f.elements.id.value||undefined,name:f.elements.name.value,icon:f.elements.icon.value,display_order:Number(f.elements.display_order.value),is_active:f.elements.is_active.checked});resetPatchCategoryForm();await loadPatchCategories();await showFilesPage(fileOffset);status('Categoria salva.');});
+el('patch-category-cancel').onclick=resetPatchCategoryForm;
+el('patch-category-refresh').onclick=()=>action(el('patch-category-refresh'),loadPatchCategories);
 async function showFilesPage(page){
   fileOffset=page;
   const data=await api('admin-list-patches',{offset:page});
@@ -605,6 +630,13 @@ async function showFilesPage(page){
     line(card,'Última atualização: '+date(row.updated_at||row.created_at));
     line(card,'Data de envio: '+date(row.created_at));
     line(card,'Fingerprint: '+String(row.key_fingerprint||'—'),'small');
+    const categoryLabel=document.createElement('label');categoryLabel.textContent='Categoria ';
+    const categorySelect=document.createElement('select');categorySelect.setAttribute('aria-label','Categoria do pacote '+row.filename);
+    const noCategory=document.createElement('option');noCategory.value='';noCategory.textContent='Sem categoria';categorySelect.append(noCategory);
+    for(const category of patchCategories.filter(item=>item.is_active)){const option=document.createElement('option');option.value=category.id;option.textContent=category.name;categorySelect.append(option);}
+    categorySelect.value=row.category_id||'';
+    categorySelect.onchange=()=>action(categorySelect,async()=>{await patchCategoryCall({action:'assign',package_id:row.package_id,category_id:categorySelect.value||null});status('Categoria do pacote atualizada.');});
+    categoryLabel.append(categorySelect);card.append(categoryLabel);
     button(card,row.is_active?'Desativar':'Ativar',async()=>{
       if(!window.confirm((row.is_active?'Desativar':'Ativar')+' o pacote '+row.filename+'?'))return;
       await api('admin-set-patch-status',{package_id:row.package_id,is_active:!row.is_active});
