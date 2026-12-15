@@ -369,6 +369,8 @@ async function validateSessionOnReturn(){
   try{
     await refreshAdminSession();
     adminRole=await fetchAdminRole();
+    const displayNameField=el('upload-package').elements.display_name;
+    if(displayNameField)displayNameField.closest('label').hidden=adminRole!=='superadmin';
     if(!adminRole){reset();status('Esta conta não está autorizada a acessar o painel administrativo.');}
   }catch(error){
     if(!el('panel').hidden)status(error.message||'Não foi possível validar a sessão. Tente novamente.');
