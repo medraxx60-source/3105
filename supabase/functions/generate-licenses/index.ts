@@ -1,7 +1,7 @@
 const headers = {
   'Cache-Control': 'no-store, max-age=0',
   'Pragma': 'no-cache',
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': 'https://3105.pages.dev',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
