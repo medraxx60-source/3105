@@ -623,11 +623,11 @@ async function showFilesPage(page){
   if(!data.rows.length)line(container,'Nenhum pacote publicado ainda.');
   for(const row of data.rows){
     const card=document.createElement('article');container.append(card);
-    line(card,row.display_name||String(row.filename||'Arquivo sem nome').replace(/\\.3105$/i,''),'h3');
+    line(card,row.display_name||String(row.filename||'Arquivo sem nome').replace(/\.3105$/i,''),'h3');
     line(card,'Arquivo técnico: '+(row.filename||'—'),'small');
     if(adminRole==='superadmin'){
       const nameLabel=document.createElement('label');nameLabel.textContent='Nome exibido no aplicativo ';
-      const nameInput=document.createElement('input');nameInput.type='text';nameInput.maxLength=64;nameInput.value=row.display_name||String(row.filename||'').replace(/\\.3105$/i,'');nameInput.setAttribute('aria-label','Nome exibido no aplicativo para '+row.filename);
+      const nameInput=document.createElement('input');nameInput.type='text';nameInput.maxLength=64;nameInput.value=row.display_name||String(row.filename||'').replace(/\.3105$/i,'');nameInput.setAttribute('aria-label','Nome exibido no aplicativo para '+row.filename);
       nameLabel.append(nameInput);card.append(nameLabel);
       button(card,'Salvar nome',async()=>{
         await api('admin-set-patch-display-name',{package_id:row.package_id,display_name:nameInput.value});
