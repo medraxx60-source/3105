@@ -61,6 +61,7 @@ final class PatchProjectStore: ObservableObject {
     @Published var unlockErrorKey: String?
     @Published private(set) var licensedPackageFailures: [String: String] = [:]
     @Published private(set) var licensedPackageFilenames: [String: String] = [:]
+    @Published private(set) var licensedPackageDisplayNames: [String: String] = [:]
     @Published private(set) var lastLicensedSyncAttemptAt: Date?
     @Published private(set) var lastLicensedSyncSucceededAt: Date?
     @Published private(set) var lastLicensedSyncError: String?
@@ -980,6 +981,25 @@ final class PatchProjectStore: ObservableObject {
             records.map { ($0.package_id, $0.filename ?? $0.package_id + ".3105") },
             uniquingKeysWith: { first, _ in first }
         )
+        licensedPackageDisplayNames = Dictionary(
+            records.compactMap { record in
+                guard let name = record.display_name?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !name.isEmpty else { return nil }
+                return (record.package_id.lowercased(), name)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    func displayName(for item: PatchLibraryItem) -> String {
+        if let custom = licensedPackageDisplayNames[item.id.uuidString.lowercased()] {
+            return custom
+        }
+        let raw = item.originalFilename ?? item.packageURL.lastPathComponent
+        if raw.lowercased().hasSuffix(".3105") {
+            return String(raw.dropLast(5))
+        }
+        return raw
     }
 
     private func recordLicensedCategories(_ records: [LicensedPatchCategory]) {
@@ -1049,6 +1069,7 @@ struct LicensedPatchDeliveryRecord: Decodable {
     let content_sha256: String?
     let file_size: Int64?
     let category_id: String?
+    let display_name: String?
     let package_data_base64: String?
     let content_key_base64: String?
 }
