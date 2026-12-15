@@ -35,7 +35,7 @@ struct PatchProjectsView: View {
     @State private var pendingPackageToggle: PendingPackageToggle?
     @State private var applyingPackageToggle: PendingPackageToggle?
     @State private var selectedPackageID: UUID?
-    @State private var selectedCategory: InstalledContentCategory = .all
+    @State private var selectedCategoryID: UUID? = nil
     @State private var lastForegroundSyncTriggerAt: Date?
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
@@ -51,10 +51,8 @@ struct PatchProjectsView: View {
     }
 
     private var filteredItems: [PatchLibraryItem] {
-        switch selectedCategory {
-        case .all, .patches:
-            return store.items
-        }
+        guard let selectedCategoryID else { return store.items }
+        return store.items.filter { store.categoryID(for: $0) == selectedCategoryID }
     }
 
     private var hasLocalContent: Bool { !filteredItems.isEmpty }
@@ -437,35 +435,32 @@ struct PatchProjectsView: View {
     }
 
     private var installedCategoryPicker: some View {
-        HStack(spacing: 8) {
-            ForEach(InstalledContentCategory.allCases) { category in
-                Button {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        selectedCategory = category
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: category.symbol)
-                            .font(.caption.weight(.semibold))
-                        Text(category.title)
-                            .font(.caption.weight(.semibold))
-                    }
-                    .foregroundStyle(selectedCategory == category ? Color.black : AppTheme.mutedText)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(
-                        selectedCategory == category ? AppTheme.accent : AppTheme.cardBackground,
-                        in: Capsule()
-                    )
-                    .overlay {
-                        Capsule().stroke(AppTheme.accent.opacity(selectedCategory == category ? 0 : 0.24), lineWidth: 1)
-                    }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                categoryChip(title: "Todos", symbol: "square.grid.2x2", id: nil)
+                ForEach(store.categories) { category in
+                    categoryChip(title: category.name, symbol: category.icon, id: category.id)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selectedCategory == category ? .isSelected : [])
             }
-            Spacer(minLength: 0)
         }
+    }
+
+    private func categoryChip(title: String, symbol: String, id: UUID?) -> some View {
+        let selected = selectedCategoryID == id
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) { selectedCategoryID = id }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.caption.weight(.semibold))
+                Text(title).font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(selected ? Color.black : AppTheme.mutedText)
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .background(selected ? AppTheme.accent : AppTheme.cardBackground, in: Capsule())
+            .overlay { Capsule().stroke(AppTheme.accent.opacity(selected ? 0 : 0.24), lineWidth: 1) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func consumeExternalImport() {
