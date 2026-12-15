@@ -17,3 +17,16 @@ verify_jwt = true
 
 [functions.manage-license]
 verify_jwt = true
+
+# Mobile endpoints authenticate the license and device inside the handler.
+# They intentionally do not require a Supabase user JWT.
+[functions.check-license]
+verify_jwt = false
+
+[functions.report-patch-sync-failure]
+verify_jwt = false
+
+# The diagnostic endpoint is public telemetry; payload size and stage are
+# validated in the handler. It does not expose database or license data.
+[functions.report-firesix-banner-diagnostic]
+verify_jwt = false
