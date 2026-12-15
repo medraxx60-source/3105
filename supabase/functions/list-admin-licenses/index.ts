@@ -1,4 +1,4 @@
-const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'};
+const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':'https://3105.pages.dev','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const reply=(status:number,data:unknown)=>Response.json(data,{status,headers});
 async function currentAdminRole(url: string, anon: string, authorization: string): Promise<"admin" | "superadmin" | null> {
   const response = await fetch(url + "/rest/v1/rpc/current_admin_role", {
