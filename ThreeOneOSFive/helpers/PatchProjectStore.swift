@@ -754,6 +754,7 @@ final class PatchProjectStore: ObservableObject {
             deviceToken: deviceToken,
             packageID: packageID.uuidString
         )
+        clearLicensedPackageFailure(packageID.uuidString)
     }
 
     private nonisolated static func persistImportedPackage(
@@ -872,6 +873,7 @@ final class PatchProjectStore: ObservableObject {
             showSyncNotice("sync.notice_stale", warning: true, persistent: true)
             scheduleLicensedSyncRetry()
         }
+        isBusy = false
         isSyncing = false
     }
 
