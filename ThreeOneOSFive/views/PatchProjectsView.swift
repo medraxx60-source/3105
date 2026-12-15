@@ -115,7 +115,7 @@ struct PatchProjectsView: View {
                 .foregroundStyle(Color.red)
                 .frame(width: 25, height: 25)
                 .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
-            Text("Não se esqueça de clicar em ‘Restaure originals’ após entrar no Lobby. Caso contrário, poderá levar ban.")
+            Text("Não se esqueça de clicar em ‘Restore Originals’ após entrar no Lobby. Caso contrário, poderá levar ban.")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(Color.red)
                 .lineLimit(2)
@@ -192,11 +192,13 @@ struct PatchProjectsView: View {
                     .accessibilityElement(children: .combine)
                 }
 
-                syncStatusNotice
-                    .padding(.horizontal, 20)
-
                 FireSiXBannerCarousel()
                     .padding(.horizontal, 18)
+                    .overlay(alignment: .top) {
+                        syncStatusNotice
+                            .padding(.horizontal, 20)
+                            .padding(.top, 2)
+                    }
 
                 inlineNotice
                     .padding(.horizontal, 20)
