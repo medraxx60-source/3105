@@ -360,7 +360,7 @@ struct FireSiXBannerCarousel: View {
             if bannerStore.banners.isEmpty {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Color(uiColor: .secondarySystemBackground))
-                    .frame(height: 158)
+                    .aspectRatio(3.2, contentMode: .fit)
                     .overlay {
                         ProgressView()
                             .tint(AppTheme.accent)
@@ -374,7 +374,7 @@ struct FireSiXBannerCarousel: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 158)
+                .aspectRatio(3.2, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                 if bannerStore.banners.count > 1 {
@@ -415,7 +415,7 @@ private struct FireSiXBannerCard: View {
             if let image = imageLoader.image {
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFill()
+                    .scaledToFit()
             } else {
                 ProgressView()
                     .tint(.white)
