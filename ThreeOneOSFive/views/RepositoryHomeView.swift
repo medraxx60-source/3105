@@ -48,7 +48,6 @@ struct RepositoryHomeView: View {
             }
             .onAppear {
                 store.refreshAllIfNeeded()
-                bannerStore.refresh()
                 if feed.isEmpty {
                     rebuildFeed()
                 }
