@@ -84,46 +84,46 @@ struct PatchProjectsView: View {
         }
     }
 
-    private var inlineNotice: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .center, spacing: 9) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.red)
-                    .frame(width: 25, height: 25)
-                    .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
-                Text("Não se esqueça de clicar em ‘Restaure originals’ após entrar no Lobby. Caso contrário, poderá levar ban.")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color.red)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .accessibilityElement(children: .combine)
-
+    private var syncStatusNotice: some View {
+        Group {
             if let syncMessage = syncStatusMessage {
-                HStack(alignment: .center, spacing: 8) {
+                HStack(alignment: .center, spacing: 6) {
                     Image(systemName: store.isSyncing ? "arrow.triangle.2.circlepath" : (store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"))
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(store.isSyncing ? AppTheme.accent : (store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? .red : .green))
-                        .frame(width: 18, height: 18)
                     Text(syncMessage)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(0.75)
                     if store.isSyncing {
                         ProgressView()
                             .controlSize(.mini)
                             .tint(AppTheme.accent)
                     }
-                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityElement(children: .combine)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 58, maxHeight: 58, alignment: .center)
-        .accessibilityElement(children: .contain)
+    }
+
+    private var inlineNotice: some View {
+        HStack(alignment: .center, spacing: 9) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Color.red)
+                .frame(width: 25, height: 25)
+                .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
+            Text("Não se esqueça de clicar em ‘Restaure originals’ após entrar no Lobby. Caso contrário, poderá levar ban.")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color.red)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, minHeight: 34, alignment: .center)
+        .accessibilityElement(children: .combine)
     }
 
     init(
@@ -191,6 +191,9 @@ struct PatchProjectsView: View {
                     .padding(.horizontal, 18)
                     .accessibilityElement(children: .combine)
                 }
+
+                syncStatusNotice
+                    .padding(.horizontal, 20)
 
                 FireSiXBannerCarousel()
                     .padding(.horizontal, 18)
