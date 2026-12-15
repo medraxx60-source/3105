@@ -2,7 +2,15 @@ import Foundation
 import CryptoKit
 import Network
 
-struct LicensedPatchCategory: Decodable, Identifiable, Equatable {\n    let id: UUID\n    let name: String\n    let icon: String\n    let display_order: Int\n    let is_active: Bool\n}\n\nstruct LicensedRevocationRecord: Decodable {
+struct LicensedPatchCategory: Codable, Identifiable, Equatable {
+    let id: UUID
+    let name: String
+    let icon: String
+    let display_order: Int
+    let is_active: Bool
+}
+
+struct LicensedRevocationRecord: Decodable {
     let package_id: String
     let reason: String
 }
@@ -34,7 +42,9 @@ struct PatchRestoreConfirmation {
 
 @MainActor
 final class PatchProjectStore: ObservableObject {
-    @Published private(set) var items: [PatchLibraryItem] = []\n    @Published private(set) var categories: [LicensedPatchCategory] = []\n    @Published private(set) var packageCategoryIDs: [UUID: UUID] = [:]
+    @Published private(set) var items: [PatchLibraryItem] = []
+    @Published private(set) var categories: [LicensedPatchCategory] = []
+    @Published private(set) var packageCategoryIDs: [UUID: UUID] = [:]
     @Published private(set) var isBusy = false {
         didSet {
             if !isBusy { processPendingLicensedSyncIfPossible() }
@@ -232,7 +242,8 @@ final class PatchProjectStore: ObservableObject {
                     deviceToken: deviceToken
                 )
 
-                await self?.recordLicensedCatalog(delivery.packages)\n                await self?.recordLicensedCategories(delivery.categories ?? [])
+                await self?.recordLicensedCatalog(delivery.packages)
+                await self?.recordLicensedCategories(delivery.categories ?? [])
                 // Persist revocations before attempting cleanup. Also resume removals
                 // left pending by an earlier synchronization attempt.
                 var revokedIDs = Set<UUID>()
@@ -902,14 +913,41 @@ final class PatchProjectStore: ObservableObject {
         let key = reason == "disabled" ? "sync.notice_disabled" : "sync.notice_removed"
         showSyncNotice(key, warning: true, persistent: false)
     }
-    private func recordLicensedCatalog(_ records: [LicensedPatchDeliveryRecord]) {\n        var mapping = packageCategoryIDs\n        for record in records {\n            guard let packageID = UUID(uuidString: record.package_id) else { continue }\n            if let raw = record.category_id, let categoryID = UUID(uuidString: raw) { mapping[packageID] = categoryID }\n            else { mapping.removeValue(forKey: packageID) }\n        }\n        packageCategoryIDs = mapping\n        if let data = try? JSONEncoder().encode(mapping.map { [\"package_id\": $0.key.uuidString, \"category_id\": $0.value.uuidString] }) { UserDefaults.standard.set(data, forKey: \"FireSiX.packageCategoryIDs\") }
+    private func recordLicensedCatalog(_ records: [LicensedPatchDeliveryRecord]) {
+        var mapping = packageCategoryIDs
+        for record in records {
+            guard let packageID = UUID(uuidString: record.package_id) else { continue }
+            if let raw = record.category_id, let categoryID = UUID(uuidString: raw) { mapping[packageID] = categoryID }
+            else { mapping.removeValue(forKey: packageID) }
+        }
+        packageCategoryIDs = mapping
+        if let data = try? JSONEncoder().encode(mapping.map { [\"package_id\": $0.key.uuidString, \"category_id\": $0.value.uuidString] }) { UserDefaults.standard.set(data, forKey: \"FireSiX.packageCategoryIDs\") }
         licensedPackageFilenames = Dictionary(
             records.map { ($0.package_id, $0.filename ?? $0.package_id + ".3105") },
             uniquingKeysWith: { first, _ in first }
         )
     }
 
-    private func recordLicensedCategories(_ records: [LicensedPatchCategory]) {\n        let active = records.filter(\\.is_active).sorted { $0.display_order == $1.display_order ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : $0.display_order < $1.display_order }\n        guard !active.isEmpty else { return }\n        categories = active\n        if let data = try? JSONEncoder().encode(active) { UserDefaults.standard.set(data, forKey: \"FireSiX.patchCategories\") }\n    }\n\n    private static func loadCachedCategories() -> [LicensedPatchCategory] {\n        guard let data = UserDefaults.standard.data(forKey: \"FireSiX.patchCategories\"), let values = try? JSONDecoder().decode([LicensedPatchCategory].self, from: data), !values.isEmpty else { return [LicensedPatchCategory(id: UUID(uuidString: \"9e9086e1-4539-49ed-a88d-df7c9fc477a0\")!, name: \"Patches\", icon: \"folder\", display_order: 0, is_active: true)] }\n        return values\n    }\n\n    private static func loadCachedPackageCategories() -> [UUID: UUID] {\n        guard let data = UserDefaults.standard.data(forKey: \"FireSiX.packageCategoryIDs\"), let rows = try? JSONDecoder().decode([[String: String]].self, from: data) else { return [:] }\n        return Dictionary(rows.compactMap { row -> (UUID, UUID)? in guard let p = row[\"package_id\"].flatMap(UUID.init(uuidString:)), let c = row[\"category_id\"].flatMap(UUID.init(uuidString:)) else { return nil }; return (p,c) }, uniquingKeysWith: { _, new in new })\n    }\n\n    func categoryID(for item: PatchLibraryItem) -> UUID? { packageCategoryIDs[item.id] }\n\n    private func recordLicensedPackageFailure(_ id: String, message: String) {
+    private func recordLicensedCategories(_ records: [LicensedPatchCategory]) {
+        let active = records.filter(\\.is_active).sorted { $0.display_order == $1.display_order ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : $0.display_order < $1.display_order }
+        guard !active.isEmpty else { return }
+        categories = active
+        if let data = try? JSONEncoder().encode(active) { UserDefaults.standard.set(data, forKey: \"FireSiX.patchCategories\") }
+    }
+
+    private static func loadCachedCategories() -> [LicensedPatchCategory] {
+        guard let data = UserDefaults.standard.data(forKey: \"FireSiX.patchCategories\"), let values = try? JSONDecoder().decode([LicensedPatchCategory].self, from: data), !values.isEmpty else { return [LicensedPatchCategory(id: UUID(uuidString: \"9e9086e1-4539-49ed-a88d-df7c9fc477a0\")!, name: \"Patches\", icon: \"folder\", display_order: 0, is_active: true)] }
+        return values
+    }
+
+    private static func loadCachedPackageCategories() -> [UUID: UUID] {
+        guard let data = UserDefaults.standard.data(forKey: \"FireSiX.packageCategoryIDs\"), let rows = try? JSONDecoder().decode([[String: String]].self, from: data) else { return [:] }
+        return Dictionary(rows.compactMap { row -> (UUID, UUID)? in guard let p = row[\"package_id\"].flatMap(UUID.init(uuidString:)), let c = row[\"category_id\"].flatMap(UUID.init(uuidString:)) else { return nil }; return (p,c) }, uniquingKeysWith: { _, new in new })
+    }
+
+    func categoryID(for item: PatchLibraryItem) -> UUID? { packageCategoryIDs[item.id] }
+
+    private func recordLicensedPackageFailure(_ id: String, message: String) {
         licensedPackageFailures[id] = message
         showSyncNotice("sync.notice_stale", warning: true, persistent: true)
     }
