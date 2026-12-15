@@ -79,6 +79,8 @@ final class PatchProjectStore: ObservableObject {
     private var hasPendingForcedLicensedSync = false
     private var lastLicensedSyncAt: Date? = UserDefaults.standard.object(forKey: "FireSiX.lastLicensedSyncAt") as? Date
     private var realtimeDebounceTask: Task<Void, Never>?
+    private var licensedSyncRetryTask: Task<Void, Never>?
+    private var licensedSyncRetryAttempt = 0
     private let licensedSyncInterval: TimeInterval = 6 * 60 * 60
     private let networkMonitor = NWPathMonitor()
     private let networkMonitorQueue = DispatchQueue(label: "FireSiX.NetworkMonitor")
@@ -232,6 +234,8 @@ final class PatchProjectStore: ObservableObject {
            Date().timeIntervalSince(lastLicensedSyncAt) < licensedSyncInterval {
             return
         }
+        licensedSyncRetryTask?.cancel()
+        licensedSyncRetryTask = nil
         isSyncing = true
 
         Task.detached(priority: .utility) { [weak self] in
@@ -309,6 +313,11 @@ final class PatchProjectStore: ObservableObject {
                               let contentKey = Data(base64Encoded: contentKeyValue) else {
                             throw PatchPackageError.remoteImportFailed
                         }
+                        try Self.validateDownloadedPackage(
+                            data: packageData,
+                            expectedHash: listed.content_sha256,
+                            expectedSize: listed.file_size
+                        )
                         let summary = try PatchPackageCodec.inspect(packageData)
                         let fingerprint = summary.keyFingerprint
                             .map { String(format: "%02x", $0) }
@@ -807,6 +816,36 @@ final class PatchProjectStore: ObservableObject {
         unlockErrorKey = nil
     }
 
+    private nonisolated static func validateDownloadedPackage(
+        data: Data,
+        expectedHash: String?,
+        expectedSize: Int64?
+    ) throws {
+        guard let expectedHash = expectedHash?.lowercased(),
+              expectedHash.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
+            throw PatchPackageError.invalidPasswordOrCorruptedPackage
+        }
+        let actualHash = SHA256.hash(data: data)
+            .map { String(format: "%02x", $0) }.joined()
+        guard actualHash == expectedHash,
+              expectedSize == nil || expectedSize == Int64(data.count) else {
+            throw PatchPackageError.invalidPasswordOrCorruptedPackage
+        }
+    }
+
+    private func scheduleLicensedSyncRetry() {
+        guard licensedSyncRetryTask == nil else { return }
+        let delays: [UInt64] = [30, 120, 300, 900]
+        let delay = delays[min(licensedSyncRetryAttempt, delays.count - 1)]
+        licensedSyncRetryAttempt = min(licensedSyncRetryAttempt + 1, delays.count - 1)
+        licensedSyncRetryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.licensedSyncRetryTask = nil
+            self?.syncLicensedPackages(force: true)
+        }
+    }
+
     private func finishLicensedPackageSync(catalogSucceeded: Bool) {
         items = PatchProjectLibrary.load()
         let now = Date()
@@ -816,14 +855,22 @@ final class PatchProjectStore: ObservableObject {
             UserDefaults.standard.set(now, forKey: "FireSiX.lastLicensedSyncAt")
             lastLicensedSyncSucceededAt = now
             lastLicensedSyncError = licensedPackageFailures.isEmpty ? nil : "package_failures"
-            if licensedPackageFailures.isEmpty && syncNoticeKey == "sync.notice_stale" {
-                syncNoticeTask?.cancel()
-                syncNoticeKey = nil
-                syncNoticeIsWarning = false
+            if licensedPackageFailures.isEmpty {
+                licensedSyncRetryTask?.cancel()
+                licensedSyncRetryTask = nil
+                licensedSyncRetryAttempt = 0
+                if syncNoticeKey == "sync.notice_stale" {
+                    syncNoticeTask?.cancel()
+                    syncNoticeKey = nil
+                    syncNoticeIsWarning = false
+                }
+            } else {
+                scheduleLicensedSyncRetry()
             }
         } else {
             lastLicensedSyncError = "catalog_unavailable"
             showSyncNotice("sync.notice_stale", warning: true, persistent: true)
+            scheduleLicensedSyncRetry()
         }
         isSyncing = false
     }
@@ -854,6 +901,11 @@ final class PatchProjectStore: ObservableObject {
                       let contentKey = Data(base64Encoded: contentKeyValue) else {
                     throw PatchPackageError.remoteImportFailed
                 }
+                try Self.validateDownloadedPackage(
+                    data: packageData,
+                    expectedHash: delivered.content_sha256,
+                    expectedSize: delivered.file_size
+                )
                 let summary = try PatchPackageCodec.inspect(packageData)
                 let fingerprint = summary.keyFingerprint.map { String(format: "%02x", $0) }.joined()
                 guard summary.packageID == packageID,
