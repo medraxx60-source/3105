@@ -42,7 +42,9 @@ struct ContentView: View {
     }
 
     var body: some View {
-        compactLayout
+        Group {
+            sectionContent(.installed)
+        }
         .tint(AppTheme.accent)
         .preferredColorScheme(.dark)
         .imageScale(.small)
