@@ -17,12 +17,12 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") {
     return Response.json({ error: "method_not_allowed" }, { status: 405 });
   }
-  const declaredLength = Number(request.headers.get("content-length") ?? "0");
-  if (declaredLength > 2048) {
-    return Response.json({ error: "payload_too_large" }, { status: 413 });
-  }
   try {
-    const body = await request.json();
+    const text = await request.text();
+    if (text.length > 2048) {
+      return Response.json({ error: "payload_too_large" }, { status: 413 });
+    }
+    const body = (() => { try { return JSON.parse(text); } catch { return null; } })();
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return Response.json({ error: "invalid_payload" }, { status: 400 });
     }
