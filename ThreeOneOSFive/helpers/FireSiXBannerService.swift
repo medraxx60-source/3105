@@ -95,10 +95,25 @@ final class FireSiXBannerStore: ObservableObject {
                     forHTTPHeaderField: "apikey"
                 )
                 let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse,
-                      http.statusCode == 200 else { return }
-                let decoded = try JSONDecoder().decode(FireSiXBannerResponse.self, from: data)
+                guard let http = response as? HTTPURLResponse else {
+                    log("banners: catalog response is not HTTP; received \(type(of: response))")
+                    return
+                }
+                guard http.statusCode == 200 else {
+                    let body = String(data: data.prefix(300), encoding: .utf8)?
+                        .replacingOccurrences(of: "\\n", with: " ") ?? "<non-text body>"
+                    log("banners: catalog HTTP \(http.statusCode); body preview: \(body)")
+                    return
+                }
+                let decoded: FireSiXBannerResponse
+                do {
+                    decoded = try JSONDecoder().decode(FireSiXBannerResponse.self, from: data)
+                } catch {
+                    log("banners: catalog JSON decode failed; bytes=\(data.count); \(Self.describeDecodingError(error))")
+                    throw error
+                }
                 guard !Task.isCancelled else { return }
+                log("banners: catalog loaded successfully; count=\(decoded.banners.count); bytes=\(data.count)")
                 let ordered = decoded.banners.sorted {
                     if $0.display_order != $1.display_order {
                         return $0.display_order < $1.display_order
@@ -110,8 +125,26 @@ final class FireSiXBannerStore: ObservableObject {
                 self.pruneImageCache(keeping: Set(ordered.map { $0.id.uuidString + ".image" }))
             } catch {
                 // Keep the last known-good local catalog when offline or unavailable.
-                log("banners: refresh failed; keeping local cache (\\(error.localizedDescription))")
+                log("banners: refresh failed; keeping last known-good catalog; error=\(error.localizedDescription)")
             }
+        }
+    }
+
+    private static func describeDecodingError(_ error: Error) -> String {
+        guard let decodingError = error as? DecodingError else {
+            return error.localizedDescription
+        }
+        switch decodingError {
+        case .keyNotFound(let key, let context):
+            return "missing key=\(key.stringValue); path=\(context.codingPath.map(\\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
+        case .typeMismatch(let type, let context):
+            return "type mismatch expected=\(type); path=\(context.codingPath.map(\\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
+        case .valueNotFound(let type, let context):
+            return "missing value expected=\(type); path=\(context.codingPath.map(\\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
+        case .dataCorrupted(let context):
+            return "corrupt data; path=\(context.codingPath.map(\\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
+        @unknown default:
+            return error.localizedDescription
         }
     }
 
@@ -186,6 +219,7 @@ private final class FireSiXBannerRealtimeListener {
                 let joinRef = UUID().uuidString
                 try await sendJoin(on: task, ref: joinRef)
                 try await waitForJoin(on: task, ref: joinRef)
+                log("banners: Realtime channel subscribed; topic=\(topic)")
                 retryDelay = 2
                 let heartbeat = Task { [weak task] in
                     while !Task.isCancelled {
@@ -209,6 +243,7 @@ private final class FireSiXBannerRealtimeListener {
                         continue
                     }
                     if Self.isBannerEvent(object, eventName: eventName) {
+                        log("banners: Realtime invalidation event received")
                         onChanged()
                     }
                     if let event = object["event"] as? String,
@@ -217,6 +252,7 @@ private final class FireSiXBannerRealtimeListener {
                     }
                 }
             } catch {
+                log("banners: Realtime connection ended; error=\(error.localizedDescription)")
                 // Reconnect with bounded backoff. Cached banners remain visible.
             }
 
@@ -259,6 +295,10 @@ private final class FireSiXBannerRealtimeListener {
                object["ref"] as? String == ref {
                 let payload = object["payload"] as? [String: Any] ?? [:]
                 guard payload["status"] as? String == "ok" else {
+                    let reason = (payload["response"] as? [String: Any])?["message"] as? String
+                        ?? payload["status"] as? String
+                        ?? "unknown rejection"
+                    log("banners: Realtime subscription rejected; reason=\(reason)")
                     throw URLError(.cannotConnectToHost)
                 }
                 return
@@ -398,19 +438,34 @@ private final class FireSiXBannerImageLoader: ObservableObject {
         if let data = try? Data(contentsOf: fileURL),
            let cached = UIImage(data: data) {
             image = cached
+            log("banners: image cache hit; id=\(id.uuidString)")
         }
         do {
             var request = URLRequest(url: url)
             request.cachePolicy = .returnCacheDataElseLoad
             request.timeoutInterval = 25
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode),
-                  let downloaded = UIImage(data: data),
-                  activeURL == url else { return }
+            guard let http = response as? HTTPURLResponse else {
+                log("banners: image response is not HTTP; id=\(id.uuidString)")
+                return
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                log("banners: image HTTP \(http.statusCode); id=\(id.uuidString); bytes=\(data.count)")
+                return
+            }
+            guard let downloaded = UIImage(data: data) else {
+                log("banners: image decode failed; id=\(id.uuidString); bytes=\(data.count)")
+                return
+            }
+            guard activeURL == url else {
+                log("banners: image result ignored because URL changed; id=\(id.uuidString)")
+                return
+            }
             image = downloaded
             try? data.write(to: fileURL, options: .atomic)
+            log("banners: image downloaded and cached; id=\(id.uuidString); bytes=\(data.count)")
         } catch {
+            log("banners: image download failed; id=\(id.uuidString); error=\(error.localizedDescription)")
             // Keep the cached image if the network is unavailable.
         }
     }
