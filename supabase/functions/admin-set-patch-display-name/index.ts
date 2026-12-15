@@ -44,12 +44,12 @@ Deno.serve(async (request: Request) => {
         typeof rawName !== "string") return reply(400, { error: "invalid_request" });
 
     const displayName = rawName.trim();
-    if (!displayName || displayName.length > 64 ||
+    if (displayName && (displayName.length > 64 ||
         Array.from(displayName).some(character => {
           const code = character.charCodeAt(0);
           return code < 32 || (code >= 127 && code <= 159);
         }) ||
-        displayName.includes("/") || displayName.includes(String.fromCharCode(92))) {
+        displayName.includes("/") || displayName.includes(String.fromCharCode(92)))) {
       return reply(400, { error: "invalid_display_name" });
     }
 
@@ -63,13 +63,13 @@ Deno.serve(async (request: Request) => {
           "Content-Type": "application/json",
           Prefer: "return=representation",
         },
-        body: JSON.stringify({ display_name: displayName, updated_at: new Date().toISOString() }),
+        body: JSON.stringify({ display_name: displayName || null, updated_at: new Date().toISOString() }),
       },
     );
     if (!result.ok) return reply(503, { error: "update_failed" });
     const rows = await result.json();
     if (!Array.isArray(rows) || rows.length === 0) return reply(404, { error: "package_not_found" });
-    return reply(200, { updated: true, package_id: packageID, display_name: displayName });
+    return reply(200, { updated: true, package_id: packageID, display_name: displayName || null });
   } catch {
     return reply(503, { error: "unavailable" });
   }
