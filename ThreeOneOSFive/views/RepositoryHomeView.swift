@@ -4,7 +4,6 @@ struct RepositoryHomeView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: PackageRepositoryStore
-    @EnvironmentObject private var bannerStore: FireSiXBannerStore
     @State private var feed: [RepositoryPackageRecord] = []
 
     let onOpenSettings: () -> Void
@@ -14,7 +13,6 @@ struct RepositoryHomeView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
-                    FireSiXBannerCarousel()
                     if feed.isEmpty {
                         emptyContent
                     } else {
@@ -32,7 +30,6 @@ struct RepositoryHomeView: View {
             .background(AppTheme.pageBackground)
             .refreshable {
                 await store.refreshAllAndWait()
-                bannerStore.refresh()
                 rebuildFeed()
             }
             .navigationTitle("FireSiX")
