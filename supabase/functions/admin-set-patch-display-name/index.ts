@@ -45,8 +45,11 @@ Deno.serve(async (request: Request) => {
 
     const displayName = rawName.trim();
     if (!displayName || displayName.length > 64 ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/.test(displayName) ||
-        displayName.includes("/") || displayName.includes("\\\\")) {
+        Array.from(displayName).some(character => {
+          const code = character.charCodeAt(0);
+          return code < 32 || (code >= 127 && code <= 159);
+        }) ||
+        displayName.includes("/") || displayName.includes(String.fromCharCode(92))) {
       return reply(400, { error: "invalid_display_name" });
     }
 
