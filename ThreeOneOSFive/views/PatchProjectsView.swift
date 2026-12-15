@@ -37,6 +37,7 @@ struct PatchProjectsView: View {
     @State private var selectedPackageID: UUID?
     @State private var selectedCategoryID: UUID? = nil
     @State private var lastForegroundSyncTriggerAt: Date?
+    @State private var syncStatusIndex = 0
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
 
@@ -57,12 +58,24 @@ struct PatchProjectsView: View {
 
     private var hasLocalContent: Bool { !filteredItems.isEmpty }
 
+    private var syncStatusMessages: [String] {
+        [
+            "Consultando atualizações disponíveis…",
+            "Verificando os arquivos do catálogo…",
+            "Conferindo a integridade dos arquivos…",
+            "Atualizando a biblioteca instalada…"
+        ]
+    }
+
     private var syncStatusMessage: String? {
+        if store.isSyncing {
+            return syncStatusMessages[syncStatusIndex % syncStatusMessages.count]
+        }
         if let key = store.syncNoticeKey { return language.text(key) }
         if !store.licensedPackageFailures.isEmpty || store.lastLicensedSyncError != nil {
             return language.text("sync.notice_stale")
         }
-        return store.isSyncing ? language.text("sync.syncing") : nil
+        return nil
     }
 
     private var hasAppliedPatch: Bool {
@@ -71,46 +84,48 @@ struct PatchProjectsView: View {
         }
     }
 
-    @ViewBuilder
     private var inlineNotice: some View {
-        if let syncMessage = syncStatusMessage {
-            HStack(alignment: .center, spacing: 9) {
-                Image(systemName: store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
-                    ? "exclamationmark.triangle.fill"
-                    : (store.isSyncing ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill"))
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.red)
-                    .frame(width: 25, height: 25)
-                    .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
-                Text(syncMessage)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if store.isSyncing {
-                    ProgressView()
-                        .controlSize(.mini)
-                        .tint(AppTheme.accent)
+        VStack(alignment: .leading, spacing: 5) {
+            if hasAppliedPatch {
+                HStack(alignment: .center, spacing: 9) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Color.red)
+                        .frame(width: 25, height: 25)
+                        .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
+                    Text("Depois de entrar no jogo, volte ao FireSiX e toque em “Restaurar originais” quando terminar. Não deixe o patch aplicado ao sair do jogo.")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color.red)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                .accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
-        } else if hasAppliedPatch {
-            HStack(alignment: .center, spacing: 9) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.red)
-                    .frame(width: 25, height: 25)
-                    .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
-                Text("Não se esqueça de clicar em “Restaurar arquivos” após estar no Lobby. Caso contrário, sua conta poderá ser banida.")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color.red)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+
+            if let syncMessage = syncStatusMessage {
+                HStack(alignment: .center, spacing: 8) {
+                    Image(systemName: store.isSyncing ? "arrow.triangle.2.circlepath" : (store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(store.isSyncing ? AppTheme.accent : (store.syncNoticeIsWarning || store.lastLicensedSyncError != nil ? .red : .green))
+                        .frame(width: 18, height: 18)
+                    Text(syncMessage)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    if store.isSyncing {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(AppTheme.accent)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
         }
+        .frame(maxWidth: .infinity, minHeight: 66, maxHeight: 66, alignment: .center)
+        .accessibilityElement(children: .contain)
     }
 
     init(
@@ -242,6 +257,17 @@ struct PatchProjectsView: View {
             .onAppear {
                 syncLicensedPackagesOnForeground()
                 bannerStore.refresh()
+            }
+            .task(id: store.isSyncing) {
+                guard store.isSyncing else {
+                    syncStatusIndex = 0
+                    return
+                }
+                while !Task.isCancelled && store.isSyncing {
+                    try? await Task.sleep(nanoseconds: 2_200_000_000)
+                    guard !Task.isCancelled, store.isSyncing else { break }
+                    syncStatusIndex = (syncStatusIndex + 1) % syncStatusMessages.count
+                }
             }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {
