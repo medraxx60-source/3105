@@ -202,9 +202,6 @@ struct PatchProjectsView: View {
                             ForEach(filteredItems) { item in
                                 itemRow(item)
                             }
-                            .onDelete { offsets in
-                                offsets.map { store.items[$0] }.forEach(store.delete)
-                            }
                         } header: {
                             HStack {
                                 Text("FILES .3105")
