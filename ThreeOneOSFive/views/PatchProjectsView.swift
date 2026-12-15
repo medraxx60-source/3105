@@ -19,6 +19,7 @@ struct PatchProjectsView: View {
     @EnvironmentObject private var draftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var store: PatchProjectStore
     @EnvironmentObject private var licenseManager: LicenseManager
+    @EnvironmentObject private var bannerStore: FireSiXBannerStore
     @AppStorage(FeatureVisibility.cleanerStorageKey) private var cleanerEnabled = true
     @State private var showCreate = false
     @State private var showImporter = false
@@ -132,6 +133,9 @@ struct PatchProjectsView: View {
                     .accessibilityElement(children: .combine)
                 }
 
+                FireSiXBannerCarousel()
+                    .padding(.horizontal, 18)
+
                 List {
                     if !hasLocalContent && (store.isBusy || store.isSyncing || isImportingWallpapers) {
                         loadingState
@@ -211,7 +215,10 @@ struct PatchProjectsView: View {
                     PatchProjectDetailView(store: store, projectID: selectedPackageID)
                 }
             }
-            .onAppear { syncLicensedPackagesOnForeground() }
+            .onAppear {
+                syncLicensedPackagesOnForeground()
+                bannerStore.refresh()
+            }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {
                     syncLicensedPackagesOnForeground()
