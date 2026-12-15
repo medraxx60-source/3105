@@ -197,7 +197,7 @@ struct PatchProjectsView: View {
                     .overlay(alignment: .top) {
                         syncStatusNotice
                             .padding(.horizontal, 20)
-                            .padding(.top, 2)
+                            .offset(y: -14)
                     }
 
                 inlineNotice
