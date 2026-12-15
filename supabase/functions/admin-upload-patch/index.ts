@@ -320,7 +320,7 @@ Deno.serve(async (request: Request) => {
     return reply(200, {
       package_id: packageID,
       filename: file.name,
-      display_name: saved.display_name ?? displayName || null,
+      display_name: (saved.display_name ?? displayName) || null,
       registered: true,
       updated: Number(saved.revision) > 1,
       revision: saved.revision,
