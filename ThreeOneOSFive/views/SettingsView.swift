@@ -124,30 +124,47 @@ private var currentDeviceIsSupported: Bool {
     }
 
     private var deviceStatusCard: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 9) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .foregroundStyle(AppTheme.accent)
-                Text(language.text("device_status.title").uppercased())
-                    .font(.caption.weight(.bold))
-                    .tracking(2)
-                    .foregroundStyle(AppTheme.accent)
+        VStack(spacing: 0) {
+            HStack {
+                Text(language.text("device_status.title"))
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(.white)
+                Spacer()
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(currentDeviceIsSupported ? Color.green : .orange)
+                        .frame(width: 7, height: 7)
+                    Text(language.text(
+                        currentDeviceIsSupported
+                            ? "device_status.supported"
+                            : "device_status.unsupported"
+                    ))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(currentDeviceIsSupported ? .green : .orange)
+                }
             }
-            .frame(maxWidth: .infinity)
-            .multilineTextAlignment(.center)
+            .padding(.bottom, 13)
 
             deviceStatusRow(
                 icon: "apple.logo",
                 label: language.text("device_status.ios"),
                 value: AppInfo.osVersion,
-                iconColor: .white
+                iconColor: AppTheme.mutedText
             )
+
+            Divider().overlay(AppTheme.mutedText.opacity(0.16))
+                .padding(.vertical, 9)
+
             deviceStatusRow(
                 icon: "iphone",
                 label: language.text("device_status.device"),
                 value: AppInfo.displayMachineName,
-                iconColor: .white
+                iconColor: AppTheme.mutedText
             )
+
+            Divider().overlay(AppTheme.mutedText.opacity(0.16))
+                .padding(.vertical, 9)
+
             deviceStatusRow(
                 icon: "checkmark.seal.fill",
                 label: language.text("device_status.support"),
@@ -155,27 +172,26 @@ private var currentDeviceIsSupported: Bool {
                     currentDeviceIsSupported
                         ? "device_status.supported"
                         : "device_status.unsupported"
-                ).uppercased(),
+                ),
                 iconColor: currentDeviceIsSupported ? AppTheme.accent : .orange,
                 valueColor: currentDeviceIsSupported ? AppTheme.accent : .orange
             )
+
+            Divider().overlay(AppTheme.mutedText.opacity(0.16))
+                .padding(.vertical, 9)
 
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 deviceStatusRow(
                     icon: "key.fill",
                     label: language.text("device_status.key"),
-                    value: licenseStatusText(at: context.date)
+                    value: licenseStatusText(at: context.date),
+                    iconColor: AppTheme.mutedText
                 )
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16))
-        .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(AppTheme.accent.opacity(0.55), lineWidth: 1)
-        }
     }
 
     private func deviceStatusRow(
