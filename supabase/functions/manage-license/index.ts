@@ -29,12 +29,13 @@ Deno.serve(async request=>{
     const body=await request.json().catch(()=>null);
     const action=body?.action;
     const id=body?.license_id;
-    const bulk=action==='block_all';
+    const bulk=action==='pause_all'||action==='resume_all';
     if((!bulk&&!['block','unblock','release_device','delete'].includes(action))||(!bulk&&(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)))){
       return reply(400,{error:'invalid_request'});
     }
     if(bulk){
-      const result=await fetch(url+'/rest/v1/rpc/block_all_admin_licenses',{
+      const rpc=action==='pause_all'?'block_all_admin_licenses':'resume_all_admin_licenses';
+      const result=await fetch(url+'/rest/v1/rpc/'+rpc,{
         method:'POST',headers:{apikey:service,authorization:'Bearer '+service,'Content-Type':'application/json'},
         body:JSON.stringify({p_admin:user.id}),
       });
