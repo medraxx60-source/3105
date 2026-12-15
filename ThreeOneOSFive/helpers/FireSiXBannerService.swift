@@ -101,7 +101,7 @@ final class FireSiXBannerStore: ObservableObject {
                 }
                 guard http.statusCode == 200 else {
                     let body = String(data: data.prefix(300), encoding: .utf8)?
-                        .replacingOccurrences(of: "\\n", with: " ") ?? "<non-text body>"
+                        .replacingOccurrences(of: "\n", with: " ") ?? "<non-text body>"
                     log("banners: catalog HTTP \(http.statusCode); body preview: \(body)")
                     return
                 }
@@ -136,13 +136,13 @@ final class FireSiXBannerStore: ObservableObject {
         }
         switch decodingError {
         case .keyNotFound(let key, let context):
-            return "missing key=\(key.stringValue); path=\(context.codingPath.map(\\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
+            return "missing key=\(key.stringValue); path=\(context.codingPath.map(\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
         case .typeMismatch(let type, let context):
-            return "type mismatch expected=\(type); path=\(context.codingPath.map(\\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
+            return "type mismatch expected=\(type); path=\(context.codingPath.map(\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
         case .valueNotFound(let type, let context):
-            return "missing value expected=\(type); path=\(context.codingPath.map(\\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
+            return "missing value expected=\(type); path=\(context.codingPath.map(\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
         case .dataCorrupted(let context):
-            return "corrupt data; path=\(context.codingPath.map(\\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
+            return "corrupt data; path=\(context.codingPath.map(\.stringValue).joined(separator: ".")); detail=\(context.debugDescription)"
         @unknown default:
             return error.localizedDescription
         }
