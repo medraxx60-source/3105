@@ -217,6 +217,16 @@ Deno.serve(async (request: Request) => {
     const passwordValue = form.get("password");
     const password = typeof passwordValue === "string" ? passwordValue : "";
     const mode = form.get("mode");
+    const rawDisplayName = form.get("display_name");
+    const displayName = typeof rawDisplayName === "string" ? rawDisplayName.trim() : "";
+    if (rawDisplayName !== null && typeof rawDisplayName !== "string") {
+      return reply(400, { error: "invalid_display_name" });
+    }
+    if (displayName && (displayName.length > 64 ||
+        /[\\u0000-\\u001f\\u007f-\\u009f]/.test(displayName) ||
+        displayName.includes("/") || displayName.includes("\\\\"))) {
+      return reply(400, { error: "invalid_display_name" });
+    }
     if (!(file instanceof File) || (passwordValue !== null && typeof passwordValue !== "string") ||
         !file.name.toLowerCase().endsWith(".3105")) {
       return reply(400, { error: "invalid_upload" });
@@ -266,6 +276,7 @@ Deno.serve(async (request: Request) => {
     const row = {
       package_id: packageID,
       filename: file.name,
+      ...(displayName ? { display_name: displayName } : {}),
       schema_version: envelope.schemaVersion,
       key_fingerprint: toHex(envelope.keyFingerprint),
       package_data_base64: toBase64(bytes),
@@ -277,7 +288,7 @@ Deno.serve(async (request: Request) => {
     };
     const query = new URLSearchParams({
       on_conflict: "package_id",
-      select: "package_id,filename,revision,content_sha256,file_size,updated_at",
+      select: "package_id,filename,display_name,revision,content_sha256,file_size,updated_at",
     });
     const result = await fetch(url + "/rest/v1/licensed_patch_packages?" + query.toString(), {
       method: "POST",
@@ -309,6 +320,7 @@ Deno.serve(async (request: Request) => {
     return reply(200, {
       package_id: packageID,
       filename: file.name,
+      display_name: saved.display_name ?? displayName || null,
       registered: true,
       updated: Number(saved.revision) > 1,
       revision: saved.revision,
