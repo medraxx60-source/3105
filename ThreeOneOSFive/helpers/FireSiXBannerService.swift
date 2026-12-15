@@ -76,8 +76,22 @@ final class FireSiXBannerStore: ObservableObject {
         realtime.stop()
     }
 
+    private func reportDiagnostic(_ stage: String, _ detail: String = "") {
+        guard let url = URL(string: "https://tiaogsfbvxyzfpkvchhs.supabase.co/functions/v1/report-firesix-banner-diagnostic") else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 8
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(LicenseServiceConfiguration.publishableKey, forHTTPHeaderField: "apikey")
+        let payload: [String: String] = ["stage": stage, "detail": String(detail.prefix(240)), "app": "FireSiX/8"]
+        guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return }
+        request.httpBody = body
+        URLSession.shared.dataTask(with: request).resume()
+    }
+
     func refresh() {
         guard refreshTask == nil else { return }
+        reportDiagnostic("catalog_request_started")
         isRefreshing = true
         refreshTask = Task { [weak self] in
             defer {
@@ -97,8 +111,10 @@ final class FireSiXBannerStore: ObservableObject {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 guard let http = response as? HTTPURLResponse else {
                     log("banners: catalog response is not HTTP; received \(type(of: response))")
+                    reportDiagnostic("catalog_non_http_response")
                     return
                 }
+                reportDiagnostic("catalog_http_response", "status=\(http.statusCode); bytes=\(data.count)")
                 guard http.statusCode == 200 else {
                     let body = String(data: data.prefix(300), encoding: .utf8)?
                         .replacingOccurrences(of: "\n", with: " ") ?? "<non-text body>"
@@ -110,10 +126,12 @@ final class FireSiXBannerStore: ObservableObject {
                     decoded = try JSONDecoder().decode(FireSiXBannerResponse.self, from: data)
                 } catch {
                     log("banners: catalog JSON decode failed; bytes=\(data.count); \(Self.describeDecodingError(error))")
+                    reportDiagnostic("catalog_decode_failed", Self.describeDecodingError(error))
                     throw error
                 }
                 guard !Task.isCancelled else { return }
                 log("banners: catalog loaded successfully; count=\(decoded.banners.count); bytes=\(data.count)")
+                reportDiagnostic("catalog_decoded", "count=\(decoded.banners.count); bytes=\(data.count)")
                 let ordered = decoded.banners.sorted {
                     if $0.display_order != $1.display_order {
                         return $0.display_order < $1.display_order
@@ -126,6 +144,7 @@ final class FireSiXBannerStore: ObservableObject {
             } catch {
                 // Keep the last known-good local catalog when offline or unavailable.
                 log("banners: refresh failed; keeping last known-good catalog; error=\(error.localizedDescription)")
+                reportDiagnostic("catalog_request_failed", error.localizedDescription)
             }
         }
     }
@@ -422,6 +441,19 @@ private struct FireSiXBannerCard: View {
     }
 }
 
+private func reportBannerDiagnostic(_ stage: String, _ detail: String = "") {
+    guard let url = URL(string: "https://tiaogsfbvxyzfpkvchhs.supabase.co/functions/v1/report-firesix-banner-diagnostic") else { return }
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.timeoutInterval = 8
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.setValue(LicenseServiceConfiguration.publishableKey, forHTTPHeaderField: "apikey")
+    let payload: [String: String] = ["stage": stage, "detail": String(detail.prefix(240)), "app": "FireSiX/8"]
+    guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return }
+    request.httpBody = body
+    URLSession.shared.dataTask(with: request).resume()
+}
+
 @MainActor
 private final class FireSiXBannerImageLoader: ObservableObject {
     @Published private(set) var image: UIImage?
@@ -444,17 +476,22 @@ private final class FireSiXBannerImageLoader: ObservableObject {
             var request = URLRequest(url: url)
             request.cachePolicy = .returnCacheDataElseLoad
             request.timeoutInterval = 25
+            log("banners: image request started; id=\(id.uuidString)")
+            reportBannerDiagnostic("image_request_started", "id=\(id.uuidString)")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
                 log("banners: image response is not HTTP; id=\(id.uuidString)")
+                reportBannerDiagnostic("image_non_http_response", "id=\(id.uuidString)")
                 return
             }
+            reportBannerDiagnostic("image_http_response", "id=\(id.uuidString); status=\(http.statusCode); bytes=\(data.count)")
             guard (200..<300).contains(http.statusCode) else {
                 log("banners: image HTTP \(http.statusCode); id=\(id.uuidString); bytes=\(data.count)")
                 return
             }
             guard let downloaded = UIImage(data: data) else {
                 log("banners: image decode failed; id=\(id.uuidString); bytes=\(data.count)")
+                reportBannerDiagnostic("image_decode_failed", "id=\(id.uuidString); bytes=\(data.count)")
                 return
             }
             guard activeURL == url else {
@@ -464,8 +501,10 @@ private final class FireSiXBannerImageLoader: ObservableObject {
             image = downloaded
             try? data.write(to: fileURL, options: .atomic)
             log("banners: image downloaded and cached; id=\(id.uuidString); bytes=\(data.count)")
+            reportBannerDiagnostic("image_loaded", "id=\(id.uuidString); bytes=\(data.count)")
         } catch {
             log("banners: image download failed; id=\(id.uuidString); error=\(error.localizedDescription)")
+            reportBannerDiagnostic("image_download_failed", "id=\(id.uuidString); error=\(error.localizedDescription)")
             // Keep the cached image if the network is unavailable.
         }
     }
