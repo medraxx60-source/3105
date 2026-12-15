@@ -307,7 +307,7 @@ body:has(#login:not([hidden]))>#login .login-brand{width:min(210px,72%);margin:0
 <div id="view-licenses">
 <div class="view-heading"><span class="screen-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10a2 2 0 0 1 2 2v14H5V6a2 2 0 0 1 2-2Z"/><path d="M9 4V2h6v2M8 10h8M8 14h5"/></svg></span><h2>Gerenciar Keys</h2></div>
 <form id="issue"><h2>Gerar Keys</h2><label>Validade <select name="days"><option value="1">1</option><option value="7">7</option><option value="15">15</option><option value="30">30</option></select> dias</label><label>Quantidade <input name="count" type="number" min="1" max="100" value="1" required></label><button>Gerar</button><div id="keys" hidden><label>Copie as Keys agora <textarea readonly></textarea></label><div class="copy-actions"><button id="copy-generated-keys" type="button" aria-label="Copiar todas as chaves geradas" title="Copiar todas as chaves">⧉ Copiar todas</button></div><div id="generated-key-rows" aria-live="polite"></div></div></form>
-<section><div class="keys-toolbar"><h2>Keys cadastradas</h2><button id="pause-all-keys" type="button" class="danger-action">Pausar todas as Keys</button></div><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
+<section><div class="keys-toolbar"><h2>Keys cadastradas</h2><button id="pause-all-keys" type="button" class="danger-action">Pausar todas as Keys</button><button id="resume-all-keys" type="button">Retomar todas as Keys</button></div><div id="rows"></div><button id="previous">Anterior</button><button id="next">Próxima</button></section>
 
 </div>
 <div id="view-files" hidden>
@@ -920,9 +920,16 @@ el('issue').onsubmit=event=>{
 };
 el('pause-all-keys').onclick=()=>action(el('pause-all-keys'),async()=>{
   if(!window.confirm('Pausar todas as Keys válidas? As Keys disponíveis e ativas serão bloqueadas. Nenhuma Key será apagada e os vencimentos serão preservados. Você poderá desbloqueá-las individualmente depois.'))return;
-  const result=await api('manage-license',{action:'block_all'});
-  if(!result||typeof result.blocked_count!=='number')throw Error('O servidor não confirmou quantas Keys foram pausadas. Atualize a lista antes de repetir.');
-  status(result.blocked_count+' Key(s) pausada(s). Vencimentos e histórico preservados.');
+  const result=await api('manage-license',{action:'pause_all'});
+  if(!result||typeof result.paused_count!=='number')throw Error('O servidor não confirmou quantas Keys foram pausadas. Atualize a lista antes de repetir.');
+  status(result.paused_count+' Key(s) pausada(s). A validade ficará congelada até a retomada.');
+  await showPage(offset);
+});
+el('resume-all-keys').onclick=()=>action(el('resume-all-keys'),async()=>{
+  if(!window.confirm('Retomar todas as Keys pausadas? O tempo de pausa será acrescentado ao vencimento, preservando integralmente o período contratado.'))return;
+  const result=await api('manage-license',{action:'resume_all'});
+  if(!result||typeof result.resumed_count!=='number')throw Error('O servidor não confirmou quantas Keys foram retomadas. Atualize a lista antes de repetir.');
+  status(result.resumed_count+' Key(s) retomada(s). A validade voltou a correr com o tempo pausado compensado.');
   await showPage(offset);
 });
 el('previous').onclick=()=>action(el('previous'),()=>showPage(offset-50));
