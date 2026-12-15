@@ -67,6 +67,54 @@ struct PatchProjectsView: View {
         return store.isSyncing ? language.text("sync.syncing") : nil
     }
 
+    private var hasAppliedPatch: Bool {
+        store.items.contains { item in
+            DevicePatchService.latestReceipt(projectID: item.id) != nil
+        }
+    }
+
+    @ViewBuilder
+    private var inlineNotice: some View {
+        if let syncMessage = syncStatusMessage {
+            HStack(alignment: .center, spacing: 9) {
+                Image(systemName: store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
+                    ? "exclamationmark.triangle.fill"
+                    : (store.isSyncing ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill"))
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color.red)
+                    .frame(width: 25, height: 25)
+                    .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
+                Text(syncMessage)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if store.isSyncing {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .tint(AppTheme.accent)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+        } else if hasAppliedPatch {
+            HStack(alignment: .center, spacing: 9) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color.red)
+                    .frame(width: 25, height: 25)
+                    .background(Color.yellow.opacity(0.82), in: RoundedRectangle(cornerRadius: 4))
+                Text("Não se esqueça de clicar em “Restaurar arquivos” após estar no Lobby. Caso contrário, sua conta poderá ser banida.")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.red)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
     init(
         onOpenSettings: @escaping () -> Void = {},
         onOpenLogs: @escaping () -> Void = {}
@@ -136,36 +184,13 @@ struct PatchProjectsView: View {
                 FireSiXBannerCarousel()
                     .padding(.horizontal, 18)
 
+                inlineNotice
+                    .padding(.horizontal, 20)
+
                 installedCategoryPicker
                     .padding(.horizontal, 18)
 
                 List {
-                    if let syncMessage = syncStatusMessage {
-                        Section {
-                            HStack(spacing: 10) {
-                                Image(systemName: store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
-                                    ? "exclamationmark.triangle.fill" : (store.isSyncing ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill"))
-                                    .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
-                                        ? Color.orange : AppTheme.accent)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(syncMessage)
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(.primary)
-                                    Text("Atualizações, sincronização e remoções feitas pelo ADM")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer(minLength: 0)
-                                if store.isSyncing { ProgressView().tint(AppTheme.accent) }
-                            }
-                            .padding(.vertical, 5)
-                            .listRowBackground(AppTheme.cardBackground)
-                        } header: {
-                            Text("AVISOS")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                    }
-
                     if !hasLocalContent && (store.isBusy || store.isSyncing || isImportingWallpapers) {
                         loadingState
                             .listRowSeparator(.hidden)
