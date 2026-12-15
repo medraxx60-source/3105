@@ -687,7 +687,7 @@ struct PatchProjectsView: View {
             }
             .buttonStyle(.plain)
             .disabled(item.isLocked || store.isBusy)
-            .accessibilityLabel(item.project?.name ?? language.text("patch.locked_project"))
+            .accessibilityLabel(store.displayName(for: item))
             .accessibilityValue(displayedApplied ? "Active" : "Inactive")
             .accessibilityAddTraits(.isButton)
         }
@@ -699,7 +699,7 @@ struct PatchProjectsView: View {
         HStack(spacing: 12) {
             AppRowIcon(systemName: item.isLocked ? "lock.doc.fill" : "shippingbox.fill", tint: AppTheme.accent)
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.originalFilename ?? item.packageURL.lastPathComponent)
+                Text(store.displayName(for: item))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
