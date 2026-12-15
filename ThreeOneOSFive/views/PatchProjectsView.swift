@@ -35,6 +35,7 @@ struct PatchProjectsView: View {
     @State private var pendingPackageToggle: PendingPackageToggle?
     @State private var applyingPackageToggle: PendingPackageToggle?
     @State private var selectedPackageID: UUID?
+    @State private var selectedCategory: InstalledContentCategory = .all
     @State private var lastForegroundSyncTriggerAt: Date?
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
@@ -49,7 +50,14 @@ struct PatchProjectsView: View {
         store.syncLicensedPackages(force: true)
     }
 
-    private var hasLocalContent: Bool { !store.items.isEmpty }
+    private var filteredItems: [PatchLibraryItem] {
+        switch selectedCategory {
+        case .all, .patches:
+            return store.items
+        }
+    }
+
+    private var hasLocalContent: Bool { !filteredItems.isEmpty }
 
     private var syncStatusMessage: String? {
         if let key = store.syncNoticeKey { return language.text(key) }
@@ -91,14 +99,6 @@ struct PatchProjectsView: View {
 
                     Spacer(minLength: 8)
 
-                    Image(systemName: "bell")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(AppTheme.accent)
-                        .frame(width: 42, height: 42)
-                        .background(AppTheme.cardBackground, in: Circle())
-                        .overlay(Circle().stroke(AppTheme.accent.opacity(0.35), lineWidth: 1))
-                        .accessibilityLabel("Notifications")
-
                     Button(action: onOpenSettings) {
                         Image(systemName: "gearshape")
                             .font(.system(size: 20, weight: .medium))
@@ -136,7 +136,36 @@ struct PatchProjectsView: View {
                 FireSiXBannerCarousel()
                     .padding(.horizontal, 18)
 
+                installedCategoryPicker
+                    .padding(.horizontal, 18)
+
                 List {
+                    if let syncMessage = syncStatusMessage {
+                        Section {
+                            HStack(spacing: 10) {
+                                Image(systemName: store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
+                                    ? "exclamationmark.triangle.fill" : (store.isSyncing ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill"))
+                                    .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
+                                        ? Color.orange : AppTheme.accent)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(syncMessage)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                    Text("Atualizações, sincronização e remoções feitas pelo ADM")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
+                                if store.isSyncing { ProgressView().tint(AppTheme.accent) }
+                            }
+                            .padding(.vertical, 5)
+                            .listRowBackground(AppTheme.cardBackground)
+                        } header: {
+                            Text("AVISOS")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                    }
+
                     if !hasLocalContent && (store.isBusy || store.isSyncing || isImportingWallpapers) {
                         loadingState
                             .listRowSeparator(.hidden)
@@ -145,15 +174,21 @@ struct PatchProjectsView: View {
                             .listRowSeparator(.hidden)
                     } else {
                         Section {
-                            ForEach(store.items) { item in
+                            ForEach(filteredItems) { item in
                                 itemRow(item)
                             }
                             .onDelete { offsets in
                                 offsets.map { store.items[$0] }.forEach(store.delete)
                             }
                         } header: {
-                            Text("FILES .3105")
-                                .font(.subheadline.weight(.semibold))
+                            HStack {
+                                Text("FILES .3105")
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text("\(filteredItems.count)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -162,37 +197,6 @@ struct PatchProjectsView: View {
                 .scrollContentBackground(.hidden)
                 .background(Color.clear)
                 .listRowBackground(Color.clear)
-            }
-            .overlay(alignment: .top) {
-                if let syncMessage = syncStatusMessage {
-                    HStack(spacing: 9) {
-                        if store.isSyncing {
-                            ProgressView().tint(AppTheme.accent)
-                        } else {
-                            Image(systemName: store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
-                                ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                                .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
-                                    ? Color.orange : AppTheme.accent)
-                        }
-                        Text(syncMessage)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(store.syncNoticeIsWarning || store.lastLicensedSyncError != nil
-                                ? Color.orange : AppTheme.mutedText)
-                            .lineLimit(2)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(AppTheme.cardBackground.opacity(0.96), in: RoundedRectangle(cornerRadius: 10))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(AppTheme.accent.opacity(0.22), lineWidth: 1)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 62)
-                    .accessibilityElement(children: .combine)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
             }
             .background {
                 GeometryReader { proxy in
@@ -407,6 +411,38 @@ struct PatchProjectsView: View {
             .onChange(of: draftCoordinator.importRequest?.id) { _ in
                 consumeExternalImport()
             }
+        }
+    }
+
+    private var installedCategoryPicker: some View {
+        HStack(spacing: 8) {
+            ForEach(InstalledContentCategory.allCases) { category in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        selectedCategory = category
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: category.symbol)
+                            .font(.caption.weight(.semibold))
+                        Text(category.title)
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(selectedCategory == category ? Color.black : AppTheme.mutedText)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(
+                        selectedCategory == category ? AppTheme.accent : AppTheme.cardBackground,
+                        in: Capsule()
+                    )
+                    .overlay {
+                        Capsule().stroke(AppTheme.accent.opacity(selectedCategory == category ? 0 : 0.24), lineWidth: 1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selectedCategory == category ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
         }
     }
 
@@ -673,6 +709,25 @@ struct PatchProjectsView: View {
         .padding(.vertical, 64)
     }
 
+}
+
+private enum InstalledContentCategory: String, CaseIterable, Identifiable {
+    case all
+    case patches
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .all: return "Todos"
+        case .patches: return "Patches"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .all: return "square.grid.2x2"
+        case .patches: return "shippingbox"
+        }
+    }
 }
 
 private struct WallpaperImportFeedback: Identifiable {
