@@ -29,9 +29,17 @@ Deno.serve(async request=>{
     const body=await request.json().catch(()=>null);
     const action=body?.action;
     const id=body?.license_id;
-    if(!['block','unblock','release_device','delete'].includes(action)||typeof id!=='string'||
-      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)){
+    const bulk=action==='block_all';
+    if((!bulk&&!['block','unblock','release_device','delete'].includes(action))||(!bulk&&(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)))){
       return reply(400,{error:'invalid_request'});
+    }
+    if(bulk){
+      const result=await fetch(url+'/rest/v1/rpc/block_all_admin_licenses',{
+        method:'POST',headers:{apikey:service,authorization:'Bearer '+service,'Content-Type':'application/json'},
+        body:JSON.stringify({p_admin:user.id}),
+      });
+      if(!result.ok)return reply(503,{error:'unavailable'});
+      return reply(200,await result.json());
     }
     const deleting=action==='delete';
     const result=await fetch(url+'/rest/v1/rpc/'+(deleting?'delete_admin_license':'manage_license'),{
