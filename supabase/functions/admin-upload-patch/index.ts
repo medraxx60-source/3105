@@ -209,7 +209,8 @@ Deno.serve(async (request: Request) => {
     });
     if (!auth.ok) return reply(401, { error: "unauthorized" });
     const user = await auth.json();
-    if (!(await currentAdminRole(url, anon, authorization))) return reply(403, { error: "forbidden" });
+    const adminRole = await currentAdminRole(url, anon, authorization);
+    if (!adminRole) return reply(403, { error: "forbidden" });
 
     stage = "upload_form";
     const form = await request.formData();
@@ -223,10 +224,14 @@ Deno.serve(async (request: Request) => {
       return reply(400, { error: "invalid_display_name" });
     }
     if (displayName && (displayName.length > 64 ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/.test(displayName) ||
-        displayName.includes("/") || displayName.includes("\\\\"))) {
+        Array.from(displayName).some(character => {
+          const code = character.charCodeAt(0);
+          return code < 32 || (code >= 127 && code <= 159);
+        }) ||
+        displayName.includes("/") || displayName.includes(String.fromCharCode(92)))) {
       return reply(400, { error: "invalid_display_name" });
     }
+    if (displayName && adminRole !== "superadmin") return reply(403, { error: "forbidden" });
     if (!(file instanceof File) || (passwordValue !== null && typeof passwordValue !== "string") ||
         !file.name.toLowerCase().endsWith(".3105")) {
       return reply(400, { error: "invalid_upload" });
