@@ -48,9 +48,9 @@ struct FeatureVisibility: Equatable {
 
     func isVisible(_ section: AppSection) -> Bool {
         switch section {
-        case .new, .search:
+        case .home, .new, .search:
             return false
-        case .home, .sources, .installed, .files:
+        case .sources, .installed, .files:
             return true
         }
     }
