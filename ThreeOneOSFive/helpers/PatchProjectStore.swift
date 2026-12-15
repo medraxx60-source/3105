@@ -921,7 +921,7 @@ final class PatchProjectStore: ObservableObject {
             else { mapping.removeValue(forKey: packageID) }
         }
         packageCategoryIDs = mapping
-        if let data = try? JSONEncoder().encode(mapping.map { [\"package_id\": $0.key.uuidString, \"category_id\": $0.value.uuidString] }) { UserDefaults.standard.set(data, forKey: \"FireSiX.packageCategoryIDs\") }
+        if let data = try? JSONEncoder().encode(mapping.map { ["package_id": $0.key.uuidString, "category_id": $0.value.uuidString] }) { UserDefaults.standard.set(data, forKey: "FireSiX.packageCategoryIDs") }
         licensedPackageFilenames = Dictionary(
             records.map { ($0.package_id, $0.filename ?? $0.package_id + ".3105") },
             uniquingKeysWith: { first, _ in first }
@@ -929,20 +929,20 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private func recordLicensedCategories(_ records: [LicensedPatchCategory]) {
-        let active = records.filter(\\.is_active).sorted { $0.display_order == $1.display_order ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : $0.display_order < $1.display_order }
+        let active = records.filter(\.is_active).sorted { $0.display_order == $1.display_order ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : $0.display_order < $1.display_order }
         guard !active.isEmpty else { return }
         categories = active
-        if let data = try? JSONEncoder().encode(active) { UserDefaults.standard.set(data, forKey: \"FireSiX.patchCategories\") }
+        if let data = try? JSONEncoder().encode(active) { UserDefaults.standard.set(data, forKey: "FireSiX.patchCategories") }
     }
 
     private static func loadCachedCategories() -> [LicensedPatchCategory] {
-        guard let data = UserDefaults.standard.data(forKey: \"FireSiX.patchCategories\"), let values = try? JSONDecoder().decode([LicensedPatchCategory].self, from: data), !values.isEmpty else { return [LicensedPatchCategory(id: UUID(uuidString: \"9e9086e1-4539-49ed-a88d-df7c9fc477a0\")!, name: \"Patches\", icon: \"folder\", display_order: 0, is_active: true)] }
+        guard let data = UserDefaults.standard.data(forKey: "FireSiX.patchCategories"), let values = try? JSONDecoder().decode([LicensedPatchCategory].self, from: data), !values.isEmpty else { return [LicensedPatchCategory(id: UUID(uuidString: "9e9086e1-4539-49ed-a88d-df7c9fc477a0")!, name: "Patches", icon: "folder", display_order: 0, is_active: true)] }
         return values
     }
 
     private static func loadCachedPackageCategories() -> [UUID: UUID] {
-        guard let data = UserDefaults.standard.data(forKey: \"FireSiX.packageCategoryIDs\"), let rows = try? JSONDecoder().decode([[String: String]].self, from: data) else { return [:] }
-        return Dictionary(rows.compactMap { row -> (UUID, UUID)? in guard let p = row[\"package_id\"].flatMap(UUID.init(uuidString:)), let c = row[\"category_id\"].flatMap(UUID.init(uuidString:)) else { return nil }; return (p,c) }, uniquingKeysWith: { _, new in new })
+        guard let data = UserDefaults.standard.data(forKey: "FireSiX.packageCategoryIDs"), let rows = try? JSONDecoder().decode([[String: String]].self, from: data) else { return [:] }
+        return Dictionary(rows.compactMap { row -> (UUID, UUID)? in guard let p = row["package_id"].flatMap(UUID.init(uuidString:)), let c = row["category_id"].flatMap(UUID.init(uuidString:)) else { return nil }; return (p,c) }, uniquingKeysWith: { _, new in new })
     }
 
     func categoryID(for item: PatchLibraryItem) -> UUID? { packageCategoryIDs[item.id] }
