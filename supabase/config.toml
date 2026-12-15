@@ -13,4 +13,7 @@ verify_jwt = false
 
 # Admin endpoint verifies the Supabase user and admin role inside the function.
 [functions.admin-manage-banners]
-verify_jwt = false
+verify_jwt = true
+
+[functions.manage-license]
+verify_jwt = true
