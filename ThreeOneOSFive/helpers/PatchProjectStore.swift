@@ -88,6 +88,7 @@ final class PatchProjectStore: ObservableObject {
     private var realtimeCatalogListener: FireSiXRealtimeCatalogListener?
 
     init() {
+        licensedPackageDisplayNames = Self.loadCachedPackageDisplayNames()
         isBusy = true
         Task.detached(priority: .userInitiated) { [weak self] in
             let loadedItems = PatchProjectLibrary.load()
@@ -989,6 +990,9 @@ final class PatchProjectStore: ObservableObject {
             },
             uniquingKeysWith: { first, _ in first }
         )
+        if let data = try? JSONEncoder().encode(licensedPackageDisplayNames) {
+            UserDefaults.standard.set(data, forKey: "FireSiX.packageDisplayNames")
+        }
     }
 
     func displayName(for item: PatchLibraryItem) -> String {
@@ -1000,6 +1004,14 @@ final class PatchProjectStore: ObservableObject {
             return String(raw.dropLast(5))
         }
         return raw
+    }
+
+    private static func loadCachedPackageDisplayNames() -> [String: String] {
+        guard let data = UserDefaults.standard.data(forKey: "FireSiX.packageDisplayNames"),
+              let names = try? JSONDecoder().decode([String: String].self, from: data) else {
+            return [:]
+        }
+        return names
     }
 
     private func recordLicensedCategories(_ records: [LicensedPatchCategory]) {
