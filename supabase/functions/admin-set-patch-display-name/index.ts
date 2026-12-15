@@ -32,7 +32,7 @@ Deno.serve(async (request: Request) => {
   try {
     const auth = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, authorization } });
     if (!auth.ok) return reply(401, { error: "unauthorized" });
-    if (!(await currentAdminRole(url, anon, authorization))) return reply(403, { error: "forbidden" });
+    if ((await currentAdminRole(url, anon, authorization)) !== "superadmin") return reply(403, { error: "forbidden" });
 
     const text = await request.text();
     if (text.length > 2048) return reply(413, { error: "payload_too_large" });
