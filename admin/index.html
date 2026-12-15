@@ -317,7 +317,7 @@ body:has(#login:not([hidden]))>#login .login-brand{width:min(210px,72%);margin:0
 <div id="view-banners" hidden>
 <div class="view-heading"><button type="button" class="back-dashboard">← Painel</button><span class="screen-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4M8 8h.01"/></svg></span><h2>Gerenciar banners</h2></div>
 <section><h2>Banners publicados</h2><p>Os banners ativos aparecem na tela inicial do FireSiX. A ordem menor aparece primeiro.</p><button id="view-banners-refresh" type="button">Atualizar banners</button><div id="banner-rows" aria-live="polite"></div></section>
-<form id="banner-upload"><h2>Adicionar banner</h2><label>Imagem (JPEG, PNG ou WebP · máximo 5 MB) <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required></label><label>Título <input name="title" type="text" maxlength="120" placeholder="Título opcional"></label><label>Texto alternativo <input name="alt_text" type="text" maxlength="240" placeholder="Descrição acessível da imagem"></label><label>Ordem de exibição <input name="display_order" type="number" step="1" value="0"></label><label><input name="is_active" type="checkbox" checked> Publicar como ativo</label><button id="banner-upload-submit" type="submit">Enviar banner</button><p id="banner-upload-status" role="status" aria-live="polite"></p></form>
+<form id="banner-upload"><h2>Adicionar banner</h2><label>Imagem (1920 × 600 px · proporção 3,2:1 · JPEG, PNG ou WebP · máximo 5 MB) <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required></label><label>Título <input name="title" type="text" maxlength="120" placeholder="Título opcional"></label><label>Texto alternativo <input name="alt_text" type="text" maxlength="240" placeholder="Descrição acessível da imagem"></label><label>Ordem de exibição <input name="display_order" type="number" step="1" value="0"></label><label><input name="is_active" type="checkbox" checked> Publicar como ativo</label><button id="banner-upload-submit" type="submit">Enviar banner</button><p id="banner-upload-status" role="status" aria-live="polite"></p></form>
 </div>
 <div id="view-settings" hidden>
 <div class="view-heading"><button type="button" class="back-dashboard">← Painel</button><span class="screen-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.8 1.8 0 0 0 .4 2l-1.8 1.8a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1.1 1.6h-2.6a1.8 1.8 0 0 0-1.1-1.6 1.8 1.8 0 0 0-2 .4l-1.8-1.8a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.6-1.1v-2.6A1.8 1.8 0 0 0 7.8 10a1.8 1.8 0 0 0-.4-2l1.8-1.8a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1.1-1.6h2.6A1.8 1.8 0 0 0 16 6.6a1.8 1.8 0 0 0 2-.4l1.8 1.8a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.6 1.1v2.6a1.8 1.8 0 0 0-1.6 1.3Z"/></svg></span><h2>Configurações</h2></div>
@@ -647,7 +647,7 @@ async function loadBanners(){
   if(!result.banners.length)line(root,'Nenhum banner cadastrado.');
   for(const banner of result.banners){
     const card=document.createElement('article');root.append(card);
-    const preview=document.createElement('img');preview.src=url+'/storage/v1/object/public/firesix-banners/'+banner.image_path;preview.alt=banner.alt_text||banner.title||'Prévia do banner';preview.loading='lazy';preview.style.cssText='display:block;width:100%;max-width:520px;max-height:180px;object-fit:contain;border-radius:12px;background:#111;margin:10px 0';card.append(preview);
+    const preview=document.createElement('img');preview.src=url+'/storage/v1/object/public/firesix-banners/'+banner.image_path;preview.alt=banner.alt_text||banner.title||'Prévia do banner';preview.loading='lazy';preview.style.cssText='display:block;width:100%;max-width:520px;aspect-ratio:3.2/1;height:auto;object-fit:contain;border-radius:12px;background:#111;margin:10px 0';card.append(preview);
     line(card,banner.title||'Banner sem título','h3');
     line(card,'Status: '+(banner.is_active?'Ativo':'Inativo')+' · Ordem: '+banner.display_order);
     line(card,'Criado em: '+date(banner.created_at),'small');
@@ -668,6 +668,10 @@ el('banner-upload').onsubmit=event=>{
   action(submit,async()=>{
     if(!file)throw Error('Selecione uma imagem.');
     if(file.size>5*1024*1024)throw Error('A imagem ultrapassa o limite de 5 MB.');
+    let dimensions;
+    try{dimensions=await createImageBitmap(file);}catch{throw Error('Não foi possível ler as dimensões da imagem.');}
+    const {width,height}=dimensions;dimensions.close();
+    if(width!==1920||height!==600)throw Error('O banner precisa ter exatamente 1920 × 600 pixels (proporção 3,2:1). A imagem selecionada tem '+width+' × '+height+' pixels.');
     const result=await bannerCall({action:'upload',file:{name:file.name,type:file.type,base64:await fileToBase64(file)},title:form.elements.title.value,alt_text:form.elements.alt_text.value,display_order:Number(form.elements.display_order.value),is_active:form.elements.is_active.checked});
     if(!result?.banner?.id)throw Error('O servidor não confirmou o cadastro do banner.');
     form.reset();form.elements.is_active.checked=true;el('banner-upload-status').textContent='Banner enviado com sucesso.';
