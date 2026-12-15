@@ -743,6 +743,8 @@ el('login').onsubmit=event=>{
     refreshToken=auth.refresh_token;
     tokenExpiresAt=Date.now()+Math.max(0,Number(auth.expires_in)||3600)*1000;
     adminRole=await fetchAdminRole();
+    const displayNameField=el('upload-package').elements.display_name;
+    if(displayNameField)displayNameField.closest('label').hidden=adminRole!=='superadmin';
     if(!adminRole){reset();throw Error('Esta conta não está autorizada a acessar o painel administrativo. Solicite ao superadministrador a liberação do acesso.');}
     el('admin-management').hidden=adminRole!=='superadmin';
     if(adminRole==='superadmin'){try{await loadAdminUsers()}catch(error){status('Painel aberto, mas a lista de administradores não carregou: '+error.message);}}
