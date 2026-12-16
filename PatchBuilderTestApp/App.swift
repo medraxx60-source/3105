@@ -89,7 +89,12 @@ struct PatchBuilderTestView: View {
                 onCompletion: importPackage
             )
         }
-        .task { refreshAppliedFiles() }
+        .task {
+            refreshAppliedFiles()
+            if ProcessInfo.processInfo.arguments.contains("--run-smoke-test") {
+                runAutomatedSmokeTest()
+            }
+        }
     }
 
     private func importPackage(_ result: Result<[URL], Error>) {
@@ -100,23 +105,56 @@ struct PatchBuilderTestView: View {
             }
             let hasAccess = url.startAccessingSecurityScopedResource()
             defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
-            let data = try Data(contentsOf: url, options: .mappedIfSafe)
-            let summary = try PatchPackageCodec.inspect(data)
-            guard !summary.isPasswordProtected else {
-                throw PatchPackageError.invalidPasswordOrCorruptedPackage
-            }
-            let decoded = try PatchPackageCodec.decode(data, password: nil)
-            try PatchPackageCodec.validate(decoded.project)
-            guard decoded.project.allBundleIdentifiers == [testBundleID],
-                  decoded.project.rules.allSatisfy({ $0.bundleID == testBundleID }),
-                  !decoded.project.rules.isEmpty else {
-                throw PatchPackageError.invalidProject
-            }
-            project = decoded.project
-            status = "Pacote aberto pelo codec nativo. Schema \(summary.schemaVersion), \(decoded.project.rules.count) regra(s). Pronto para aplicar no sandbox."
+            try loadPackage(Data(contentsOf: url, options: .mappedIfSafe))
         } catch {
             project = nil
             status = "Falha ao importar: \(error.localizedDescription)"
+        }
+    }
+
+    private func loadPackage(_ data: Data) throws {
+        let summary = try PatchPackageCodec.inspect(data)
+        guard !summary.isPasswordProtected else {
+            throw PatchPackageError.invalidPasswordOrCorruptedPackage
+        }
+        let decoded = try PatchPackageCodec.decode(data, password: nil)
+        try PatchPackageCodec.validate(decoded.project)
+        guard decoded.project.allBundleIdentifiers == [testBundleID],
+              decoded.project.rules.allSatisfy({ $0.bundleID == testBundleID }),
+              !decoded.project.rules.isEmpty else {
+            throw PatchPackageError.invalidProject
+        }
+        project = decoded.project
+        status = "Pacote aberto pelo codec nativo. Schema \(summary.schemaVersion), \(decoded.project.rules.count) regra(s). Pronto para aplicar no sandbox."
+    }
+
+    private func runAutomatedSmokeTest() {
+        do {
+            guard let fixture = Bundle.main.url(forResource: "SmokeTest", withExtension: "3105") else {
+                throw PatchPackageError.invalidPasswordOrCorruptedPackage
+            }
+            try loadPackage(Data(contentsOf: fixture, options: .mappedIfSafe))
+            applyToSandbox()
+            guard status.hasPrefix("SUCESSO:") else {
+                throw PatchPackageError.applyFailed
+            }
+            let documents = try FileManager.default.url(
+                for: .documentDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )
+            let root = documents.appendingPathComponent("FireSiXPatchTest", isDirectory: true)
+            let payloadURL = root.appendingPathComponent("Assets/patch-builder-smoke-test.txt")
+            let payload = try Data(contentsOf: payloadURL)
+            guard String(data: payload, encoding: .utf8) == "FireSiX Patch Builder cross-runtime codec test" else {
+                throw PatchPackageError.invalidPasswordOrCorruptedPackage
+            }
+            try Data("PASS".utf8).write(to: root.appendingPathComponent("SMOKE_TEST_OK"), options: .atomic)
+            status = "SUCESSO: importação, decode nativo, aplicação no sandbox e leitura do conteúdo confirmados no Simulator."
+            refreshAppliedFiles()
+        } catch {
+            status = "FALHA NO SMOKE TEST DO SIMULATOR: \(error.localizedDescription)"
         }
     }
 
@@ -180,16 +218,17 @@ struct PatchBuilderTestView: View {
             }
             do {
                 try fileManager.moveItem(at: stage, to: destination)
-                if fileManager.fileExists(atPath: previous.path) {
-                    try fileManager.removeItem(at: previous)
-                }
+                staging = nil
             } catch {
                 if fileManager.fileExists(atPath: previous.path) {
                     try? fileManager.moveItem(at: previous, to: destination)
+                    backup = nil
                 }
                 throw error
             }
-            staging = nil
+            if fileManager.fileExists(atPath: previous.path) {
+                try? fileManager.removeItem(at: previous)
+            }
             backup = nil
             status = "SUCESSO: \(project.rules.count) arquivo(s) aplicados e relidos com SHA-256 dentro do sandbox do app de teste."
             refreshAppliedFiles()
