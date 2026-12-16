@@ -34,21 +34,30 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 <body>
 <header><div class="brand">Fire<span>SiX</span></div><div class="tag">PATCH BUILDER · PROTÓTIPO</div></header>
 <main>
-<h1>Transforme um ZIP em um projeto de patch</h1>
-<p>Envie um ZIP para analisar os arquivos, validar a integridade e reconhecer automaticamente a estrutura de destino. Nesta primeira versão, a análise acontece no navegador: o arquivo não é enviado ao servidor.</p>
+<h1>Analise arquivos para um projeto de patch</h1>
+<p>Envie ZIP ou Unity AssetBundle (UnityFS). O formato é identificado pela assinatura binária. A análise acontece localmente no navegador; o arquivo não é enviado ao servidor.</p>
 <section class="panel">
 <h2>1. Enviar arquivo</h2>
-<p>Selecione um arquivo ZIP. Limite inicial: 250 MB descompactados e até 5.000 entradas.</p>
+<p>Formatos reconhecidos: ZIP (até 100 MB compactados) e UnityFS (até 100 MB). Para UnityFS, esta etapa valida somente o cabeçalho e os metadados básicos, sem desempacotar o AssetBundle.</p>
 <div class="drop" id="drop">
 <div aria-hidden="true" style="font-size:34px">⇧</div>
-<strong>Arraste o ZIP para cá</strong>
-<small>ou escolha um arquivo no dispositivo</small>
-<div style="margin-top:16px"><label class="file-button primary" for="zip-file">Selecionar ZIP</label><input id="zip-file" type="file" accept=".zip,application/zip"></div>
+<strong>Arraste um ZIP ou Unity AssetBundle para cá</strong>
+<small>O formato será detectado automaticamente pelo conteúdo do arquivo.</small>
+<div style="margin-top:16px"><label class="file-button primary" for="source-file">Selecionar arquivo</label><input id="source-file" type="file"></div>
 </div>
 <div id="status" class="status" role="status" aria-live="polite">Aguardando arquivo ZIP.</div>
 </section>
+<section class="panel" id="target-panel">
+<h2>2. Perfil do aplicativo de teste</h2>
+<p>O destino é restrito ao aplicativo de teste controlado. O perfil aplica um diretório padrão, sem exigir que você informe o caminho de cada arquivo.</p>
+<label for="target-profile" style="display:block;font-size:13px;color:var(--muted);margin:10px 0 6px">Aplicativo de destino</label>
+<select id="target-profile" style="width:100%;min-height:44px;border-radius:10px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3;padding:10px;font:inherit">
+<option value="com.firesix.patchtest">FireSiX Controlled Test · com.firesix.patchtest</option>
+</select>
+<div class="status">Destino de teste: <strong>Documents/FireSiXPatchTest/Assets/</strong><br>Este perfil não aponta para aplicativos de terceiros.</div>
+</section>
 <section class="panel" id="results" hidden>
-<h2>2. Resultado da análise</h2>
+<h2>3. Resultado da análise</h2>
 <div class="stats">
 <div class="stat"><b id="file-count">0</b><span>Arquivos</span></div>
 <div class="stat"><b id="folder-count">0</b><span>Pastas</span></div>
@@ -61,18 +70,44 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 <p id="more-files" style="margin-top:10px"></p>
 </section>
 <section class="panel">
-<h2>3. Próxima etapa</h2>
-<p>Depois de validar a leitura ZIP, a próxima etapa é converter a estrutura reconhecida em um projeto interno e integrar o gerador de pacotes ao formato aceito pelo aplicativo 3105. A geração do .3105 ainda não está habilitada nesta versão.</p>
-<div class="status warn">Importante: a configuração automática só consegue inferir o Bundle ID e os caminhos quando o ZIP já contém a estrutura Application/&lt;bundle-id&gt;/... ou AppGroup/&lt;group-id&gt;/.... Não vamos adivinhar destinos ausentes.</div>
+<h2>4. Próxima etapa</h2>
+<p>ZIP: validação de entradas, integridade e reconhecimento de estrutura. UnityFS: reconhecimento do formato, versão do Unity e metadados do cabeçalho. A geração do .3105 e a importação no app de teste ainda não estão habilitadas neste fluxo.</p>
+<div class="status warn">UnityFS é um contêiner binário próprio do Unity, não um ZIP. Nesta versão não extraímos nem convertemos o conteúdo interno do AssetBundle. O perfil selecionado serve somente para o futuro fluxo de teste com bundles criados para o aplicativo próprio.</div>
 </section>
 </main>
-<footer>FireSiX Patch Builder · Protótipo de análise local. Use somente arquivos e dados de aplicativos próprios ou ambientes de teste. Arquivos ZIP criptografados, ZIP64 e arquivos com métodos de compressão não suportados serão recusados.</footer>
+<footer>FireSiX Patch Builder · Protótipo de análise local. Use somente arquivos e dados de aplicativos próprios ou ambientes de teste. ZIP criptografado, ZIP64 e métodos não suportados serão recusados. UnityFS é apenas identificado e inspecionado no cabeçalho nesta versão.</footer>
 <script>
 const $=id=>document.getElementById(id);
 const MAX_ENTRIES=5000,MAX_TOTAL=250*1024*1024,MAX_FILE=100*1024*1024,MAX_RATIO=100;
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
 function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
 function u16(v,o){return v.getUint16(o,true)}function u32(v,o){return v.getUint32(o,true)}
+function be32(v,o){return v.getUint32(o,false)}
+function readCString(bytes,state){
+ const start=state.offset;while(state.offset<bytes.length&&bytes[state.offset]!==0)state.offset++;
+ if(state.offset>=bytes.length)throw Error('Cabeçalho UnityFS incompleto: string sem terminador.');
+ const value=new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(start,state.offset));state.offset++;return value;
+}
+async function inspectUnityFS(file){
+ if(file.size<32)throw Error('Arquivo muito pequeno para conter um cabeçalho UnityFS válido.');
+ if(file.size>100*1024*1024)throw Error('O arquivo UnityFS excede o limite de 100 MB.');
+ const bytes=new Uint8Array(await file.slice(0,512).arrayBuffer());
+ const signature=new TextDecoder().decode(bytes.subarray(0,7));
+ if(signature!=='UnityFS')throw Error('Assinatura UnityFS não reconhecida.');
+ if(bytes[7]!==0)throw Error('Assinatura UnityFS inválida.');
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),state={offset:8};
+ const formatVersion=be32(view,state.offset);state.offset+=4;
+ if(formatVersion<1||formatVersion>20)throw Error('Versão de formato UnityFS fora do intervalo esperado.');
+ const playerVersion=readCString(bytes,state),engineVersion=readCString(bytes,state);
+ if(state.offset+20>bytes.length)throw Error('Cabeçalho UnityFS truncado antes dos metadados de tamanho.');
+ const bundleSize=Number(view.getBigUint64(state.offset,false));state.offset+=8;
+ const compressedInfoSize=be32(view,state.offset);state.offset+=4;
+ const uncompressedInfoSize=be32(view,state.offset);state.offset+=4;
+ const flags=be32(view,state.offset);state.offset+=4;
+ if(!Number.isFinite(bundleSize)||bundleSize!==file.size)throw Error('O tamanho declarado no cabeçalho UnityFS não corresponde ao arquivo recebido.');
+ if(compressedInfoSize>file.size||uncompressedInfoSize>250*1024*1024)throw Error('Metadados UnityFS excedem os limites de segurança.');
+ return {formatVersion,playerVersion,engineVersion,bundleSize,compressedInfoSize,uncompressedInfoSize,flags};
+}
 function fmt(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(2)+' MB'}
 function safePath(path){if(!path||path.startsWith('/')||path.startsWith('\\')||/^[a-zA-Z]:/.test(path)||path.includes('\\')||path.includes('\0'))return false;const parts=path.split('/');return parts.every(p=>p!=='.'&&p!=='..'&&!p.includes(':'));}
 function infer(path){const p=path.split('/');if(p[0]==='Application'&&p.length>=3&&/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9_-]+)+$/.test(p[1]))return 'App · '+p[1];if(p[0]==='AppGroup'&&p.length>=3&&/^group\.[A-Za-z0-9._-]+$/.test(p[1]))return 'App Group';if(p[0]==='settings.json')return 'Configuração';return 'Não identificado';}
@@ -121,21 +156,39 @@ async function inspectZip(file){
  return {files,folders,total};
 }
 async function handle(file){
- $('results').hidden=true;$('status').className='status';$('status').textContent='Analisando ZIP localmente…';
- if(!file||!file.name.toLowerCase().endsWith('.zip'))throw Error('Selecione um arquivo com extensão .zip.');
- if(file.size>100*1024*1024)throw Error('O ZIP excede o limite de 100 MB compactados.');
- const result=await inspectZip(file);
- $('file-count').textContent=result.files.length;$('folder-count').textContent=result.folders;$('total-size').textContent=fmt(result.total);
- const known=result.files.filter(f=>f.scope.startsWith('App ·')||f.scope==='App Group').length;
- $('details').className='status '+(known?'ok':'warn');
- $('details').textContent=known+' arquivo(s) com destino reconhecido. '+(known?'Os identificadores foram lidos da estrutura do ZIP.':'Não foi encontrada a estrutura Application/ ou AppGroup/. Será necessária uma etapa de configuração antes de gerar um projeto.');
+ $('results').hidden=true;$('status').className='status';$('status').textContent='Identificando formato e analisando localmente…';
+ if(!file)throw Error('Selecione um arquivo.');
+ if(file.size>100*1024*1024)throw Error('O arquivo excede o limite de 100 MB.');
+ const prefix=new Uint8Array(await file.slice(0,8).arrayBuffer());
+ const isUnityFS=prefix.length===8&&new TextDecoder().decode(prefix.subarray(0,7))==='UnityFS'&&prefix[7]===0;
+ const isZip=prefix.length>=4&&prefix[0]===0x50&&prefix[1]===0x4b&&([0x03,0x05,0x07].includes(prefix[2]));
  const tbody=$('file-rows');tbody.replaceChildren();
- for(const f of result.files.slice(0,100)){const tr=document.createElement('tr');const a=document.createElement('td');a.textContent=f.name;const b=document.createElement('td');b.className='hide-mobile';b.textContent=fmt(f.size);const c=document.createElement('td');const pill=document.createElement('span');pill.className='pill '+(f.scope.startsWith('App ·')||f.scope==='App Group'?'good':'');pill.textContent=f.scope;c.append(pill);tr.append(a,b,c);tbody.append(tr);}
- $('more-files').textContent=result.files.length>100?'Mostrando os primeiros 100 de '+result.files.length+' arquivos.':'';$('results').hidden=false;
- $('status').className='status ok';$('status').textContent='ZIP validado: '+file.name+' · '+fmt(file.size)+' compactado · CRC32 verificado em '+result.files.length+' arquivos.';
+ if(isUnityFS){
+  const meta=await inspectUnityFS(file);
+  $('file-count').textContent='1';$('folder-count').textContent='—';$('total-size').textContent=fmt(file.size);
+  $('details').className='status ok';
+  $('details').textContent='UnityFS reconhecido. Cabeçalho validado; conteúdo interno não foi extraído. Perfil de teste selecionado: '+$('target-profile').value+'.';
+  const tr=document.createElement('tr');
+  const a=document.createElement('td');a.textContent=file.name;
+  const b=document.createElement('td');b.className='hide-mobile';b.textContent=fmt(file.size);
+  const c=document.createElement('td');const pill=document.createElement('span');pill.className='pill good';pill.textContent='UnityFS · destino de teste selecionado';c.append(pill);tr.append(a,b,c);tbody.append(tr);
+  $('more-files').textContent='UnityFS v'+meta.formatVersion+' · Player '+(meta.playerVersion||'não informado')+' · Unity '+(meta.engineVersion||'não informado')+' · metadados comprimidos: '+fmt(meta.compressedInfoSize)+'.';
+  $('status').className='status ok';$('status').textContent='UnityFS reconhecido e cabeçalho validado: '+file.name+'. Nenhum conteúdo foi desempacotado.';
+ }else if(isZip){
+  if(!file.name.toLowerCase().endsWith('.zip'))throw Error('A assinatura indica ZIP, mas a extensão do arquivo não é .zip. Renomeie o arquivo para .zip e tente novamente.');
+  const result=await inspectZip(file);
+  $('file-count').textContent=result.files.length;$('folder-count').textContent=result.folders;$('total-size').textContent=fmt(result.total);
+  const known=result.files.filter(f=>f.scope.startsWith('App ·')||f.scope==='App Group').length;
+  $('details').className='status '+(known?'ok':'warn');
+  $('details').textContent=known+' arquivo(s) com destino reconhecido. '+(known?'Os identificadores foram lidos da estrutura do ZIP.':'Não foi encontrada a estrutura Application/ ou AppGroup/. O perfil de teste continua selecionado, mas não vamos inventar caminhos.');
+  for(const f of result.files.slice(0,100)){const tr=document.createElement('tr');const a=document.createElement('td');a.textContent=f.name;const b=document.createElement('td');b.className='hide-mobile';b.textContent=fmt(f.size);const c=document.createElement('td');const pill=document.createElement('span');pill.className='pill '+(f.scope.startsWith('App ·')||f.scope==='App Group'?'good':'');pill.textContent=f.scope;c.append(pill);tr.append(a,b,c);tbody.append(tr);}
+  $('more-files').textContent=result.files.length>100?'Mostrando os primeiros 100 de '+result.files.length+' arquivos.':'';
+  $('status').className='status ok';$('status').textContent='ZIP validado: '+file.name+' · '+fmt(file.size)+' compactado · CRC32 verificado em '+result.files.length+' arquivos.';
+ }else throw Error('Formato não reconhecido. O arquivo não começa com a assinatura ZIP nem UnityFS.');
+ $('results').hidden=false;
 }
-function fail(e){$('status').className='status error';$('status').textContent=e?.message||'Falha ao analisar ZIP.';$('results').hidden=true;}
-$('zip-file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f)handle(f).catch(fail);});
+function fail(e){$('status').className='status error';$('status').textContent=e?.message||'Falha ao analisar arquivo.';$('results').hidden=true;}
+$('source-file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f)handle(f).catch(fail);});
 $('drop').addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('drag');});
 $('drop').addEventListener('dragleave',()=> $('drop').classList.remove('drag'));
 $('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('drag');const f=e.dataTransfer?.files?.[0];if(f)handle(f).catch(fail);});
