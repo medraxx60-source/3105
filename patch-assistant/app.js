@@ -18,6 +18,17 @@ function formatSize(bytes) {
 function u16(view, offset) { return view.getUint16(offset, true); }
 function u32(view, offset) { return view.getUint32(offset, true); }
 
+
+const PATCH_MAGIC=new TextEncoder().encode("3105PATCH\\0");
+function b64(s){const x=atob(s.replace(/\\s/g,""));return Uint8Array.from(x,c=>c.charCodeAt(0));}
+function plist(n){const t=n.tagName;if(t==="dict"){const o={},c=[...n.children];for(let i=0;i<c.length;i+=2){if(c[i]?.tagName!=="key"||!c[i+1])throw Error("Dicionário plist inválido.");o[c[i].textContent]=plist(c[i+1]);}return o;}if(t==="array")return [...n.children].map(plist);if(t==="data")return b64(n.textContent||"");if(t==="string"||t==="date")return n.textContent||"";if(t==="integer"){const v=Number(n.textContent);if(!Number.isSafeInteger(v))throw Error("Inteiro plist inválido.");return v;}if(t==="true")return true;if(t==="false")return false;throw Error("Tipo plist inválido: "+t);}
+function parsePlist(bytes){const d=new DOMParser().parseFromString(new TextDecoder("utf-8",{fatal:true}).decode(bytes),"application/xml");if(d.querySelector("parsererror")||d.documentElement?.tagName!=="plist"||d.documentElement.children.length!==1)throw Error("XML plist inválido.");return plist(d.documentElement.children[0]);}
+async function sha(bytes){return new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));}
+function eq(a,b){if(!(a instanceof Uint8Array)||!(b instanceof Uint8Array)||a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++)x|=a[i]^b[i];return x===0;}
+async function decryptGCM(data,keyBytes,aad){if(!(data instanceof Uint8Array)||data.length<28)throw Error("Bloco AES-GCM truncado.");const k=await crypto.subtle.importKey("raw",keyBytes,{name:"AES-GCM"},false,["decrypt"]);return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:data.slice(0,12),additionalData:aad,tagLength:128},k,data.slice(12)));}
+async function passwordKey(p,salt,iterations){if(!(salt instanceof Uint8Array)||salt.length!==16||!Number.isInteger(iterations)||iterations<100000||iterations>1000000||new TextEncoder().encode(p).length>1024)throw Error("Parâmetros PBKDF2 inválidos.");const m=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveBits"]);return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations},m,256));}
+async function inspect3105(file){if(file.size<80||file.size>MAX_FILE_SIZE)throw Error("Tamanho .3105 inválido.");const bytes=new Uint8Array(await file.arrayBuffer());if(!eq(bytes.slice(0,10),PATCH_MAGIC))throw Error("Assinatura .3105 inválida.");const e=parsePlist(bytes.slice(10));if(e?.schemaVersion!==3||typeof e.packageID!=="string"||typeof e.isPasswordProtected!=="boolean"||!(e.encryptedPayload instanceof Uint8Array)||!(e.keyFingerprint instanceof Uint8Array))throw Error("Envelope incompatível: schema 3 esperado.");let key;if(e.isPasswordProtected){if(e.keyAADVersion!==3||!(e.wrappedContentKey instanceof Uint8Array))throw Error("Campos de senha inválidos.");const p=window.prompt("Pacote protegido. Digite a senha para validar:");if(p===null)throw Error("Validação cancelada.");const wk=await passwordKey(p,e.kdfSalt,e.kdfIterations);key=await decryptGCM(e.wrappedContentKey,wk,new TextEncoder().encode("3105PATCH/v3/key/"+e.packageID));}else{if(!(e.publicContentKey instanceof Uint8Array)||e.publicContentKey.length!==32)throw Error("Chave pública inválida.");key=e.publicContentKey;}if(!eq(await sha(key),e.keyFingerprint))throw Error("Fingerprint inválido: pacote adulterado ou corrompido.");const payload=parsePlist(await decryptGCM(e.encryptedPayload,key,new TextEncoder().encode("3105PATCH/v3/payload/"+e.packageID)));const p=payload?.project;if(!p||typeof p.name!=="string"||!Array.isArray(p.bundleIdentifiers)||!Array.isArray(p.rules)||!p.rules.length||!payload.replacementDigests)throw Error("Payload não corresponde a um projeto 3105 válido.");for(const r of p.rules){if(!r||typeof r.id!=="string"||typeof r.bundleID!=="string"||typeof r.relativePath!=="string"||!(r.replacementData instanceof Uint8Array))throw Error("Regra inválida.");const expected=payload.replacementDigests[r.id];if(!(expected instanceof Uint8Array)||!eq(await sha(r.replacementData),expected))throw Error("Hash inválido na regra "+r.id+".");}return{format:"Pacote FireSiX .3105 · integridade validada",details:["Assinatura e envelope schema v3 reconhecidos.","AES-GCM, fingerprint e hashes de conteúdo validados.","Payload plist descriptografado com sucesso.","Regras verificadas: "+p.rules.length,"Bundle IDs: "+p.bundleIdentifiers.join(", "),"Proteção por senha: "+(e.isPasswordProtected?"sim":"não"),"Somente leitura: nenhum conteúdo foi aplicado."]};}
+
 async function identifyFile(file) {
   if (file.size === 0) throw new Error("O arquivo está vazio.");
   if (file.size > MAX_FILE_SIZE) throw new Error("O limite desta versão é 100 MB por arquivo.");
@@ -26,9 +37,7 @@ async function identifyFile(file) {
   if (ascii.startsWith("UnityFS\0")) {
     return inspectUnityFS(file, head);
   }
-  if (ascii.startsWith("3105PATCH\0")) {
-    return { format: "Pacote FireSiX .3105", details: ["Assinatura .3105 reconhecida.", "A validação criptográfica completa será integrada ao fluxo de codec compatível."] };
-  }
+  if (ascii.startsWith("3105PATCH\\0")) {\n    return inspect3105(file);\n  }
   if (head[0] === 0x50 && head[1] === 0x4b && [0x03, 0x05, 0x07].includes(head[2])) {
     return inspectZip(file);
   }
