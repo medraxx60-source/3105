@@ -518,6 +518,7 @@ private enum UnityFSHeaderParser {
               let compressedInfoSize = readUInt32(bytes, cursor: &cursor),
               let uncompressedInfoSize = readUInt32(bytes, cursor: &cursor),
               declaredSize >= UInt64(cursor),
+              declaredSize <= UInt64(data.count),
               compressedInfoSize > 0,
               uncompressedInfoSize > 0 else { return nil }
 
