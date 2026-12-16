@@ -10,6 +10,8 @@ on:
       - 'ThreeOneOSFive/helpers/PatchBuilderTestHarnessMain.swift'
       - 'ThreeOneOSFive/helpers/PatchPackageCodec.swift'
       - 'ThreeOneOSFive/helpers/PatchProjectModels.swift'
+      - 'PatchBuilderTestApp/**'
+      - 'PatchBuilderTestApp.xcodeproj/**'
       - '.github/workflows/patch-builder-codec.yml'
   workflow_dispatch:
 
@@ -37,10 +39,24 @@ jobs:
         run: swift run firesix-patch-test "$RUNNER_TEMP/from-swift.3105"
       - name: Verify Swift-generated package with the real Swift codec
         run: swift run firesix-patch-test --verify "$RUNNER_TEMP/from-swift.3105"
+      - name: Build isolated iOS test app for Simulator
+        run: |
+          set -euo pipefail
+          xcodebuild \\
+            -project PatchBuilderTestApp.xcodeproj \\
+            -scheme PatchBuilderTestApp \\
+            -configuration Debug \\
+            -sdk iphonesimulator \\
+            -destination 'generic/platform=iOS Simulator' \\
+            -derivedDataPath "$RUNNER_TEMP/FireSiXTestDerivedData" \\
+            CODE_SIGNING_ALLOWED=NO \\
+            build
+          test -d "$RUNNER_TEMP/FireSiXTestDerivedData/Build/Products/Debug-iphonesimulator/PatchBuilderTestApp.app"
       - uses: actions/upload-artifact@v4
         with:
           name: FireSiX-PatchBuilder-codec-roundtrip
           path: |
             ${{ runner.temp }}/from-web.3105
             ${{ runner.temp }}/from-swift.3105
+            ${{ runner.temp }}/FireSiXTestDerivedData/Build/Products/Debug-iphonesimulator/PatchBuilderTestApp.app
           if-no-files-found: error
