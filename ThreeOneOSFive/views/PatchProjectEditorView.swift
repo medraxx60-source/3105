@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import CryptoKit
+import Compression
 
 struct PatchProjectEditorView: View {
     @Environment(\.appLanguage) private var language
@@ -490,6 +491,20 @@ struct PatchRuleEditorView: View {
 
 // MARK: - UnityFS target finder
 
+private struct UnityFSBlockInfo: Equatable {
+    let uncompressedSize: UInt32
+    let compressedSize: UInt32
+    let flags: UInt16
+}
+
+private struct UnityFSNodeInfo: Equatable, Identifiable {
+    let id: Int
+    let offset: UInt64
+    let size: UInt64
+    let flags: UInt32
+    let path: String
+}
+
 private struct UnityFSHeaderInfo: Equatable {
     let formatVersion: UInt32
     let unityVersion: String
@@ -498,6 +513,11 @@ private struct UnityFSHeaderInfo: Equatable {
     let compressedBlockInfoSize: UInt32
     let uncompressedBlockInfoSize: UInt32
     let flags: UInt32
+    let blockCount: Int
+    let nodeCount: Int
+    let blockInfoHash: String
+    let nodes: [UnityFSNodeInfo]
+    let metadataStatus: String
 
     private var blockInfoCompression: String {
         switch flags & 0x3F {
@@ -512,74 +532,186 @@ private struct UnityFSHeaderInfo: Equatable {
     var summary: String {
         let location = (flags & 0x80) != 0 ? "no final do arquivo" : "após o cabeçalho"
         let declared = ByteCountFormatter.string(
-            byteCount: Int64(clamping: declaredFileSize),
+            fromByteCount: Int64(clamping: declaredFileSize),
             countStyle: .file
         )
-        return "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)\nArquivo: \(declared) • Blocos: \(blockInfoCompression) • Info: \(compressedBlockInfoSize)/\(uncompressedBlockInfoSize) bytes • \(location)"
+        return "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)\nArquivo: \(declared) • Blocos: \(blockInfoCompression) • Info: \(compressedBlockInfoSize)/\(uncompressedBlockInfoSize) bytes • \(location)\nMetadados: \(metadataStatus) • \(blockCount) blocos • \(nodeCount) arquivos"
     }
 }
 
 private enum UnityFSHeaderParser {
+    private static let maximumMetadataBytes = 256 * 1_024 * 1_024
+    private static let maximumEntries = 100_000
+
     static func parse(_ data: Data) -> UnityFSHeaderInfo? {
-        let bytes = [UInt8](data.prefix(4_096))
-        guard bytes.count >= 8,
-              Array(bytes.prefix(7)) == Array("UnityFS".utf8),
-              bytes[7] == 0 else { return nil }
+        guard let header = parseHeader(data.prefix(4_096), fileSize: UInt64(data.count)) else {
+            return nil
+        }
+        let metadataOffset: Int
+        if (header.flags & 0x80) != 0 {
+            guard header.compressedBlockInfoSize <= data.count else { return nil }
+            metadataOffset = data.count - Int(header.compressedBlockInfoSize)
+        } else {
+            metadataOffset = header.headerEnd
+        }
+        let metadataEnd = metadataOffset.addingReportingOverflow(Int(header.compressedBlockInfoSize))
+        guard !metadataEnd.overflow, metadataOffset >= 0, metadataEnd.partialValue <= data.count else {
+            return nil
+        }
+        let compressed = data.subdata(in: metadataOffset..<metadataEnd.partialValue)
+        guard let decoded = decompressMetadata(
+            compressed,
+            expectedSize: Int(header.uncompressedBlockInfoSize),
+            compression: header.flags & 0x3F
+        ) else {
+            return makeInfo(header: header, blockCount: 0, nodeCount: 0, hash: "", nodes: [],
+                            status: "compressão não suportada ou metadados inválidos")
+        }
+        guard let metadata = parseMetadata(decoded) else {
+            return makeInfo(header: header, blockCount: 0, nodeCount: 0, hash: "", nodes: [],
+                            status: "estrutura interna inválida")
+        }
+        return makeInfo(header: header, blockCount: metadata.blocks, nodeCount: metadata.nodes.count,
+                        hash: metadata.hash, nodes: metadata.nodes, status: "lidos e validados")
+    }
 
+    private struct Header {
+        let formatVersion: UInt32
+        let unityVersion: String
+        let unityRevision: String
+        let declaredFileSize: UInt64
+        let compressedBlockInfoSize: UInt32
+        let uncompressedBlockInfoSize: UInt32
+        let flags: UInt32
+        let headerEnd: Int
+    }
+
+    private static func parseHeader(_ data: Data.SubSequence, fileSize: UInt64) -> Header? {
+        let bytes = Array(data)
+        guard bytes.count >= 8, Array(bytes.prefix(7)) == Array("UnityFS".utf8), bytes[7] == 0 else {
+            return nil
+        }
         var cursor = 8
-        guard let formatVersion = readUInt32(bytes, cursor: &cursor),
-              formatVersion > 0,
-              formatVersion <= 100,
-              let unityVersion = readCString(bytes, cursor: &cursor),
-              let unityRevision = readCString(bytes, cursor: &cursor),
+        guard let version = readUInt32(bytes, cursor: &cursor), (1...100).contains(version),
+              let unity = readCString(bytes, cursor: &cursor),
+              let revision = readCString(bytes, cursor: &cursor),
               let declaredSize = readUInt64(bytes, cursor: &cursor),
-              let compressedInfoSize = readUInt32(bytes, cursor: &cursor),
-              let uncompressedInfoSize = readUInt32(bytes, cursor: &cursor),
+              let compressed = readUInt32(bytes, cursor: &cursor),
+              let uncompressed = readUInt32(bytes, cursor: &cursor),
               let flags = readUInt32(bytes, cursor: &cursor),
-              declaredSize >= UInt64(cursor),
-              declaredSize <= UInt64(data.count),
-              compressedInfoSize > 0,
-              uncompressedInfoSize > 0,
-              UInt64(compressedInfoSize) <= declaredSize,
-              UInt64(uncompressedInfoSize) <= 256 * 1_024 * 1_024 else { return nil }
+              declaredSize >= UInt64(cursor), declaredSize <= fileSize,
+              compressed > 0, uncompressed > 0,
+              uncompressed <= maximumMetadataBytes,
+              UInt64(compressed) <= declaredSize else { return nil }
 
-        return UnityFSHeaderInfo(
-            formatVersion: formatVersion,
-            unityVersion: unityVersion,
-            unityRevision: unityRevision,
-            declaredFileSize: declaredSize,
-            compressedBlockInfoSize: compressedInfoSize,
-            uncompressedBlockInfoSize: uncompressedInfoSize,
-            flags: flags
-        )
+        // UnityFS format v7+ aligns the data stream to a 16-byte boundary.
+        if version >= 7 {
+            cursor = (cursor + 15) & ~15
+        }
+        guard cursor <= bytes.count || (flags & 0x80) != 0 else { return nil }
+        return Header(formatVersion: version, unityVersion: unity, unityRevision: revision,
+                      declaredFileSize: declaredSize, compressedBlockInfoSize: compressed,
+                      uncompressedBlockInfoSize: uncompressed, flags: flags, headerEnd: cursor)
+    }
+
+    private static func makeInfo(
+        header: Header, blockCount: Int, nodeCount: Int, hash: String,
+        nodes: [UnityFSNodeInfo], status: String
+    ) -> UnityFSHeaderInfo {
+        UnityFSHeaderInfo(formatVersion: header.formatVersion, unityVersion: header.unityVersion,
+            unityRevision: header.unityRevision, declaredFileSize: header.declaredFileSize,
+            compressedBlockInfoSize: header.compressedBlockInfoSize,
+            uncompressedBlockInfoSize: header.uncompressedBlockInfoSize, flags: header.flags,
+            blockCount: blockCount, nodeCount: nodeCount, blockInfoHash: hash,
+            nodes: nodes, metadataStatus: status)
+    }
+
+    private static func decompressMetadata(_ input: Data, expectedSize: Int, compression: UInt32) -> Data? {
+        guard expectedSize > 0, expectedSize <= maximumMetadataBytes else { return nil }
+        if compression == 0 {
+            return input.count == expectedSize ? input : nil
+        }
+        let algorithm: compression_algorithm
+        switch compression {
+        case 1: algorithm = COMPRESSION_LZMA
+        case 2, 3: algorithm = COMPRESSION_LZ4
+        default: return nil
+        }
+        var output = Data(count: expectedSize)
+        let decodedCount = output.withUnsafeMutableBytes { destination in
+            input.withUnsafeBytes { source in
+                guard let destinationBase = destination.bindMemory(to: UInt8.self).baseAddress,
+                      let sourceBase = source.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+                return compression_decode_buffer(
+                    destinationBase, expectedSize, sourceBase, input.count, nil, algorithm
+                )
+            }
+        }
+        guard decodedCount == expectedSize else { return nil }
+        return output
+    }
+
+    private static func parseMetadata(_ data: Data) -> (blocks: Int, nodes: [UnityFSNodeInfo], hash: String)? {
+        let bytes = [UInt8](data)
+        guard bytes.count >= 20 else { return nil }
+        var cursor = 0
+        let hashBytes = Array(bytes[0..<16])
+        cursor = 16
+        guard let blockCountRaw = readUInt32(bytes, cursor: &cursor),
+              blockCountRaw <= maximumEntries else { return nil }
+        let blockCount = Int(blockCountRaw)
+        let blockBytes = blockCount.multipliedReportingOverflow(by: 10)
+        guard !blockBytes.overflow, cursor + blockBytes.partialValue + 4 <= bytes.count else { return nil }
+        for _ in 0..<blockCount {
+            guard readUInt32(bytes, cursor: &cursor) != nil,
+                  readUInt32(bytes, cursor: &cursor) != nil,
+                  readUInt16(bytes, cursor: &cursor) != nil else { return nil }
+        }
+        guard let nodeCountRaw = readUInt32(bytes, cursor: &cursor),
+              nodeCountRaw <= maximumEntries else { return nil }
+        var nodes: [UnityFSNodeInfo] = []
+        nodes.reserveCapacity(Int(nodeCountRaw))
+        for index in 0..<Int(nodeCountRaw) {
+            guard let offset = readUInt64(bytes, cursor: &cursor),
+                  let size = readUInt64(bytes, cursor: &cursor),
+                  let flags = readUInt32(bytes, cursor: &cursor),
+                  let path = readCString(bytes, cursor: &cursor),
+                  !path.isEmpty, !path.hasPrefix("/"),
+                  !path.split(separator: "/").contains("..") else { return nil }
+            nodes.append(UnityFSNodeInfo(id: index, offset: offset, size: size, flags: flags, path: path))
+        }
+        guard cursor == bytes.count else { return nil }
+        let hash = hashBytes.map { String(format: "%02x", $0) }.joined()
+        return (blockCount, nodes, hash)
     }
 
     private static func readCString(_ bytes: [UInt8], cursor: inout Int) -> String? {
         guard cursor < bytes.count else { return nil }
         let start = cursor
-        while cursor < bytes.count, bytes[cursor] != 0, cursor - start <= 256 {
-            cursor += 1
-        }
-        guard cursor < bytes.count, cursor - start <= 256 else { return nil }
-        let value = String(bytes: bytes[start..<cursor], encoding: .utf8)
+        while cursor < bytes.count, bytes[cursor] != 0, cursor - start <= 4_096 { cursor += 1 }
+        guard cursor < bytes.count, cursor - start <= 4_096,
+              let value = String(bytes: bytes[start..<cursor], encoding: .utf8) else { return nil }
         cursor += 1
         return value
     }
 
+    private static func readUInt16(_ bytes: [UInt8], cursor: inout Int) -> UInt16? {
+        guard cursor <= bytes.count - 2 else { return nil }
+        let value = (UInt16(bytes[cursor]) << 8) | UInt16(bytes[cursor + 1])
+        cursor += 2
+        return value
+    }
+
     private static func readUInt32(_ bytes: [UInt8], cursor: inout Int) -> UInt32? {
-        guard cursor + 4 <= bytes.count else { return nil }
-        let value = bytes[cursor..<(cursor + 4)].reduce(UInt32(0)) {
-            ($0 << 8) | UInt32($1)
-        }
+        guard cursor <= bytes.count - 4 else { return nil }
+        let value = bytes[cursor..<(cursor + 4)].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
         cursor += 4
         return value
     }
 
     private static func readUInt64(_ bytes: [UInt8], cursor: inout Int) -> UInt64? {
-        guard cursor + 8 <= bytes.count else { return nil }
-        let value = bytes[cursor..<(cursor + 8)].reduce(UInt64(0)) {
-            ($0 << 8) | UInt64($1)
-        }
+        guard cursor <= bytes.count - 8 else { return nil }
+        let value = bytes[cursor..<(cursor + 8)].reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
         cursor += 8
         return value
     }
