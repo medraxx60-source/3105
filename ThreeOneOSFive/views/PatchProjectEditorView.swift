@@ -810,7 +810,9 @@ private struct PatchTargetFinderView: View {
                     .disabled(isWorking)
                     .fileImporter(
                         isPresented: $showAssetImporter,
-                        allowedContentTypes: [.data, .item],
+                        // UnityFS assets often have opaque/nonstandard extensions.
+                        // UTType.item avoids filtering them by filename extension.
+                        allowedContentTypes: [.item],
                         allowsMultipleSelection: false
                     ) { result in
                         importAsset(result)
@@ -826,7 +828,7 @@ private struct PatchTargetFinderView: View {
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
                         } else {
-                            Label("Cabeçalho UnityFS não reconhecido", systemImage: "exclamationmark.triangle")
+                            Label("Arquivo carregado, mas a análise UnityFS falhou. Verifique o formato e a compressão dos metadados.", systemImage: "exclamationmark.triangle")
                                 .font(.caption)
                                 .foregroundStyle(.orange)
                         }
