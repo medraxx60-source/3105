@@ -50,7 +50,7 @@ struct PatchBuilderTestView: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(project.name).font(.headline)
                                 Text("Regras: \(project.rules.count)")
-                                Text("Bundle ID: \(project.allBundleIdentifiers.joined(separator: ", "))")
+                                Text("Bundle ID: \(displayedBundleIDs)")
                                     .font(.caption.monospaced()).foregroundStyle(.secondary)
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
