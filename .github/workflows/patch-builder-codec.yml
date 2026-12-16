@@ -1,0 +1,46 @@
+name: Verify FireSiX Patch Builder Codec
+
+on:
+  pull_request:
+    paths:
+      - 'admin/patch-builder.html'
+      - 'admin/patch-builder-codec.js'
+      - 'scripts/patch-builder-codec-smoke.mjs'
+      - 'Package.swift'
+      - 'ThreeOneOSFive/helpers/PatchBuilderTestHarnessMain.swift'
+      - 'ThreeOneOSFive/helpers/PatchPackageCodec.swift'
+      - 'ThreeOneOSFive/helpers/PatchProjectModels.swift'
+      - '.github/workflows/patch-builder-codec.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-runtime-codec:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Show toolchain
+        run: |
+          node --version
+          swift --version
+      - name: Generate package with the web codec
+        run: node scripts/patch-builder-codec-smoke.mjs "$RUNNER_TEMP/from-web.3105"
+      - name: Verify web-generated package with the real Swift codec
+        run: swift run firesix-patch-test --verify "$RUNNER_TEMP/from-web.3105"
+      - name: Generate package with the real Swift codec
+        run: swift run firesix-patch-test "$RUNNER_TEMP/from-swift.3105"
+      - name: Verify Swift-generated package with the real Swift codec
+        run: swift run firesix-patch-test --verify "$RUNNER_TEMP/from-swift.3105"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FireSiX-PatchBuilder-codec-roundtrip
+          path: |
+            ${{ runner.temp }}/from-web.3105
+            ${{ runner.temp }}/from-swift.3105
+          if-no-files-found: error
