@@ -769,11 +769,6 @@ private struct PatchTargetCandidate: Identifiable {
     let unityFS: UnityFSHeaderInfo?
 }
 
-private enum PatchTargetFinderImportMode: Equatable {
-    case asset
-    case folder
-}
-
 private struct PatchTargetFinderView: View {
     @Environment(\.dismiss) private var dismiss
 
