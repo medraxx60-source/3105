@@ -62,6 +62,14 @@ struct PatchBuilderTestView: View {
                         }
                         .buttonStyle(.bordered)
                         .disabled(isWorking)
+                        Button {
+                            restoreSandbox()
+                        } label: {
+                            Label("Restaurar original", systemImage: "arrow.uturn.backward")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(isWorking)
                     }
                     GroupBox("Resultado") {
                         Text(status).frame(maxWidth: .infinity, alignment: .leading)
@@ -130,6 +138,20 @@ struct PatchBuilderTestView: View {
 
     private func runAutomatedSmokeTest() {
         do {
+            let documents = try FileManager.default.url(
+                for: .documentDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )
+            let root = documents.appendingPathComponent("FireSiXPatchTest", isDirectory: true)
+            let originalFile = root.appendingPathComponent("Assets/patch-builder-smoke-test.txt")
+            try FileManager.default.createDirectory(
+                at: originalFile.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data("FireSiX original baseline".utf8).write(to: originalFile, options: .atomic)
+
             guard let fixture = Bundle.main.url(forResource: "SmokeTest", withExtension: "3105") else {
                 throw PatchPackageError.invalidPasswordOrCorruptedPackage
             }
@@ -138,20 +160,22 @@ struct PatchBuilderTestView: View {
             guard status.hasPrefix("SUCESSO:") else {
                 throw PatchPackageError.applyFailed
             }
-            let documents = try FileManager.default.url(
-                for: .documentDirectory,
-                in: .userDomainMask,
-                appropriateFor: nil,
-                create: true
-            )
-            let root = documents.appendingPathComponent("FireSiXPatchTest", isDirectory: true)
-            let payloadURL = root.appendingPathComponent("Assets/patch-builder-smoke-test.txt")
-            let payload = try Data(contentsOf: payloadURL)
-            guard String(data: payload, encoding: .utf8) == "FireSiX Patch Builder cross-runtime codec test" else {
+            let patched = try Data(contentsOf: originalFile)
+            guard String(data: patched, encoding: .utf8) == "FireSiX Patch Builder cross-runtime codec test" else {
                 throw PatchPackageError.invalidPasswordOrCorruptedPackage
             }
-            try Data("PASS".utf8).write(to: root.appendingPathComponent("SMOKE_TEST_OK"), options: .atomic)
-            status = "SUCESSO: importação, decode nativo, aplicação no sandbox e leitura do conteúdo confirmados no Simulator."
+
+            restoreSandbox()
+            guard status.hasPrefix("RESTAURADO:") else {
+                throw PatchPackageError.restoreFailed
+            }
+            let restored = try Data(contentsOf: originalFile)
+            guard String(data: restored, encoding: .utf8) == "FireSiX original baseline" else {
+                throw PatchPackageError.restoreFailed
+            }
+            try Data("PASS: import, native decode, apply, read-back and restore".utf8)
+                .write(to: documents.appendingPathComponent("SMOKE_TEST_OK"), options: .atomic)
+            status = "SUCESSO: importação, decode nativo, aplicação, leitura e restauração confirmados no Simulator."
             refreshAppliedFiles()
         } catch {
             status = "FALHA NO SMOKE TEST DO SIMULATOR: \(error.localizedDescription)"
@@ -178,7 +202,10 @@ struct PatchBuilderTestView: View {
             )
             let destination = documents.appendingPathComponent("FireSiXPatchTest", isDirectory: true)
             let stage = documents.appendingPathComponent(".FireSiXPatchTest-stage-\(UUID().uuidString)", isDirectory: true)
-            let previous = documents.appendingPathComponent(".FireSiXPatchTest-backup-\(UUID().uuidString)", isDirectory: true)
+            let previous = documents.appendingPathComponent(".FireSiXPatchTest-originals", isDirectory: true)
+            guard !fileManager.fileExists(atPath: previous.path) else {
+                throw PatchPackageError.projectAlreadyApplied
+            }
             staging = stage
             backup = previous
             try fileManager.createDirectory(at: stage, withIntermediateDirectories: false)
@@ -226,10 +253,7 @@ struct PatchBuilderTestView: View {
                 }
                 throw error
             }
-            if fileManager.fileExists(atPath: previous.path) {
-                try? fileManager.removeItem(at: previous)
-            }
-            backup = nil
+            // Keep the original directory until the explicit restore action.
             status = "SUCESSO: \(project.rules.count) arquivo(s) aplicados e relidos com SHA-256 dentro do sandbox do app de teste."
             refreshAppliedFiles()
         } catch {
@@ -244,6 +268,46 @@ struct PatchBuilderTestView: View {
                 }
             }
             status = "Falha ao aplicar no sandbox: \(error.localizedDescription)"
+        }
+    }
+
+    private func restoreSandbox() {
+        let fileManager = FileManager.default
+        do {
+            let documents = try fileManager.url(
+                for: .documentDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )
+            let destination = documents.appendingPathComponent("FireSiXPatchTest", isDirectory: true)
+            let backup = documents.appendingPathComponent(".FireSiXPatchTest-originals", isDirectory: true)
+            let displaced = documents.appendingPathComponent(
+                ".FireSiXPatchTest-applied-\(UUID().uuidString)",
+                isDirectory: true
+            )
+            guard fileManager.fileExists(atPath: backup.path) else {
+                throw PatchPackageError.restoreFailed
+            }
+            if fileManager.fileExists(atPath: destination.path) {
+                try fileManager.moveItem(at: destination, to: displaced)
+            }
+            do {
+                try fileManager.moveItem(at: backup, to: destination)
+                if fileManager.fileExists(atPath: displaced.path) {
+                    try? fileManager.removeItem(at: displaced)
+                }
+            } catch {
+                if fileManager.fileExists(atPath: displaced.path),
+                   !fileManager.fileExists(atPath: destination.path) {
+                    try? fileManager.moveItem(at: displaced, to: destination)
+                }
+                throw error
+            }
+            status = "RESTAURADO: os arquivos originais foram recuperados no sandbox de teste."
+            refreshAppliedFiles()
+        } catch {
+            status = "Falha ao restaurar o sandbox: \(error.localizedDescription)"
         }
     }
 
