@@ -495,9 +495,23 @@ private struct UnityFSHeaderInfo: Equatable {
     let unityVersion: String
     let unityRevision: String
     let declaredFileSize: UInt64
+    let compressedBlockInfoSize: UInt32
+    let uncompressedBlockInfoSize: UInt32
+    let flags: UInt32
+
+    private var blockInfoCompression: String {
+        switch flags & 0x3F {
+        case 0: return "sem compressão"
+        case 1: return "LZMA"
+        case 2: return "LZ4"
+        case 3: return "LZ4HC"
+        default: return "tipo \(flags & 0x3F) (não reconhecido)"
+        }
+    }
 
     var summary: String {
-        "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)"
+        let location = (flags & 0x80) != 0 ? "no final do arquivo" : "após o cabeçalho"
+        return "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)\nBlocos: \(blockInfoCompression) • Info: \(compressedBlockInfoSize)/\(uncompressedBlockInfoSize) bytes • \(location)"
     }
 }
 
@@ -517,16 +531,22 @@ private enum UnityFSHeaderParser {
               let declaredSize = readUInt64(bytes, cursor: &cursor),
               let compressedInfoSize = readUInt32(bytes, cursor: &cursor),
               let uncompressedInfoSize = readUInt32(bytes, cursor: &cursor),
+              let flags = readUInt32(bytes, cursor: &cursor),
               declaredSize >= UInt64(cursor),
               declaredSize <= UInt64(data.count),
               compressedInfoSize > 0,
-              uncompressedInfoSize > 0 else { return nil }
+              uncompressedInfoSize > 0,
+              UInt64(compressedInfoSize) <= declaredSize,
+              UInt64(uncompressedInfoSize) <= 256 * 1_024 * 1_024 else { return nil }
 
         return UnityFSHeaderInfo(
             formatVersion: formatVersion,
             unityVersion: unityVersion,
             unityRevision: unityRevision,
-            declaredFileSize: declaredSize
+            declaredFileSize: declaredSize,
+            compressedBlockInfoSize: compressedInfoSize,
+            uncompressedBlockInfoSize: uncompressedInfoSize,
+            flags: flags
         )
     }
 
