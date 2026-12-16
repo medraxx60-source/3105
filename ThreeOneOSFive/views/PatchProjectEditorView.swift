@@ -942,7 +942,7 @@ private struct PatchTargetFinderView: View {
             }
             .fileImporter(
                 isPresented: $showFileImporter,
-                allowedContentTypes: fileImporterMode == .folder ? [.folder] : [.item],
+                allowedContentTypes: fileImporterMode == .folder ? [.folder] : [.data, .item],
                 allowsMultipleSelection: false
             ) { result in
                 switch fileImporterMode {
