@@ -23,6 +23,8 @@ jobs:
         run: |
           node --check patch-assistant/app.js
           node --check patch-assistant/sw.js
+          node --check patch-assistant/tests/codec-smoke.mjs
+          node patch-assistant/tests/codec-smoke.mjs
       - name: Validate required PWA files
         run: |
           test -s patch-assistant/index.html
@@ -30,6 +32,7 @@ jobs:
           test -s patch-assistant/app.js
           test -s patch-assistant/manifest.webmanifest
           test -s patch-assistant/sw.js
+          test -s patch-assistant/tests/codec-smoke.mjs
           test -s patch-assistant/icon.svg
           grep -q 'serviceWorker.register' patch-assistant/app.js
           grep -q '"display": "standalone"' patch-assistant/manifest.webmanifest
