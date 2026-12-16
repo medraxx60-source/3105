@@ -35,7 +35,7 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 <header><div class="brand">Fire<span>SiX</span></div><div class="tag">PATCH BUILDER · PROTÓTIPO</div></header>
 <main>
 <h1>Analise arquivos para um projeto de patch</h1>
-<p>Adicione arquivos individuais, pastas, ZIPs ou Unity AssetBundle (UnityFS). Defina manualmente o Bundle ID e o caminho de destino de cada arquivo. Todo o processamento acontece localmente no navegador.</p>
+<p>Adicione arquivos individuais, pastas, ZIPs ou Unity AssetBundle (UnityFS). Caminhos no padrão Application/BundleID/caminho são mapeados automaticamente; nos demais casos, informe o Bundle ID e o destino de cada arquivo. Todo o processamento acontece localmente no navegador.</p>
 <section class="panel">
 <h2>1. Enviar arquivo</h2>
 <p>Entradas: arquivos individuais, pastas, ZIP e UnityFS/AssetBundle. Limites: 100 MB por arquivo, 250 MB no total e 5.000 arquivos. UnityFS entra como AssetBundle binário completo; não há extração interna nesta versão.</p>
@@ -49,8 +49,8 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 </section>
 <section class="panel" id="target-panel">
 <h2>2. Definir o aplicativo de destino</h2>
-<p>Informe o Bundle ID do aplicativo que você controla ou tem autorização para modificar. O destino não será deduzido da estrutura do arquivo.</p>
-<label for="target-bundle" style="display:block;font-size:13px;color:var(--muted);margin:10px 0 6px">Bundle ID</label>
+<p>Este é o Bundle ID padrão para arquivos sem prefixo Application/BundleID. Cada linha permite revisar ou alterar seu próprio Bundle ID. Use apenas aplicativos que você controla ou tem autorização para modificar.</p>
+<label for="target-bundle" style="display:block;font-size:13px;color:var(--muted);margin:10px 0 6px">Bundle ID padrão (arquivos sem prefixo)</label>
 <input id="target-bundle" value="com.firesix.patchtest" maxlength="255" autocomplete="off" spellcheck="false" style="width:100%;min-height:44px;border-radius:10px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3;padding:10px;font:inherit">
 <div class="status">Cada arquivo terá um caminho de destino editável. Use apenas destinos válidos do aplicativo e arquivos próprios ou autorizados.</div>
 </section>
