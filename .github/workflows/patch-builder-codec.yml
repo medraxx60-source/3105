@@ -1,0 +1,91 @@
+name: Verify FireSiX Patch Builder Codec
+
+on:
+  pull_request:
+    paths:
+      - 'admin/patch-builder.html'
+      - 'admin/patch-builder-codec.mjs'
+      - 'scripts/patch-builder-codec-smoke.mjs'
+      - 'Package.swift'
+      - 'ThreeOneOSFive/helpers/PatchBuilderTestHarnessMain.swift'
+      - 'ThreeOneOSFive/helpers/PatchPackageCodec.swift'
+      - 'ThreeOneOSFive/helpers/PatchProjectModels.swift'
+      - 'PatchBuilderTestApp/**'
+      - 'PatchBuilderTestApp.xcodeproj/**'
+      - '.github/workflows/patch-builder-codec.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-runtime-codec:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Show toolchain
+        run: |
+          node --version
+          swift --version
+          xcodebuild -version
+      - name: Generate package with the web codec
+        run: node scripts/patch-builder-codec-smoke.mjs "$RUNNER_TEMP/from-web.3105"
+      - name: Verify web-generated package with the real Swift codec
+        run: swift run firesix-patch-test --verify "$RUNNER_TEMP/from-web.3105"
+      - name: Generate package with the real Swift codec
+        run: swift run firesix-patch-test "$RUNNER_TEMP/from-swift.3105"
+      - name: Verify Swift-generated package with the real Swift codec
+        run: swift run firesix-patch-test --verify "$RUNNER_TEMP/from-swift.3105"
+      - name: Build isolated iOS test app for Simulator
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project PatchBuilderTestApp.xcodeproj \
+            -scheme PatchBuilderTestApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/FireSiXTestDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          APP_PATH="$RUNNER_TEMP/FireSiXTestDerivedData/Build/Products/Debug-iphonesimulator/PatchBuilderTestApp.app"
+          test -d "$APP_PATH"
+          cp "$RUNNER_TEMP/from-web.3105" "$APP_PATH/SmokeTest.3105"
+      - name: Run import and sandbox-apply smoke test in iOS Simulator
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/FireSiXTestDerivedData/Build/Products/Debug-iphonesimulator/PatchBuilderTestApp.app"
+          DEVICE_ID="$(xcrun simctl list devices available | sed -nE 's/.*iPhone[^()]*\(([0-9A-F-]{36})\).*/\1/p' | head -n 1)"
+          if [ -z "$DEVICE_ID" ]; then
+            echo "No available iPhone Simulator device was found."
+            xcrun simctl list devices available
+            exit 1
+          fi
+          xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" "$APP_PATH"
+          xcrun simctl launch "$DEVICE_ID" com.firesix.patchtest --run-smoke-test
+          for attempt in $(seq 1 45); do
+            APP_CONTAINER="$(xcrun simctl get_app_container "$DEVICE_ID" com.firesix.patchtest data)"
+            if [ -f "$APP_CONTAINER/Documents/FireSiXPatchTest/SMOKE_TEST_OK" ]; then
+              echo "PASS: iOS Simulator imported the .3105 package, decoded it with PatchPackageCodec, applied the file in its own Documents sandbox, and verified the payload."
+              cat "$APP_CONTAINER/Documents/FireSiXPatchTest/SMOKE_TEST_OK"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Simulator smoke test did not create its success marker."
+          xcrun simctl spawn "$DEVICE_ID" log show --last 2m --style compact --predicate 'process == "PatchBuilderTestApp"' || true
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FireSiX-PatchBuilder-codec-roundtrip
+          path: |
+            ${{ runner.temp }}/from-web.3105
+            ${{ runner.temp }}/from-swift.3105
+            ${{ runner.temp }}/FireSiXTestDerivedData/Build/Products/Debug-iphonesimulator/PatchBuilderTestApp.app
+          if-no-files-found: error
