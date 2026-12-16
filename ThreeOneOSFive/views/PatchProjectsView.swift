@@ -171,6 +171,36 @@ struct PatchProjectsView: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 8)
 
+                HStack(spacing: 10) {
+                    Button {
+                        showCreate = true
+                    } label: {
+                        Label("Criar patch .3105", systemImage: "plus.circle.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(Color.black)
+                            .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.isBusy)
+
+                    Button {
+                        showImporter = true
+                    } label: {
+                        Label("Importar .3105", systemImage: "square.and.arrow.down")
+                            .font(.system(size: 14, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(.white)
+                            .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(AppTheme.accent.opacity(0.35), lineWidth: 1)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.isBusy)
+                }
+                .padding(.horizontal, 18)
 
                 if let operation = applyingPackageToggle, store.isBusy {
                     HStack(spacing: 12) {
@@ -192,13 +222,8 @@ struct PatchProjectsView: View {
                     .accessibilityElement(children: .combine)
                 }
 
-                FireSiXBannerCarousel()
-                    .padding(.horizontal, 18)
-                    .overlay(alignment: .top) {
-                        syncStatusNotice
-                            .padding(.horizontal, 20)
-                            .offset(y: -14)
-                    }
+                syncStatusNotice
+                    .padding(.horizontal, 20)
 
                 inlineNotice
                     .padding(.horizontal, 20)
