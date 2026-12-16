@@ -64,8 +64,15 @@ const protectedResult = await verifyPackage(protectedPackage, "firesix-test-only
 assert.equal(protectedResult.protectedFlag, true);
 await assert.rejects(() => verifyPackage(protectedPackage, "wrong-password"));
 
-const corrupted = protectedPackage.slice();
-corrupted[corrupted.length - 1] ^= 0x01;
+const protectedXml = new TextDecoder().decode(protectedPackage.slice(magic.length));
+const encryptedMarker = "<key>encryptedPayload</key><data>";
+const encryptedStart = protectedXml.indexOf(encryptedMarker) + encryptedMarker.length;
+assert.ok(encryptedStart >= encryptedMarker.length);
+const changedBase64 = protectedXml[encryptedStart] === "A" ? "B" : "A";
+const corruptedBody = encoder.encode(protectedXml.slice(0, encryptedStart) + changedBase64 + protectedXml.slice(encryptedStart + 1));
+const corrupted = new Uint8Array(magic.length + corruptedBody.length);
+corrupted.set(magic);
+corrupted.set(corruptedBody, magic.length);
 await assert.rejects(() => verifyPackage(corrupted, "firesix-test-only"));
 
 console.log("3105 cross-runtime crypto tests passed: public, password-protected, wrong-password and tamper cases.");
