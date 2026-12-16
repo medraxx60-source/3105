@@ -1,17 +1,9 @@
 name: Build unsigned IPA
 
-# Manual builds remain available; this branch-only trigger is for the authorized Patch Assistant test build.
+# IPA builds are intentionally manual-only during development to avoid consuming GitHub Actions minutes.
+# Run workflow_dispatch once the Patch Assistant implementation is complete and ready for final validation.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'feat/firesix-patch-assistant'
-    paths:
-      - '.github/workflows/build-unsigned-ipa.yml'
-      - 'ThreeOneOSFive/views/PatchProjectEditorView.swift'
-      - 'ThreeOneOSFive/helpers/PatchProjectModels.swift'
-      - 'ThreeOneOSFive/helpers/PatchPackageCodec.swift'
-      - 'ThreeOneOSFive/helpers/PatchWorkspaceService.swift'
 
 permissions:
   contents: read
