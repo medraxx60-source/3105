@@ -35,26 +35,24 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 <header><div class="brand">Fire<span>SiX</span></div><div class="tag">PATCH BUILDER · PROTÓTIPO</div></header>
 <main>
 <h1>Analise arquivos para um projeto de patch</h1>
-<p>Envie ZIP ou Unity AssetBundle (UnityFS). O formato é identificado pela assinatura binária. A análise acontece localmente no navegador; o arquivo não é enviado ao servidor.</p>
+<p>Adicione arquivos individuais, pastas, ZIPs ou Unity AssetBundle (UnityFS). Defina manualmente o Bundle ID e o caminho de destino de cada arquivo. Todo o processamento acontece localmente no navegador.</p>
 <section class="panel">
 <h2>1. Enviar arquivo</h2>
-<p>Formatos reconhecidos: ZIP (até 100 MB compactados) e UnityFS (até 100 MB). Para UnityFS, esta etapa valida somente o cabeçalho e os metadados básicos, sem desempacotar o AssetBundle.</p>
+<p>Entradas: arquivos individuais, pastas, ZIP e UnityFS/AssetBundle. Limites: 100 MB por arquivo, 250 MB no total e 5.000 arquivos. UnityFS entra como AssetBundle binário completo; não há extração interna nesta versão.</p>
 <div class="drop" id="drop">
 <div aria-hidden="true" style="font-size:34px">⇧</div>
-<strong>Arraste um ZIP ou Unity AssetBundle para cá</strong>
-<small>O formato será detectado automaticamente pelo conteúdo do arquivo.</small>
-<div style="margin-top:16px"><label class="file-button primary" for="source-file">Selecionar arquivo</label><input id="source-file" type="file"></div>
+<strong>Arraste arquivos, um ZIP ou um AssetBundle para cá</strong>
+<small>Você também pode selecionar vários arquivos ou uma pasta inteira.</small>
+<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px"><label class="file-button primary" for="source-file">Selecionar arquivos</label><input id="source-file" type="file" multiple><label class="file-button" for="folder-file">Selecionar pasta</label><input id="folder-file" type="file" webkitdirectory multiple></div>
 </div>
-<div id="status" class="status" role="status" aria-live="polite">Aguardando arquivo ZIP.</div>
+<div id="status" class="status" role="status" aria-live="polite">Aguardando arquivos.</div>
 </section>
 <section class="panel" id="target-panel">
-<h2>2. Perfil do aplicativo de teste</h2>
-<p>O destino é restrito ao aplicativo de teste controlado. O perfil aplica um diretório padrão, sem exigir que você informe o caminho de cada arquivo.</p>
-<label for="target-profile" style="display:block;font-size:13px;color:var(--muted);margin:10px 0 6px">Aplicativo de destino</label>
-<select id="target-profile" style="width:100%;min-height:44px;border-radius:10px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3;padding:10px;font:inherit">
-<option value="com.firesix.patchtest">FireSiX Controlled Test · com.firesix.patchtest</option>
-</select>
-<div class="status">O gerador aceita somente o Bundle ID do aplicativo controlado. Para ZIP, a estrutura deve começar por <code>Application/com.firesix.patchtest/</code>.</div>
+<h2>2. Definir o aplicativo de destino</h2>
+<p>Informe o Bundle ID do aplicativo que você controla ou tem autorização para modificar. O destino não será deduzido da estrutura do arquivo.</p>
+<label for="target-bundle" style="display:block;font-size:13px;color:var(--muted);margin:10px 0 6px">Bundle ID</label>
+<input id="target-bundle" value="com.firesix.patchtest" maxlength="255" autocomplete="off" spellcheck="false" style="width:100%;min-height:44px;border-radius:10px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3;padding:10px;font:inherit">
+<div class="status">Cada arquivo terá um caminho de destino editável. Use apenas destinos válidos do aplicativo e arquivos próprios ou autorizados.</div>
 </section>
 <section class="panel" id="results" hidden>
 <h2>3. Resultado da análise</h2>
@@ -74,20 +72,20 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 <div id="generate-status" class="status" role="status" aria-live="polite">O arquivo ZIP será convertido para o formato nativo 3105.</div>
 </div>
 <div style="overflow-x:auto;margin-top:14px">
-<table><thead><tr><th>Arquivo / caminho</th><th class="hide-mobile">Tamanho</th><th>Destino detectado</th></tr></thead><tbody id="file-rows"></tbody></table>
+<table><thead><tr><th>Arquivo de origem</th><th class="hide-mobile">Tamanho</th><th>Destino no app (caminho relativo)</th></tr></thead><tbody id="file-rows"></tbody></table>
 </div>
 <p id="more-files" style="margin-top:10px"></p>
 </section>
 <section class="panel">
 <h2>4. Próxima etapa</h2>
-<p>ZIP: o painel pode montar um projeto e gerar um pacote .3105 compatível com o codec do app, desde que todos os arquivos estejam no caminho de teste autorizado. UnityFS: por enquanto, apenas identificação e leitura do cabeçalho; não é extraído nem empacotado.</p>
-<div class="status warn">A geração ZIP é restrita a <strong>com.firesix.patchtest</strong>. UnityFS só poderá entrar no fluxo de geração depois de ser fornecido um AssetBundle criado para o app de teste próprio. O pacote gerado pode ser importado no app iOS FireSiX Patch Test para validar a aplicação no sandbox controlado.</div>
+<p>Depois de revisar os caminhos, gere o pacote .3105. ZIPs são extraídos e validados; arquivos individuais e UnityFS são incluídos como dados binários de substituição. O AssetBundle UnityFS é tratado como um arquivo completo, sem desempacotar nem reconstruir seu conteúdo interno.</p>
+<div class="status warn">O gerador não remove criptografia, DRM ou proteções de terceiros, nem contorna mecanismos de integridade/anti-cheat. A aplicação do pacote depende de o app de destino aceitar o Bundle ID e os caminhos definidos.</div>
 </section>
 </main>
-<footer>FireSiX Patch Builder · Geração local no navegador, sem upload do conteúdo. ZIP criptografado, ZIP64 e métodos não suportados são recusados. UnityFS permanece em inspeção de cabeçalho.</footer>
+<footer>FireSiX Patch Builder · Geração local no navegador, sem upload do conteúdo. ZIP criptografado, ZIP64 e métodos não suportados são recusados. UnityFS é incluído como arquivo binário completo; extração interna de AssetBundle não está implementada.</footer>
 <script type="module">
 import { create3105Package } from './patch-builder-codec.mjs';
-let analyzedZip = null;
+let analyzedFiles = [];
 const $=id=>document.getElementById(id);
 const MAX_ENTRIES=5000,MAX_TOTAL=250*1024*1024,MAX_FILE=100*1024*1024,MAX_RATIO=100;
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
@@ -123,6 +121,7 @@ function fmt(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+
 function safePath(path){if(!path||path.startsWith('/')||path.startsWith('\\')||/^[a-zA-Z]:/.test(path)||path.includes('\\')||path.includes('\0'))return false;const parts=path.split('/');return parts.every(p=>p!=='.'&&p!=='..'&&!p.includes(':'));}
 function infer(path){const p=path.split('/');if(p[0]==='Application'&&p.length>=3&&/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9_-]+)+$/.test(p[1]))return 'App · '+p[1];if(p[0]==='AppGroup'&&p.length>=3&&/^group\.[A-Za-z0-9._-]+$/.test(p[1]))return 'App Group';if(p[0]==='settings.json')return 'Configuração';return 'Não identificado';}
 async function inflateRaw(bytes){if(typeof DecompressionStream==='undefined')throw Error('Este navegador não oferece descompressão ZIP compatível. Tente Safari atualizado ou Chrome atualizado.');let stream;try{stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));}catch(e){throw Error('Este navegador não suporta o método DEFLATE deste ZIP.');}const out=await new Response(stream).arrayBuffer();return new Uint8Array(out);}
+
 async function inspectZip(file){
  if(file.size<22)throw Error('Arquivo muito pequeno para ser um ZIP válido.');
  const tailSize=Math.min(file.size,65557),tail=new DataView(await file.slice(file.size-tailSize).arrayBuffer());let eocd=-1;
@@ -175,72 +174,100 @@ async function inspectZip(file){
  for(let i=1;i<localRanges.length;i++)if(localRanges[i][0]<localRanges[i-1][1])throw Error('Entradas ZIP sobrepostas: '+localRanges[i-1][2]+' / '+localRanges[i][2]);
  return {files,folders,total};
 }
-async function handle(file){
- $('results').hidden=true;$('status').className='status';$('status').textContent='Identificando formato e analisando localmente…';
- if(!file)throw Error('Selecione um arquivo.');
- if(file.size>100*1024*1024)throw Error('O arquivo excede o limite de 100 MB.');
- const prefix=new Uint8Array(await file.slice(0,8).arrayBuffer());
- const isUnityFS=prefix.length===8&&new TextDecoder().decode(prefix.subarray(0,7))==='UnityFS'&&prefix[7]===0;
- const isZip=prefix.length>=4&&prefix[0]===0x50&&prefix[1]===0x4b&&([0x03,0x05,0x07].includes(prefix[2]));
- const tbody=$('file-rows');tbody.replaceChildren();
- if(isUnityFS){
-  analyzedZip=null;$('generator').hidden=true;
-  const meta=await inspectUnityFS(file);
-  $('file-count').textContent='1';$('folder-count').textContent='—';$('total-size').textContent=fmt(file.size);
-  $('details').className='status ok';
-  $('details').textContent='UnityFS reconhecido. Cabeçalho validado; conteúdo interno não foi extraído. Perfil de teste selecionado: '+$('target-profile').value+'.';
-  const tr=document.createElement('tr');
-  const a=document.createElement('td');a.textContent=file.name;
-  const b=document.createElement('td');b.className='hide-mobile';b.textContent=fmt(file.size);
-  const c=document.createElement('td');const pill=document.createElement('span');pill.className='pill good';pill.textContent='UnityFS · destino de teste selecionado';c.append(pill);tr.append(a,b,c);tbody.append(tr);
-  $('more-files').textContent='UnityFS v'+meta.formatVersion+' · Player '+(meta.playerVersion||'não informado')+' · Unity '+(meta.engineVersion||'não informado')+' · metadados comprimidos: '+fmt(meta.compressedInfoSize)+'.';
-  $('status').className='status ok';$('status').textContent='UnityFS reconhecido e cabeçalho validado: '+file.name+'. Nenhum conteúdo foi desempacotado.';
- }else if(isZip){
-  if(!file.name.toLowerCase().endsWith('.zip'))throw Error('A assinatura indica ZIP, mas a extensão do arquivo não é .zip. Renomeie o arquivo para .zip e tente novamente.');
-  const result=await inspectZip(file);
-  analyzedZip={name:file.name,files:result.files};
-  $('generator').hidden=false;
-  $('generate-status').className='status';
-  $('generate-status').textContent='Pronto para gerar. O ZIP será processado somente no navegador.';
-  $('generate-package').disabled=false;
-  $('file-count').textContent=result.files.length;$('folder-count').textContent=result.folders;$('total-size').textContent=fmt(result.total);
-  const known=result.files.filter(f=>f.scope.startsWith('App ·')||f.scope==='App Group').length;
-  $('details').className='status '+(known?'ok':'warn');
-  $('details').textContent=known+' arquivo(s) com destino reconhecido. '+(known?'Os identificadores foram lidos da estrutura do ZIP.':'Não foi encontrada a estrutura Application/ ou AppGroup/. O perfil de teste continua selecionado, mas não vamos inventar caminhos.');
-  for(const f of result.files.slice(0,100)){const tr=document.createElement('tr');const a=document.createElement('td');a.textContent=f.name;const b=document.createElement('td');b.className='hide-mobile';b.textContent=fmt(f.size);const c=document.createElement('td');const pill=document.createElement('span');pill.className='pill '+(f.scope.startsWith('App ·')||f.scope==='App Group'?'good':'');pill.textContent=f.scope;c.append(pill);tr.append(a,b,c);tbody.append(tr);}
-  $('more-files').textContent=result.files.length>100?'Mostrando os primeiros 100 de '+result.files.length+' arquivos.':'';
-  $('status').className='status ok';$('status').textContent='ZIP validado: '+file.name+' · '+fmt(file.size)+' compactado · CRC32 verificado em '+result.files.length+' arquivos.';
- }else throw Error('Formato não reconhecido. O arquivo não começa com a assinatura ZIP nem UnityFS.');
- $('results').hidden=false;
+
+function validDestination(path){
+ if(!path||path.trim()!==path||path.startsWith('/')||path.startsWith('\\')||path.includes('\\')||path.includes('//')||/[\\u0000-\\u001f\\u007f]/.test(path))return false;
+ return path.split('/').every(p=>p&&p!=='.'&&p!=='..'&&!p.includes(':'));
 }
-function fail(e){$('status').className='status error';$('status').textContent=e?.message||'Falha ao analisar arquivo.';$('results').hidden=true;}
-$('source-file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f)handle(f).catch(fail);});
+function renderFiles(files){
+ analyzedFiles=files;
+ const tbody=$('file-rows');tbody.replaceChildren();
+ let total=0,folders=0;
+ for(let i=0;i<files.length;i++){
+  const f=files[i];total+=f.size;
+  const tr=document.createElement('tr');
+  const name=document.createElement('td');name.textContent=f.name;
+  const size=document.createElement('td');size.className='hide-mobile';size.textContent=fmt(f.size);
+  const target=document.createElement('td');
+  const input=document.createElement('input');input.type='text';input.dataset.targetIndex=String(i);input.placeholder='Ex.: Data/Assets/arquivo.bundle';input.autocomplete='off';input.spellcheck=false;input.maxLength=4096;
+  input.setAttribute('aria-label','Caminho de destino para '+f.name);
+  input.style.cssText='width:100%;min-width:180px;min-height:38px;padding:8px;border-radius:8px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3;font:inherit;font-size:12px';
+  target.append(input);tr.append(name,size,target);tbody.append(tr);
+ }
+ $('file-count').textContent=files.length;
+ $('folder-count').textContent=folders;
+ $('total-size').textContent=fmt(total);
+ $('details').className='status '+(files.length?'warn':'error');
+ $('details').textContent=files.length+' arquivo(s) carregado(s). Preencha o caminho de destino de cada arquivo antes de gerar o pacote. Nenhum caminho será presumido.';
+ $('more-files').textContent='Todos os '+files.length+' arquivos estão listados para mapeamento.';
+ $('generator').hidden=!files.length;
+ $('results').hidden=!files.length;
+}
+async function handleSelection(fileList){
+ $('results').hidden=true;$('status').className='status';$('status').textContent='Identificando e analisando arquivos localmente…';
+ const selected=Array.from(fileList||[]);
+ if(!selected.length)throw Error('Selecione ao menos um arquivo ou uma pasta.');
+ if(selected.length>MAX_ENTRIES)throw Error('O limite é de '+MAX_ENTRIES+' arquivos por pacote.');
+ for(const f of selected)if(f.size>MAX_FILE)throw Error('O arquivo '+f.name+' excede o limite de 100 MB.');
+ const totalInput=selected.reduce((n,f)=>n+f.size,0);
+ if(totalInput>MAX_TOTAL)throw Error('Os arquivos excedem o limite total de 250 MB.');
+ const first=selected[0],prefix=new Uint8Array(await first.slice(0,8).arrayBuffer());
+ const isUnity=prefix.length===8&&new TextDecoder().decode(prefix.subarray(0,7))==='UnityFS'&&prefix[7]===0;
+ const isZip=prefix.length>=4&&prefix[0]===0x50&&prefix[1]===0x4b&&[0x03,0x05,0x07].includes(prefix[2]);
+ let files=[];
+ if(selected.length===1&&isZip){
+  const result=await inspectZip(first);
+  files=result.files.map(f=>({name:f.name,size:f.size,data:f.data,sourceType:'ZIP'}));
+  $('status').className='status ok';$('status').textContent='ZIP validado; integridade CRC32 conferida em '+files.length+' arquivos.';
+ }else if(selected.length===1&&isUnity){
+  const meta=await inspectUnityFS(first);
+  const data=new Uint8Array(await first.arrayBuffer());
+  files=[{name:first.name,size:first.size,data,sourceType:'UnityFS'}];
+  $('status').className='status ok';$('status').textContent='UnityFS reconhecido e cabeçalho validado. O AssetBundle completo será incluído como substituição binária.';
+  $('more-files').textContent='UnityFS v'+meta.formatVersion+' · Player '+(meta.playerVersion||'não informado')+' · Unity '+(meta.engineVersion||'não informado')+'.';
+ }else{
+  for(const f of selected){
+   const head=new Uint8Array(await f.slice(0,8).arrayBuffer());
+   const zipSig=head.length>=4&&head[0]===0x50&&head[1]===0x4b&&[0x03,0x05,0x07].includes(head[2]);
+   const unitySig=head.length===8&&new TextDecoder().decode(head.subarray(0,7))==='UnityFS'&&head[7]===0;
+   if(zipSig||unitySig)throw Error('Para analisar um ZIP ou UnityFS, selecione esse arquivo sozinho. Arquivos comuns podem ser selecionados em lote.');
+  }
+  files=await Promise.all(selected.map(async f=>({name:f.webkitRelativePath||f.name,size:f.size,data:new Uint8Array(await f.arrayBuffer()),sourceType:'Arquivo'})));
+  $('status').className='status ok';$('status').textContent=files.length+' arquivo(s) carregado(s) localmente.';
+ }
+ if(!files.length)throw Error('Nenhum arquivo utilizável foi encontrado.');
+ if(files.length>MAX_ENTRIES)throw Error('O pacote excede o limite de '+MAX_ENTRIES+' arquivos.');
+ const sum=files.reduce((n,f)=>n+f.size,0);if(sum>MAX_TOTAL)throw Error('O conteúdo excede 250 MB.');
+ renderFiles(files);
+ $('generate-status').className='status';$('generate-status').textContent='Revise o Bundle ID e informe o caminho de destino de cada arquivo.';
+}
+function fail(e){$('status').className='status error';$('status').textContent=e?.message||'Falha ao analisar arquivos.';$('results').hidden=true;$('generator').hidden=true;}
+$('source-file').addEventListener('change',e=>{handleSelection(e.target.files).catch(fail);e.target.value='';});
+$('folder-file').addEventListener('change',e=>{handleSelection(e.target.files).catch(fail);e.target.value='';});
 $('drop').addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('drag');});
 $('drop').addEventListener('dragleave',()=> $('drop').classList.remove('drag'));
-$('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('drag');const f=e.dataTransfer?.files?.[0];if(f)handle(f).catch(fail);});
-
+$('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('drag');handleSelection(e.dataTransfer?.files).catch(fail);});
 $('generate-package').addEventListener('click',async()=>{
  const button=$('generate-package'),status=$('generate-status');
- button.disabled=true;status.className='status';status.textContent='Montando projeto e gerando pacote nativo 3105…';
+ button.disabled=true;status.className='status';status.textContent='Validando destinos e gerando pacote nativo 3105…';
  try{
-  if(!analyzedZip||!analyzedZip.files.length)throw Error('Nenhum arquivo ZIP válido está carregado.');
-  const bundleID=$('target-profile').value;
-  if(bundleID!=='com.firesix.patchtest')throw Error('O destino selecionado não é o aplicativo controlado.');
-  const prefix='Application/'+bundleID+'/';const rules=[];
-  for(const file of analyzedZip.files){
-   if(!file.name.startsWith(prefix))throw Error('O ZIP contém arquivo fora do destino autorizado. Todos os arquivos precisam estar dentro de '+prefix);
-   const relativePath=file.name.slice(prefix.length);
-   if(!relativePath||relativePath.endsWith('/'))continue;
-   rules.push({id:crypto.randomUUID().toUpperCase(),bundleID,relativePath,replacementFilename:relativePath.split('/').pop(),replacementData:file.data});
-  }
-  if(!rules.length)throw Error('Não há arquivos de substituição dentro da pasta Application/'+bundleID+'/');
-  const project={id:crypto.randomUUID().toUpperCase(),name:$('project-name').value,author:$('project-author').value,isPrivate:false,createdAt:new Date(),updatedAt:new Date(),bundleIdentifiers:[bundleID],directories:[],rules};
+  if(!analyzedFiles.length)throw Error('Nenhum arquivo válido está carregado.');
+  const bundleID=$('target-bundle').value.trim();
+  if(!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(bundleID))throw Error('Informe um Bundle ID válido, por exemplo com.exemplo.app.');
+  const inputs=Array.from(document.querySelectorAll('input[data-target-index]'));
+  if(inputs.length!==analyzedFiles.length)throw Error('A lista de mapeamento está incompleta.');
+  const rules=analyzedFiles.map((file,i)=>{
+   const relativePath=inputs[i].value.trim();
+   if(!validDestination(relativePath))throw Error('Defina um caminho relativo válido para: '+file.name);
+   return {id:crypto.randomUUID().toUpperCase(),bundleID,relativePath,replacementFilename:relativePath.split('/').pop(),replacementData:file.data};
+  });
+  const project={id:crypto.randomUUID().toUpperCase(),name:$('project-name').value.trim(),author:$('project-author').value.trim(),isPrivate:false,createdAt:new Date(),updatedAt:new Date(),bundleIdentifiers:[bundleID],directories:[],rules};
   const packageBytes=await create3105Package(project);
-  if(new TextDecoder().decode(packageBytes.subarray(0,10))!=='3105PATCH\0')throw Error('Falha na validação da assinatura do pacote gerado.');
+  if(new TextDecoder().decode(packageBytes.subarray(0,10))!=='3105PATCH\\0')throw Error('Falha na validação da assinatura do pacote gerado.');
   const blob=new Blob([packageBytes],{type:'application/octet-stream'}),url=URL.createObjectURL(blob);
-  const a=document.createElement('a');a.href=url;a.download=(project.name.trim().replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-|-$/g,'')||'FireSiX-Patch')+'.3105';
+  const a=document.createElement('a');a.href=url;a.download=(project.name.replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-|-$/g,'')||'FireSiX-Patch')+'.3105';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  status.className='status ok';status.textContent='Pacote .3105 gerado: '+rules.length+' regra(s), '+fmt(packageBytes.length)+'. Baixe o arquivo e importe no app FireSiX de teste para validar a aplicação.';
+  status.className='status ok';status.textContent='Pacote .3105 gerado com '+rules.length+' regra(s), '+fmt(packageBytes.length)+'.';
  }catch(error){status.className='status error';status.textContent=error?.message||'Falha ao gerar pacote .3105.';}
  finally{button.disabled=false;}
 });
