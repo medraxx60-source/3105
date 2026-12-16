@@ -3,18 +3,7 @@ const MAGIC = encoder.encode('3105PATCH\0');
 const SCHEMA_VERSION = 3;
 const MAX_PASSWORD_BYTES = 1024, MIN_KDF_ITERATIONS = 100000, DEFAULT_KDF_ITERATIONS = 250000, MAX_KDF_ITERATIONS = 1000000;
 const MAX_PATH_BYTES = 4096, MAX_AUTHOR_BYTES = 160;
-function bytesToBase64(bytes){let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));return btoa(binary);}
-function xmlEscape(v){return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');}
-function plistValue(v){
- if(v instanceof Uint8Array)return `<data>${bytesToBase64(v)}</data>`;
- if(v instanceof Date)return `<date>${v.toISOString().replace(/\.\d{3}Z$/,'Z')}</date>`;
- if(typeof v==='boolean')return v?'<true/>':'<false/>';
- if(typeof v==='number'){if(!Number.isSafeInteger(v))throw Error('Valor numérico inválido para plist.');return `<integer>${v}</integer>`;}
- if(typeof v==='string')return `<string>${xmlEscape(v)}</string>`;
- if(Array.isArray(v))return `<array>${v.map(plistValue).join('')}</array>`;
- if(v&&typeof v==='object')return `<dict>${Object.entries(v).filter(([,x])=>x!==undefined&&x!==null).map(([k,x])=>`<key>${xmlEscape(k)}</key>${plistValue(x)}`).join('')}</dict>`;
- throw Error('Tipo de valor não suportado no plist.');
-}
+// Binary plist is required by the native Swift codec and the Supabase package validator.
 function plistBinary(root){
  const nodes=[];
  function add(value){
