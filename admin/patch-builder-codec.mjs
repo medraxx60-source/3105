@@ -15,7 +15,52 @@ function plistValue(v){
  if(v&&typeof v==='object')return `<dict>${Object.entries(v).filter(([,x])=>x!==undefined&&x!==null).map(([k,x])=>`<key>${xmlEscape(k)}</key>${plistValue(x)}`).join('')}</dict>`;
  throw Error('Tipo de valor não suportado no plist.');
 }
-function plistXML(v){return `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0">${plistValue(v)}</plist>`;}
+function plistBinary(root){
+ const nodes=[];
+ function add(value){
+  const index=nodes.length;
+  nodes.push(null);
+  let node;
+  if(value instanceof Uint8Array)node={kind:"data",value};
+  else if(value instanceof Date)node={kind:"date",value};
+  else if(typeof value==="boolean")node={kind:"bool",value};
+  else if(typeof value==="number"){if(!Number.isSafeInteger(value)||value<0)throw Error("Número inválido para plist binário.");node={kind:"integer",value};}
+  else if(typeof value==="string")node={kind:"string",value};
+  else if(Array.isArray(value))node={kind:"array",refs:value.map(add)};
+  else if(value&&typeof value==="object"){const entries=Object.entries(value).filter(([,v])=>v!==undefined&&v!==null);node={kind:"dict",keys:entries.map(([k])=>add(k)),values:entries.map(([,v])=>add(v))};}
+  else throw Error("Tipo de valor não suportado no plist.");
+  nodes[index]=node;return index;
+ }
+ const top=add(root);
+ const widthFor=value=>value<=0xff?1:value<=0xffff?2:value<=0xffffffff?4:8;
+ const writeUInt=(value,width)=>{const out=new Uint8Array(width);let n=BigInt(value);for(let i=width-1;i>=0;i--){out[i]=Number(n&255n);n>>=8n;}return out;};
+ const concat=parts=>{const size=parts.reduce((n,p)=>n+p.length,0),out=new Uint8Array(size);let at=0;for(const part of parts){out.set(part,at);at+=part.length;}return out;};
+ const intObject=value=>{const width=widthFor(value);const power=Math.log2(width);return concat([Uint8Array.of(0x10|power),writeUInt(value,width)]);};
+ const lengthPrefix=(kind,count)=>count<15?Uint8Array.of((kind<<4)|count):concat([Uint8Array.of((kind<<4)|15),intObject(count)]);
+ const encoded=nodes.map(node=>{
+  if(node.kind==="bool")return Uint8Array.of(node.value?0x09:0x08);
+  if(node.kind==="integer")return intObject(node.value);
+  if(node.kind==="date"){const out=new Uint8Array(9);out[0]=0x33;new DataView(out.buffer).setFloat64(1,(node.value.getTime()-Date.UTC(2001,0,1))/1000,false);return out;}
+  if(node.kind==="data")return concat([lengthPrefix(4,node.value.length),node.value]);
+  if(node.kind==="string"){
+   if(/^[\x00-\x7f]*$/.test(node.value)){const bytes=new TextEncoder().encode(node.value);return concat([lengthPrefix(5,bytes.length),bytes]);}
+   const bytes=new Uint8Array(node.value.length*2);for(let i=0;i<node.value.length;i++){const code=node.value.charCodeAt(i);bytes[i*2]=code>>8;bytes[i*2+1]=code&255;}return concat([lengthPrefix(6,node.value.length),bytes]);
+  }
+  if(node.kind==="array")return concat([lengthPrefix(10,node.refs.length),...node.refs.map(ref=>writeUInt(ref,refSize))]);
+  if(node.kind==="dict")return concat([lengthPrefix(13,node.keys.length),...node.keys.map(ref=>writeUInt(ref,refSize)),...node.values.map(ref=>writeUInt(ref,refSize))]);
+  throw Error("Objeto plist inválido.");
+ });
+ const objectCount=nodes.length,refSize=widthFor(objectCount-1);
+ // Re-encode containers now that the reference width is known.
+ for(let i=0;i<nodes.length;i++){const node=nodes[i];if(node.kind==="array")encoded[i]=concat([lengthPrefix(10,node.refs.length),...node.refs.map(ref=>writeUInt(ref,refSize))]);else if(node.kind==="dict")encoded[i]=concat([lengthPrefix(13,node.keys.length),...node.keys.map(ref=>writeUInt(ref,refSize)),...node.values.map(ref=>writeUInt(ref,refSize))]);}
+ const offsets=[];let cursor=8;for(const item of encoded){offsets.push(cursor);cursor+=item.length;}
+ const offsetTableOffset=cursor,offsetSize=widthFor(cursor);
+ const offsetTable=concat(offsets.map(offset=>writeUInt(offset,offsetSize)));
+ const trailer=new Uint8Array(32);trailer[6]=offsetSize;trailer[7]=refSize;
+ const set64=(at,value)=>{let n=BigInt(value);for(let i=7;i>=0;i--){trailer[at+i]=Number(n&255n);n>>=8n;}};
+ set64(8,objectCount);set64(16,top);set64(24,offsetTableOffset);
+ return concat([new TextEncoder().encode("bplist00"),...encoded,offsetTable,trailer]);
+}
 function randomBytes(n){return crypto.getRandomValues(new Uint8Array(n));}
 function uuidString(){return crypto.randomUUID().toUpperCase();}
 async function sha256(d){return new Uint8Array(await crypto.subtle.digest('SHA-256',d));}
@@ -43,9 +88,9 @@ export async function create3105Package(project,options={}){
  const contentKey=randomBytes(32),protectedPackage=typeof password==='string'&&password.length>0;if(p.isPrivate&&!protectedPackage)throw Error('Projeto privado exige senha.');
  const replacementDigests={};for(const r of p.rules)replacementDigests[r.id]=await sha256(r.replacementData);
  const payload={project:p,replacementDigests},payloadAAD=encoder.encode(`3105PATCH/v${SCHEMA_VERSION}/payload/${packageID}`);
- const encryptedPayload=await aesGcmSeal(encoder.encode(plistXML(payload)),contentKey,payloadAAD);
+ const encryptedPayload=await aesGcmSeal(plistBinary(payload),contentKey,payloadAAD);
  const envelope={schemaVersion:SCHEMA_VERSION,keyAADVersion:protectedPackage?SCHEMA_VERSION:undefined,packageID,isPasswordProtected:protectedPackage,kdfSalt:undefined,kdfIterations:undefined,wrappedContentKey:undefined,publicContentKey:protectedPackage?undefined:contentKey,keyFingerprint:await sha256(contentKey),encryptedPayload};
  if(protectedPackage){const salt=randomBytes(16),wrappingKey=await derivePasswordKey(password,salt,iterations);envelope.kdfSalt=salt;envelope.kdfIterations=iterations;envelope.wrappedContentKey=await aesGcmSeal(contentKey,wrappingKey,encoder.encode(`3105PATCH/v${SCHEMA_VERSION}/key/${packageID}`));}
- const body=encoder.encode(plistXML(envelope)),out=new Uint8Array(MAGIC.length+body.length);out.set(MAGIC);out.set(body,MAGIC.length);return out;
+ const body=plistBinary(envelope),out=new Uint8Array(MAGIC.length+body.length);out.set(MAGIC);out.set(body,MAGIC.length);return out;
 }
 export function makeTestProject(){const data=encoder.encode('FireSiX Patch Builder cross-runtime codec test');return{id:uuidString(),name:'FireSiX Controlled Test',author:'FireSiX',isPrivate:false,createdAt:new Date(),updatedAt:new Date(),bundleIdentifiers:['com.firesix.patchtest'],directories:[],rules:[{id:uuidString(),bundleID:'com.firesix.patchtest',relativePath:'Assets/patch-builder-smoke-test.txt',replacementFilename:'patch-builder-smoke-test.txt',replacementData:data}]};}
