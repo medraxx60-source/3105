@@ -19,8 +19,8 @@ function u16(view, offset) { return view.getUint16(offset, true); }
 function u32(view, offset) { return view.getUint32(offset, true); }
 
 
-const PATCH_MAGIC=new TextEncoder().encode("3105PATCH\\0");
-function b64(s){const x=atob(s.replace(/\\s/g,""));return Uint8Array.from(x,c=>c.charCodeAt(0));}
+const PATCH_MAGIC = new Uint8Array([0x33,0x31,0x30,0x35,0x50,0x41,0x54,0x43,0x48,0x00]);
+function b64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
 function plist(n){const t=n.tagName;if(t==="dict"){const o={},c=[...n.children];for(let i=0;i<c.length;i+=2){if(c[i]?.tagName!=="key"||!c[i+1])throw Error("Dicionário plist inválido.");o[c[i].textContent]=plist(c[i+1]);}return o;}if(t==="array")return [...n.children].map(plist);if(t==="data")return b64(n.textContent||"");if(t==="string"||t==="date")return n.textContent||"";if(t==="integer"){const v=Number(n.textContent);if(!Number.isSafeInteger(v))throw Error("Inteiro plist inválido.");return v;}if(t==="true")return true;if(t==="false")return false;throw Error("Tipo plist inválido: "+t);}
 function parsePlist(bytes){const d=new DOMParser().parseFromString(new TextDecoder("utf-8",{fatal:true}).decode(bytes),"application/xml");if(d.querySelector("parsererror")||d.documentElement?.tagName!=="plist"||d.documentElement.children.length!==1)throw Error("XML plist inválido.");return plist(d.documentElement.children[0]);}
 async function sha(bytes){return new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));}
@@ -37,7 +37,10 @@ async function identifyFile(file) {
   if (ascii.startsWith("UnityFS\0")) {
     return inspectUnityFS(file, head);
   }
-  if (ascii.startsWith("3105PATCH\\0")) {\n    return inspect3105(file);\n  }\n  if (head[0] === 0x50 && head[1] === 0x4b && [0x03, 0x05, 0x07].includes(head[2])) {
+  if (ascii.startsWith("3105PATCH\0")) {
+    return inspect3105(file);
+  }
+  if (head[0] === 0x50 && head[1] === 0x4b && [0x03, 0x05, 0x07].includes(head[2])) {
     return inspectZip(file);
   }
   throw new Error("Formato não reconhecido. Selecione um ZIP, UnityFS ou pacote .3105 válido.");
