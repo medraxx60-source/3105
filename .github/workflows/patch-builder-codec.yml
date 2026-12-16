@@ -5,6 +5,7 @@ on:
     paths:
       - 'admin/patch-builder.html'
       - 'admin/patch-builder-codec.mjs'
+      - 'patch-assistant/tests/codec-smoke.mjs'
       - 'scripts/patch-builder-codec-smoke.mjs'
       - 'Package.swift'
       - 'ThreeOneOSFive/helpers/PatchBuilderTestHarnessMain.swift'
@@ -32,6 +33,8 @@ jobs:
           node --version
           swift --version
           xcodebuild -version
+      - name: Run binary plist and cryptographic smoke tests
+        run: node patch-assistant/tests/codec-smoke.mjs
       - name: Generate package with the web codec
         run: node scripts/patch-builder-codec-smoke.mjs "$RUNNER_TEMP/from-web.3105"
       - name: Verify web-generated package with the real Swift codec
