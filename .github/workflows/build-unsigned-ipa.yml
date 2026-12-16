@@ -1,15 +1,20 @@
 name: Build unsigned IPA
 
-# IPA builds are manual-only. Ordinary commits must never consume a macOS runner.
+# Manual builds remain available; this branch-only trigger is for the authorized Patch Assistant test build.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'feat/firesix-patch-assistant'
+    paths:
+      - '.github/workflows/build-unsigned-ipa.yml'
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-15-intel # Previously verified runner for FireSiX IPA builds; latest IPA requested
+    runs-on: macos-15-intel # Previously verified runner for FireSiX IPA builds
 
     steps:
       - name: Checkout repository
