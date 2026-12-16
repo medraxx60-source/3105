@@ -132,15 +132,16 @@ async function inspectZip(file){
  if(disk||cdDisk||diskCount!==count)throw Error('ZIP dividido em múltiplos volumes não é suportado.');
  if(count===0xffff||cdSize===0xffffffff||cdOffset===0xffffffff)throw Error('ZIP64 não é suportado nesta versão.');
  if(count>MAX_ENTRIES)throw Error('O ZIP excede o limite de '+MAX_ENTRIES+' entradas.');
- if(eocd+22+comment>tail.byteLength)throw Error('Cabeçalho final ZIP inconsistente.');
- if(cdOffset+cdSize>file.size)throw Error('Diretório central aponta para fora do arquivo.');
- const cd=new DataView(await file.slice(cdOffset,cdOffset+cdSize).arrayBuffer());let pos=0,total=0,files=[],folders=0;
+ if(eocd+22+comment!==tail.byteLength)throw Error('Cabeçalho final ZIP inconsistente ou há dados extras após o diretório final.');
+ if(cdOffset+cdSize>file.size||cdOffset+cdSize>file.size-tailSize+eocd)throw Error('Diretório central aponta para fora da região válida do ZIP.');
+ const cd=new DataView(await file.slice(cdOffset,cdOffset+cdSize).arrayBuffer());let pos=0,total=0,files=[],folders=0;const localRanges=[];
  for(let i=0;i<count;i++){
   if(pos+46>cd.byteLength||u32(cd,pos)!==0x02014b50)throw Error('Entrada inválida no diretório central ZIP.');
-  const madeBy=u16(cd,pos+4),flags=u16(cd,pos+8),method=u16(cd,pos+10),crc=u32(cd,pos+16),csize=u32(cd,pos+20),usize=u32(cd,pos+24),nlen=u16(cd,pos+28),xlen=u16(cd,pos+30),clen=u16(cd,pos+32),diskStart=u16(cd,pos+34),localOffset=u32(cd,pos+42);
+  const madeBy=u16(cd,pos+4),flags=u16(cd,pos+8),method=u16(cd,pos+10),crc=u32(cd,pos+16),csize=u32(cd,pos+20),usize=u32(cd,pos+24),nlen=u16(cd,pos+28),xlen=u16(cd,pos+30),clen=u16(cd,pos+32),diskStart=u16(cd,pos+34),externalAttrs=u32(cd,pos+38),localOffset=u32(cd,pos+42);
   if(diskStart!==0)throw Error('Entrada distribuída em múltiplos volumes.');
   if(flags&1)throw Error('ZIP protegido por senha não é aceito no protótipo.');
-  if(flags&0x40)throw Error('ZIP com criptografia forte não é suportado.');
+  if(flags&0x40||flags&0x2000)throw Error('ZIP com criptografia forte ou cabeçalho mascarado não é suportado.');
+  if(flags&~0x080e)throw Error('ZIP usa flags de recursos não suportados.');
   if(method!==0&&method!==8)throw Error('Método de compressão não suportado (somente Store e Deflate).');
   if(usize>MAX_FILE)throw Error('Um arquivo excede o limite individual de 100 MB.');
   total+=usize;if(total>MAX_TOTAL)throw Error('O ZIP excede o limite total de 250 MB descompactados.');
@@ -148,13 +149,19 @@ async function inspectZip(file){
   if(pos+46+nlen+xlen+clen>cd.byteLength)throw Error('Nome ou metadados de entrada truncados.');
   const nameBytes=new Uint8Array(cd.buffer,cd.byteOffset+pos+46,nlen);let name;try{name=new TextDecoder('utf-8',{fatal:true}).decode(nameBytes);}catch(e){throw Error('O ZIP contém um nome de arquivo com codificação não reconhecida.');}
   if(!safePath(name))throw Error('Caminho inseguro detectado no ZIP: '+name);
-  const isDir=name.endsWith('/');if(isDir)folders++;
-  else{
-   if(localOffset+30>file.size)throw Error('Cabeçalho local inválido: '+name);
-   const lh=new DataView(await file.slice(localOffset,localOffset+30).arrayBuffer());
-   if(u32(lh,0)!==0x04034b50)throw Error('Cabeçalho local inválido: '+name);
-   const ln=u16(lh,26),lx=u16(lh,28),dataStart=localOffset+30+ln+lx;
-   if(dataStart+csize>file.size)throw Error('Dados truncados: '+name);
+  const creatorOS=(madeBy>>>8)&0xff,unixMode=(externalAttrs>>>16)&0xffff,fileType=unixMode&0xf000;
+  if(creatorOS===3&&(fileType===0xa000||(fileType!==0&&fileType!==0x8000&&fileType!==0x4000)))throw Error('Links simbólicos e arquivos especiais não são aceitos no ZIP: '+name);
+  const isDir=name.endsWith('/')||(creatorOS===3&&fileType===0x4000);if(isDir){folders++;}
+  if(localOffset+30>cdOffset)throw Error('Cabeçalho local inválido ou sobreposto ao diretório central: '+name);
+  const lh=new DataView(await file.slice(localOffset,localOffset+30).arrayBuffer());
+  if(u32(lh,0)!==0x04034b50)throw Error('Cabeçalho local inválido: '+name);
+  const localFlags=u16(lh,6),localMethod=u16(lh,8),ln=u16(lh,26),lx=u16(lh,28),dataStart=localOffset+30+ln+lx;
+  if(localFlags!==flags||localMethod!==method)throw Error('Cabeçalho local diverge do diretório central: '+name);
+  if(localOffset+30+ln+lx>cdOffset||dataStart+csize>cdOffset)throw Error('Dados truncados ou sobrepostos ao diretório central: '+name);
+  const localName=new Uint8Array(await file.slice(localOffset+30,localOffset+30+ln).arrayBuffer());
+  if(localName.length!==nameBytes.length||localName.some((b,i)=>b!==nameBytes[i]))throw Error('Nome do arquivo diverge entre cabeçalho local e diretório central: '+name);
+  localRanges.push([localOffset,dataStart+csize,name]);
+  if(!isDir){
    const packed=new Uint8Array(await file.slice(dataStart,dataStart+csize).arrayBuffer());
    const unpacked=method===0?packed:await inflateRaw(packed);
    if(unpacked.byteLength!==usize)throw Error('Tamanho descompactado não confere: '+name);
@@ -163,7 +170,9 @@ async function inspectZip(file){
   }
   pos+=46+nlen+xlen+clen;
  }
- if(pos>cd.byteLength)throw Error('Diretório central ZIP inconsistente.');
+ if(pos!==cd.byteLength)throw Error('Diretório central ZIP inconsistente ou contém dados não interpretados.');
+ localRanges.sort((a,b)=>a[0]-b[0]);
+ for(let i=1;i<localRanges.length;i++)if(localRanges[i][0]<localRanges[i-1][1])throw Error('Entradas ZIP sobrepostas: '+localRanges[i-1][2]+' / '+localRanges[i][2]);
  return {files,folders,total};
 }
 async function handle(file){
