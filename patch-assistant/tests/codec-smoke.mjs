@@ -78,6 +78,27 @@ const invalidUUIDProject = makeTestProject();
 invalidUUIDProject.rules[0].id = "not-a-uuid";
 await assert.rejects(() => create3105Package(invalidUUIDProject), /UUID válido/);
 
+const multiBundleProject = makeTestProject();
+multiBundleProject.bundleIdentifiers.push("com.example.game");
+multiBundleProject.rules.push({
+  id: "A3F9B8C1-7D2E-4A6B-9C0D-1E2F3A4B5C6D",
+  bundleID: "com.example.game",
+  relativePath: "Data/StreamingAssets/config.bytes",
+  replacementFilename: "config.bytes",
+  replacementData: encoder.encode("second app container")
+});
+const multiBundleBytes = await create3105Package(multiBundleProject);
+const multiBundleResult = await verifyPackage(multiBundleBytes);
+assert.match(multiBundleResult.payloadXml, /com\.example\.game/);
+assert.match(multiBundleResult.payloadXml, /Data\/StreamingAssets\/config\.bytes/);
+
+const invalidPathProject = makeTestProject();
+invalidPathProject.rules[0].relativePath = "../outside.bin";
+await assert.rejects(() => create3105Package(invalidPathProject), /Caminho relativo inseguro/);
+const invalidUUIDProject = makeTestProject();
+invalidUUIDProject.rules[0].id = "not-a-uuid";
+await assert.rejects(() => create3105Package(invalidUUIDProject), /UUID válido/);
+
 const protectedPackage = await create3105Package(makeTestProject(), {
   password: "firesix-test-only", kdfIterations: 100000
 });
