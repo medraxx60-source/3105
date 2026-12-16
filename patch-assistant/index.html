@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1016">
+  <meta name="description" content="FireSiX Patch Assistant — análise local de arquivos e pacotes autorizados.">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <title>FireSiX Patch Assistant</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="FireSiX Patch Assistant">
+      <span class="brand-mark">F</span><span>Fire<span class="accent">SiX</span></span>
+      <span class="product-name">PATCH ASSISTANT</span>
+    </a>
+    <button id="install-button" class="button button-quiet" type="button" hidden>Instalar aplicativo</button>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow">FERRAMENTA LOCAL · VERSÃO INICIAL</p>
+      <h1>Seu espaço de análise<br><span class="accent">de patches.</span></h1>
+      <p class="lead">Importe arquivos de teste ou recursos que você tem autorização para analisar. A leitura acontece neste dispositivo; nenhum arquivo é enviado para um servidor.</p>
+    </section>
+
+    <section class="workspace panel" aria-labelledby="import-title">
+      <div class="section-heading">
+        <div><p class="step">ETAPA 01</p><h2 id="import-title">Importar arquivo</h2></div>
+        <span class="status-dot">LOCAL</span>
+      </div>
+      <label id="drop-zone" class="drop-zone" for="file-input">
+        <span class="upload-icon" aria-hidden="true">↑</span>
+        <strong>Solte um arquivo aqui</strong>
+        <span>ou selecione no dispositivo</span>
+        <span class="file-types">ZIP · UnityFS · .3105</span>
+      </label>
+      <input id="file-input" type="file" accept=".zip,.3105,.bundle,.unity3d,application/zip,application/octet-stream">
+      <p id="status" class="notice" role="status" aria-live="polite">Aguardando arquivo. Limite inicial: 100 MB.</p>
+    </section>
+
+    <section id="analysis-panel" class="panel" hidden aria-labelledby="analysis-title">
+      <div class="section-heading">
+        <div><p class="step">ETAPA 02</p><h2 id="analysis-title">Resultado da análise</h2></div>
+        <span id="format-badge" class="status-dot">—</span>
+      </div>
+      <dl class="file-summary">
+        <div><dt>Arquivo</dt><dd id="file-name">—</dd></div>
+        <div><dt>Tamanho</dt><dd id="file-size">—</dd></div>
+        <div><dt>Identificação</dt><dd id="file-format">—</dd></div>
+      </dl>
+      <div id="details" class="details"></div>
+      <button id="clear-button" class="button button-secondary" type="button">Remover arquivo</button>
+    </section>
+
+    <section class="panel roadmap">
+      <p class="step">AMBIENTE CONTROLADO</p>
+      <h2>O que esta versão faz</h2>
+      <ul>
+        <li>Identifica assinaturas ZIP, UnityFS e pacotes .3105.</li>
+        <li>Valida metadados básicos e sinaliza estruturas não suportadas.</li>
+        <li>Opera localmente, sem enviar arquivos para serviços externos.</li>
+        <li>Permanece limitada a arquivos próprios, de teste ou autorizados.</li>
+      </ul>
+      <p class="muted">A extração avançada de UnityFS e a geração de pacotes serão liberadas somente para formatos e recursos de teste autorizados. Esta versão não contorna criptografia, senha ou proteções de terceiros.</p>
+    </section>
+  </main>
+
+  <footer>FireSiX Patch Assistant · Prévia técnica · Nenhum arquivo é transmitido.</footer>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
