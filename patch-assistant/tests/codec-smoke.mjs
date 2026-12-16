@@ -1,19 +1,71 @@
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import { create3105Package, makeTestProject } from "../../admin/patch-builder-codec.mjs";
 
+const encoder = new TextEncoder();
 const magic = new Uint8Array([0x33,0x31,0x30,0x35,0x50,0x41,0x54,0x43,0x48,0x00]);
+const bytes = (xml, key, tag = "data") => {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = xml.match(new RegExp("<key>" + escaped + "</key><" + tag + ">([\\s\\S]*?)</" + tag + ">"));
+  assert.ok(match, "missing plist field: " + key);
+  return tag === "data" ? new Uint8Array(Buffer.from(match[1], "base64")) : match[1];
+};
+const text = (xml, key) => {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = xml.match(new RegExp("<key>" + escaped + "</key><string>([\\s\\S]*?)</string>"));
+  assert.ok(m, "missing plist string: " + key);
+  return m[1];
+};
+async function openGcm(sealed, key, aad) {
+  const cryptoKey = await webcrypto.subtle.importKey("raw", key, { name: "AES-GCM" }, false, ["decrypt"]);
+  return new Uint8Array(await webcrypto.subtle.decrypt({
+    name: "AES-GCM", iv: sealed.slice(0, 12), additionalData: aad, tagLength: 128
+  }, cryptoKey, sealed.slice(12)));
+}
+async function verifyPackage(packageBytes, password = null) {
+  assert.deepEqual(packageBytes.slice(0, magic.length), magic);
+  const envelopeXml = new TextDecoder().decode(packageBytes.slice(magic.length));
+  assert.match(envelopeXml, /<key>schemaVersion<\/key><integer>3<\/integer>/);
+  const packageID = text(envelopeXml, "packageID");
+  const protectedFlag = envelopeXml.includes("<key>isPasswordProtected</key><true/>");
+  let contentKey;
+  if (protectedFlag) {
+    assert.equal(typeof password, "string");
+    const salt = bytes(envelopeXml, "kdfSalt");
+    const iterationsMatch = envelopeXml.match(/<key>kdfIterations<\/key><integer>(\d+)<\/integer>/);
+    assert.ok(iterationsMatch);
+    const material = await webcrypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+    const wrappingKey = new Uint8Array(await webcrypto.subtle.deriveBits({
+      name: "PBKDF2", hash: "SHA-256", salt, iterations: Number(iterationsMatch[1])
+    }, material, 256));
+    contentKey = await openGcm(bytes(envelopeXml, "wrappedContentKey"), wrappingKey,
+      encoder.encode("3105PATCH/v3/key/" + packageID));
+  } else {
+    contentKey = bytes(envelopeXml, "publicContentKey");
+  }
+  assert.deepEqual(new Uint8Array(await webcrypto.subtle.digest("SHA-256", contentKey)), bytes(envelopeXml, "keyFingerprint"));
+  const payload = await openGcm(bytes(envelopeXml, "encryptedPayload"), contentKey,
+    encoder.encode("3105PATCH/v3/payload/" + packageID));
+  const payloadXml = new TextDecoder().decode(payload);
+  assert.match(payloadXml, /<key>project<\/key><dict>/);
+  assert.match(payloadXml, /patch-builder-smoke-test\.txt/);
+  assert.match(payloadXml, /<key>replacementDigests<\/key><dict>/);
+  return { envelopeXml, payloadXml, protectedFlag };
+}
+
 const plain = await create3105Package(makeTestProject());
-assert.deepEqual(plain.slice(0, magic.length), magic, "plain package magic");
-const plainXml = new TextDecoder().decode(plain.slice(magic.length));
-assert.ok(plainXml.includes("<key>schemaVersion</key><integer>3</integer>"));
-assert.ok(plainXml.includes("<key>isPasswordProtected</key><false/>"));
-assert.ok(plainXml.includes("<key>publicContentKey</key><data>"));
-assert.ok(!plainXml.includes("FireSiX Patch Builder cross-runtime codec test"));
+const plainResult = await verifyPackage(plain);
+assert.equal(plainResult.protectedFlag, false);
 
-const protectedPackage = await create3105Package(makeTestProject(), { password: "firesix-test-only", kdfIterations: 100000 });
-const protectedXml = new TextDecoder().decode(protectedPackage.slice(magic.length));
-assert.ok(protectedXml.includes("<key>isPasswordProtected</key><true/>"));
-assert.ok(protectedXml.includes("<key>wrappedContentKey</key><data>"));
-assert.ok(protectedXml.includes("<key>kdfIterations</key><integer>100000</integer>"));
+const protectedPackage = await create3105Package(makeTestProject(), {
+  password: "firesix-test-only", kdfIterations: 100000
+});
+const protectedResult = await verifyPackage(protectedPackage, "firesix-test-only");
+assert.equal(protectedResult.protectedFlag, true);
+await assert.rejects(() => verifyPackage(protectedPackage, "wrong-password"));
 
-console.log("3105 codec smoke tests passed (public and password-protected envelopes).");
+const corrupted = protectedPackage.slice();
+corrupted[corrupted.length - 1] ^= 0x01;
+await assert.rejects(() => verifyPackage(corrupted, "firesix-test-only"));
+
+console.log("3105 cross-runtime crypto tests passed: public, password-protected, wrong-password and tamper cases.");
