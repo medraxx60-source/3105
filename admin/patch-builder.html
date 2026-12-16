@@ -72,7 +72,7 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 <div id="generate-status" class="status" role="status" aria-live="polite">O arquivo ZIP será convertido para o formato nativo 3105.</div>
 </div>
 <div style="overflow-x:auto;margin-top:14px">
-<table><thead><tr><th>Arquivo de origem</th><th class="hide-mobile">Tamanho</th><th>Destino no app (caminho relativo)</th></tr></thead><tbody id="file-rows"></tbody></table>
+<table><thead><tr><th>Arquivo de origem</th><th>Bundle ID</th><th class="hide-mobile">Tamanho</th><th>Destino no app (caminho relativo)</th></tr></thead><tbody id="file-rows"></tbody></table>
 </div>
 <p id="more-files" style="margin-top:10px"></p>
 </section>
@@ -179,6 +179,15 @@ function validDestination(path){
  if(!path||path.trim()!==path||path.startsWith('/')||path.startsWith('\\')||path.includes('\\')||path.includes('//')||/[\u0000-\u001f\u007f]/.test(path))return false;
  return path.split('/').every(p=>p&&p!=='.'&&p!=='..'&&!p.includes(':'));
 }
+function sourceMapping(name){
+ const normalized=String(name).replace(/\\/g,'/');
+ const parts=normalized.split('/');
+ if(parts.length>=3&&parts[0]==='Application'&&/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(parts[1])){
+  const relativePath=parts.slice(2).join('/');
+  if(validDestination(relativePath))return {bundleID:parts[1],relativePath};
+ }
+ return {bundleID:$('target-bundle').value.trim(),relativePath:''};
+}
 function renderFiles(files){
  analyzedFiles=files;
  const tbody=$('file-rows');tbody.replaceChildren();
@@ -187,18 +196,24 @@ function renderFiles(files){
   const f=files[i];total+=f.size;
   const tr=document.createElement('tr');
   const name=document.createElement('td');name.textContent=f.name;
+  const mapping=sourceMapping(f.name);
+  const bundleCell=document.createElement('td');
+  const bundleInput=document.createElement('input');bundleInput.type='text';bundleInput.dataset.bundleIndex=String(i);bundleInput.value=mapping.bundleID;bundleInput.maxLength=255;bundleInput.autocomplete='off';bundleInput.spellcheck=false;
+  bundleInput.setAttribute('aria-label','Bundle ID para '+f.name);
+  bundleInput.style.cssText='width:100%;min-width:170px;min-height:38px;padding:8px;border-radius:8px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3;font:inherit;font-size:12px';
+  bundleCell.append(bundleInput);
   const size=document.createElement('td');size.className='hide-mobile';size.textContent=fmt(f.size);
   const target=document.createElement('td');
-  const input=document.createElement('input');input.type='text';input.dataset.targetIndex=String(i);input.placeholder='Ex.: Data/Assets/arquivo.bundle';input.autocomplete='off';input.spellcheck=false;input.maxLength=4096;
+  const input=document.createElement('input');input.type='text';input.dataset.targetIndex=String(i);input.value=mapping.relativePath;input.placeholder='Ex.: Data/Assets/arquivo.bundle';input.autocomplete='off';input.spellcheck=false;input.maxLength=4096;
   input.setAttribute('aria-label','Caminho de destino para '+f.name);
   input.style.cssText='width:100%;min-width:180px;min-height:38px;padding:8px;border-radius:8px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3;font:inherit;font-size:12px';
-  target.append(input);tr.append(name,size,target);tbody.append(tr);
+  target.append(input);tr.append(name,bundleCell,size,target);tbody.append(tr);
  }
  $('file-count').textContent=files.length;
  $('folder-count').textContent=folders;
  $('total-size').textContent=fmt(total);
  $('details').className='status '+(files.length?'warn':'error');
- $('details').textContent=files.length+' arquivo(s) carregado(s). Preencha o caminho de destino de cada arquivo antes de gerar o pacote. Nenhum caminho será presumido.';
+ $('details').textContent=files.length+' arquivo(s) carregado(s). Entradas Application/<BundleID>/<caminho> são mapeadas automaticamente; confira os Bundle IDs e caminhos antes de gerar.';
  $('more-files').textContent='Todos os '+files.length+' arquivos estão listados para mapeamento.';
  $('generator').hidden=!files.length;
  $('results').hidden=!files.length;
@@ -255,13 +270,21 @@ $('generate-package').addEventListener('click',async()=>{
   const bundleID=$('target-bundle').value.trim();
   if(!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(bundleID))throw Error('Informe um Bundle ID válido, por exemplo com.exemplo.app.');
   const inputs=Array.from(document.querySelectorAll('input[data-target-index]'));
-  if(inputs.length!==analyzedFiles.length)throw Error('A lista de mapeamento está incompleta.');
+  const bundleInputs=Array.from(document.querySelectorAll('input[data-bundle-index]'));
+  if(inputs.length!==analyzedFiles.length||bundleInputs.length!==analyzedFiles.length)throw Error('A lista de mapeamento está incompleta.');
   const rules=analyzedFiles.map((file,i)=>{
+   const targetBundle=bundleInputs[i].value.trim();
+   if(!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(targetBundle))throw Error('Bundle ID inválido para: '+file.name);
    const relativePath=inputs[i].value.trim();
    if(!validDestination(relativePath))throw Error('Defina um caminho relativo válido para: '+file.name);
-   return {id:crypto.randomUUID().toUpperCase(),bundleID,relativePath,replacementFilename:relativePath.split('/').pop(),replacementData:file.data};
+   return {id:crypto.randomUUID().toUpperCase(),bundleID:targetBundle,relativePath,replacementFilename:relativePath.split('/').pop(),replacementData:file.data};
   });
-  const project={id:crypto.randomUUID().toUpperCase(),name:$('project-name').value.trim(),author:$('project-author').value.trim(),isPrivate:false,createdAt:new Date(),updatedAt:new Date(),bundleIdentifiers:[bundleID],directories:[],rules};
+  const bundleIdentifiers=[...new Set(rules.map(rule=>rule.bundleID))];
+  const targets=new Set();
+  for(const rule of rules){const key=rule.bundleID+'\\0'+rule.relativePath;if(targets.has(key))throw Error('Há dois arquivos apontando para o mesmo destino: '+rule.bundleID+'/'+rule.relativePath);targets.add(key);}
+  const projectName=$('project-name').value.trim();
+  if(!projectName||new TextEncoder().encode(projectName).length>120)throw Error('O nome do projeto é obrigatório e deve ter até 120 bytes.');
+  const project={id:crypto.randomUUID().toUpperCase(),name:projectName,author:$('project-author').value.trim(),isPrivate:false,createdAt:new Date(),updatedAt:new Date(),bundleIdentifiers,directories:[],rules};
   const packageBytes=await create3105Package(project);
   if(new TextDecoder().decode(packageBytes.subarray(0,10))!=='3105PATCH\0')throw Error('Falha na validação da assinatura do pacote gerado.');
   const blob=new Blob([packageBytes],{type:'application/octet-stream'}),url=URL.createObjectURL(blob);
