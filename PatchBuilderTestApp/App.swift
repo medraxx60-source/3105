@@ -272,6 +272,9 @@ struct PatchBuilderTestView: View {
     }
 
     private func restoreSandbox() {
+        guard !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
         let fileManager = FileManager.default
         do {
             let documents = try fileManager.url(
