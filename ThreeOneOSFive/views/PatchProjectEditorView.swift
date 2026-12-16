@@ -569,6 +569,11 @@ private struct PatchTargetCandidate: Identifiable {
     let unityFS: UnityFSHeaderInfo?
 }
 
+private enum PatchTargetFinderImportMode: Equatable {
+    case asset
+    case folder
+}
+
 private struct PatchTargetFinderView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -582,8 +587,8 @@ private struct PatchTargetFinderView: View {
     @State private var importedUnityFS: UnityFSHeaderInfo?
     @State private var selectedFolder: URL?
     @State private var candidates: [PatchTargetCandidate] = []
-    @State private var showAssetImporter = false
-    @State private var showFolderImporter = false
+    @State private var showFileImporter = false
+    @State private var fileImporterMode: PatchTargetFinderImportMode?
     @State private var isWorking = false
     @State private var statusMessage: String?
     @State private var scanWasLimited = false
@@ -599,7 +604,8 @@ private struct PatchTargetFinderView: View {
             Form {
                 Section("1. Arquivo de substituição") {
                     Button {
-                        showAssetImporter = true
+                        fileImporterMode = .asset
+                        showFileImporter = true
                     } label: {
                         Label(
                             importedFilename.isEmpty ? "Selecionar AssetBundle" : importedFilename,
@@ -627,7 +633,8 @@ private struct PatchTargetFinderView: View {
 
                 Section("2. Pasta onde procurar") {
                     Button {
-                        showFolderImporter = true
+                        fileImporterMode = .folder
+                        showFileImporter = true
                     } label: {
                         Label(
                             selectedFolder?.lastPathComponent ?? "Selecionar pasta acessível",
@@ -730,18 +737,19 @@ private struct PatchTargetFinderView: View {
                 }
             }
             .fileImporter(
-                isPresented: $showAssetImporter,
-                allowedContentTypes: [.item],
+                isPresented: $showFileImporter,
+                allowedContentTypes: fileImporterMode == .folder ? [.folder] : [.item],
                 allowsMultipleSelection: false
             ) { result in
-                importAsset(result)
-            }
-            .fileImporter(
-                isPresented: $showFolderImporter,
-                allowedContentTypes: [.folder],
-                allowsMultipleSelection: false
-            ) { result in
-                selectFolder(result)
+                switch fileImporterMode {
+                case .asset:
+                    importAsset(result)
+                case .folder:
+                    selectFolder(result)
+                case .none:
+                    break
+                }
+                fileImporterMode = nil
             }
         }
     }
