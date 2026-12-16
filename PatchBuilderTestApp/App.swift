@@ -62,15 +62,15 @@ struct PatchBuilderTestView: View {
                         }
                         .buttonStyle(.bordered)
                         .disabled(isWorking)
-                        Button {
-                            restoreSandbox()
-                        } label: {
-                            Label("Restaurar original", systemImage: "arrow.uturn.backward")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(isWorking)
                     }
+                    Button {
+                        restoreSandbox()
+                    } label: {
+                        Label("Restaurar original", systemImage: "arrow.uturn.backward")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isWorking)
                     GroupBox("Resultado") {
                         Text(status).frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
