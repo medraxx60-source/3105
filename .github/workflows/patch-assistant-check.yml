@@ -7,6 +7,7 @@ on:
     paths:
       - 'patch-assistant/**'
       - 'admin/patch-builder-codec.mjs'
+      - 'admin/patch-builder.html'
       - '.github/workflows/patch-assistant-check.yml'
   pull_request:
     paths:
@@ -32,6 +33,13 @@ jobs:
           node --check patch-assistant/app.js
           node --check patch-assistant/sw.js
           node --check patch-assistant/tests/codec-smoke.mjs
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path('admin/patch-builder.html').read_text()
+          script = html.split('<script type="module">', 1)[1].split('</script>', 1)[0]
+          Path('/tmp/patch-builder-inline.mjs').write_text(script)
+          PY
+          node --check /tmp/patch-builder-inline.mjs
           node patch-assistant/tests/codec-smoke.mjs
       - name: Validate required PWA files
         run: |
