@@ -22,8 +22,10 @@ Acesse `http://localhost:8080`. O service worker exige HTTPS em produção (loca
 ## Recursos da versão inicial
 
 - PWA instalável e shell offline.
-- Identificação local de assinaturas ZIP, UnityFS e .3105.
+- Identificação local de ZIP, UnityFS e pacotes .3105.
 - Validação estrutural básica do diretório central ZIP e cabeçalho UnityFS.
+- Validação do envelope .3105 schema v3: PBKDF2 para pacotes protegidos, fingerprint SHA-256, autenticação AES-GCM, descriptografia do plist e hashes SHA-256 das substituições.
+- Pacotes protegidos solicitam a senha localmente; a senha não é armazenada nem transmitida.
 - Limites de tamanho, quantidade de entradas e taxa de expansão.
 - Recusa caminhos inseguros, ZIP criptografado e ZIP64.
 - Nenhum upload ou conexão de rede para processar os arquivos.
@@ -33,7 +35,7 @@ Acesse `http://localhost:8080`. O service worker exige HTTPS em produção (loca
 - Não extrai nem modifica AssetBundles UnityFS.
 - Não contorna criptografia, senha, DRM ou controles de acesso.
 - Não aplica conteúdo em jogos ou aplicativos de terceiros.
-- A inspeção de .3105 nesta versão reconhece a assinatura, mas ainda não valida o payload criptográfico.
+- A validação .3105 verifica integridade e autenticidade do pacote, mas não aplica as regras nem altera arquivos.
 - Use somente arquivos próprios, de teste ou para os quais tenha autorização.
 
 ## Verificação manual
