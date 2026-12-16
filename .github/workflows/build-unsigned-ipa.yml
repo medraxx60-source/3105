@@ -8,6 +8,10 @@ on:
       - 'feat/firesix-patch-assistant'
     paths:
       - '.github/workflows/build-unsigned-ipa.yml'
+      - 'ThreeOneOSFive/views/PatchProjectEditorView.swift'
+      - 'ThreeOneOSFive/helpers/PatchProjectModels.swift'
+      - 'ThreeOneOSFive/helpers/PatchPackageCodec.swift'
+      - 'ThreeOneOSFive/helpers/PatchWorkspaceService.swift'
 
 permissions:
   contents: read
