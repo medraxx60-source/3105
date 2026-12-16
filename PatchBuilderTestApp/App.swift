@@ -19,6 +19,7 @@ struct PatchBuilderTestView: View {
     @State private var status = "Importe um pacote .3105 criado pelo FireSiX Patch Builder."
     @State private var appliedFiles: [String] = []
     @State private var isWorking = false
+    private var displayedBundleIDs: String { project?.allBundleIdentifiers.joined(separator: ", ") ?? "" }
 
     var body: some View {
         NavigationStack {
