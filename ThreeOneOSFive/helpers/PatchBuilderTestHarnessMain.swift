@@ -5,6 +5,16 @@ import Foundation
 @main
 enum PatchBuilderTestHarness {
     static func main() throws {
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        if arguments.first == "--verify" {
+            guard arguments.count >= 2 else {
+                fputs("Usage: firesix-patch-test --verify <package.3105>\\n", stderr)
+                exit(EXIT_FAILURE)
+            }
+            try verifyPackage(at: URL(fileURLWithPath: arguments[1]))
+            return
+        }
+
         let testBundleID = "com.firesix.patchtest"
         let payload = Data("FireSiX Patch Builder controlled test".utf8)
         let project = PatchProject(
@@ -41,8 +51,9 @@ enum PatchBuilderTestHarness {
             exit(EXIT_FAILURE)
         }
 
-        let output = CommandLine.arguments.dropFirst().first
-            ?? "FireSiX-Controlled-Test.3105"
+        let output = arguments.first == "--output" && arguments.count >= 2
+            ? arguments[1]
+            : (arguments.first ?? "FireSiX-Controlled-Test.3105")
         let outputURL = URL(fileURLWithPath: output).standardizedFileURL
         try encoded.data.write(to: outputURL, options: [.atomic])
 
@@ -62,5 +73,25 @@ enum PatchBuilderTestHarness {
         print("Package ID: \(summary.packageID.uuidString)")
         print("Output: \(outputURL.path)")
         print("Bytes: \(diskData.count)")
+    }
+
+    private static func verifyPackage(at url: URL) throws {
+        let data = try Data(contentsOf: url)
+        let summary = try PatchPackageCodec.inspect(data)
+        let decoded = try PatchPackageCodec.decode(data, password: nil)
+        guard decoded.project.allBundleIdentifiers == ["com.firesix.patchtest"],
+              summary.schemaVersion == PatchPackageCodec.latestSchemaVersion,
+              summary.packageID == decoded.project.id,
+              !summary.isPasswordProtected
+        else {
+            throw PatchPackageError.invalidPasswordOrCorruptedPackage
+        }
+        try PatchPackageCodec.validate(decoded.project)
+        print("PASS: package opened by the native FireSiX PatchPackageCodec")
+        print("Project: \(decoded.project.name)")
+        print("Bundle ID: com.firesix.patchtest")
+        print("Rules: \(decoded.project.rules.count)")
+        print("Schema: \(summary.schemaVersion)")
+        print("Bytes: \(data.count)")
     }
 }
