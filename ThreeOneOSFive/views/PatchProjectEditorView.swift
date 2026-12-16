@@ -787,8 +787,8 @@ private struct PatchTargetFinderView: View {
     @State private var importedUnityFS: UnityFSHeaderInfo?
     @State private var selectedFolder: URL?
     @State private var candidates: [PatchTargetCandidate] = []
-    @State private var showFileImporter = false
-    @State private var fileImporterMode: PatchTargetFinderImportMode?
+    @State private var showAssetImporter = false
+    @State private var showFolderImporter = false
     @State private var isWorking = false
     @State private var statusMessage: String?
     @State private var scanWasLimited = false
@@ -805,15 +805,21 @@ private struct PatchTargetFinderView: View {
             Form {
                 Section("1. Arquivo de substituição") {
                     Button {
-                        fileImporterMode = .asset
-                        showFileImporter = true
+                        showAssetImporter = true
                     } label: {
                         Label(
-                            importedFilename.isEmpty ? "Selecionar AssetBundle" : importedFilename,
+                            importedFilename.isEmpty ? "Selecionar arquivo UnityFS" : importedFilename,
                             systemImage: "doc.badge.plus"
                         )
                     }
                     .disabled(isWorking)
+                    .fileImporter(
+                        isPresented: $showAssetImporter,
+                        allowedContentTypes: [.data, .item],
+                        allowsMultipleSelection: false
+                    ) { result in
+                        importAsset(result)
+                    }
 
                     if let importedData {
                         LabeledContent("Tamanho", value: ByteCountFormatter.string(
@@ -834,15 +840,21 @@ private struct PatchTargetFinderView: View {
 
                 Section("2. Pasta onde procurar") {
                     Button {
-                        fileImporterMode = .folder
-                        showFileImporter = true
+                        showFolderImporter = true
                     } label: {
                         Label(
-                            selectedFolder?.lastPathComponent ?? "Selecionar pasta acessível",
+                            selectedFolder?.lastPathComponent ?? "Selecionar pasta do jogo",
                             systemImage: "folder.badge.magnifyingglass"
                         )
                     }
                     .disabled(isWorking)
+                    .fileImporter(
+                        isPresented: $showFolderImporter,
+                        allowedContentTypes: [.folder],
+                        allowsMultipleSelection: false
+                    ) { result in
+                        selectFolder(result)
+                    }
 
                     if selectedFolder != nil {
                         Button {
@@ -885,6 +897,30 @@ private struct PatchTargetFinderView: View {
                     Text("O Bundle ID pode não estar disponível no caminho escolhido. Se não for identificado automaticamente, informe o identificador exato do aplicativo de destino.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                }
+
+                if let importedUnityFS, !importedUnityFS.nodes.isEmpty {
+                    Section {
+                        ForEach(importedUnityFS.nodes) { node in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(node.path)
+                                    .font(.caption.monospaced())
+                                    .textSelection(.enabled)
+                                HStack(spacing: 10) {
+                                    Text("Offset: \(node.offset)")
+                                    Text("Tamanho: \(ByteCountFormatter.string(fromByteCount: Int64(clamping: node.size), countStyle: .file))")
+                                    Text("Flags: 0x\(String(node.flags, radix: 16))")
+                                }
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 3)
+                        }
+                    } header: {
+                        Text("Conteúdo interno do UnityFS")
+                    } footer: {
+                        Text("Esses são os caminhos registrados nos metadados do AssetBundle. A leitura dos metadados não extrai nem reconstrói automaticamente os blocos de conteúdo.")
+                    }
                 }
 
                 if !candidates.isEmpty {
@@ -946,21 +982,6 @@ private struct PatchTargetFinderView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancelar") { dismiss() }
                 }
-            }
-            .fileImporter(
-                isPresented: $showFileImporter,
-                allowedContentTypes: fileImporterMode == .folder ? [.folder] : [.data, .item],
-                allowsMultipleSelection: false
-            ) { result in
-                switch fileImporterMode {
-                case .asset:
-                    importAsset(result)
-                case .folder:
-                    selectFolder(result)
-                case .none:
-                    break
-                }
-                fileImporterMode = nil
             }
         }
     }
