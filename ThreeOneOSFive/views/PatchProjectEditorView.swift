@@ -559,8 +559,37 @@ private enum UnityFSHeaderParser {
             return nil
         }
         let compressed = data.subdata(in: metadataOffset..<metadataEnd.partialValue)
+        return finish(header: header, compressedMetadata: compressed)
+    }
+
+    static func parse(fileURL: URL) -> UnityFSHeaderInfo? {
+        do {
+            let handle = try FileHandle(forReadingFrom: fileURL)
+            defer { try? handle.close() }
+            let size = try fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size > 0, let headerBytes = try handle.read(upToCount: 4_096),
+                  let header = parseHeader(headerBytes.prefix(4_096), fileSize: UInt64(size)) else {
+                return nil
+            }
+            let offset: UInt64
+            if (header.flags & 0x80) != 0 {
+                guard UInt64(header.compressedBlockInfoSize) <= UInt64(size) else { return nil }
+                offset = UInt64(size) - UInt64(header.compressedBlockInfoSize)
+            } else {
+                offset = UInt64(header.headerEnd)
+            }
+            try handle.seek(toOffset: offset)
+            guard let metadata = try handle.read(upToCount: Int(header.compressedBlockInfoSize)),
+                  metadata.count == Int(header.compressedBlockInfoSize) else { return nil }
+            return finish(header: header, compressedMetadata: metadata)
+        } catch {
+            return nil
+        }
+    }
+
+    private static func finish(header: Header, compressedMetadata: Data) -> UnityFSHeaderInfo {
         guard let decoded = decompressMetadata(
-            compressed,
+            compressedMetadata,
             expectedSize: Int(header.uncompressedBlockInfoSize),
             compression: header.flags & 0x3F
         ) else {
@@ -1084,8 +1113,7 @@ private struct PatchTargetFinderView: View {
         do {
             let handle = try FileHandle(forReadingFrom: fileURL)
             defer { try? handle.close() }
-            guard let data = try handle.read(upToCount: 4_096) else { return nil }
-            return UnityFSHeaderParser.parse(data)
+            return UnityFSHeaderParser.parse(fileURL: fileURL)
         } catch {
             return nil
         }
