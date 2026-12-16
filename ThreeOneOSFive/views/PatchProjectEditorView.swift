@@ -679,7 +679,7 @@ private struct PatchTargetFinderView: View {
                 }
 
                 if !candidates.isEmpty {
-                    Section("Resultados encontrados") {
+                    Section {
                         ForEach(candidates) { candidate in
                             Button {
                                 confirm(candidate)
@@ -718,8 +718,10 @@ private struct PatchTargetFinderView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                    } header: {
+                        Text("Resultados encontrados")
                     } footer: {
-                        Text("Toque no resultado para confirmar o caminho. O conteúdo importado será usado como substituição; o arquivo encontrado serve para identificar o destino.")
+                        Text("O caminho exibido é relativo à pasta selecionada. Escolha como raiz a pasta correspondente ao diretório usado pelo patch. Toque no resultado para confirmar; o conteúdo importado será usado como substituição.")
                     }
                 } else if selectedFolder != nil, !isWorking, statusMessage != nil {
                     Section {
