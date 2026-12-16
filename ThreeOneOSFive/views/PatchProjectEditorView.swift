@@ -866,15 +866,12 @@ private struct PatchTargetFinderView: View {
                           let digest = sha256(of: fileURL) else {
                         continue
                     }
-                    let headerHandle = try? FileHandle(forReadingFrom: fileURL)
-                    let headerData = try? headerHandle?.read(upToCount: 4_096)
-                    try? headerHandle?.close()
                     matches.append(PatchTargetCandidate(
                         id: relativePath,
                         relativePath: relativePath,
                         byteCount: Int64(size),
                         isByteIdentical: digest == expectedDigest,
-                        unityFS: headerData.flatMap { $0 }.flatMap { UnityFSHeaderParser.parse($0) }
+                        unityFS: unityFSHeader(of: fileURL)
                     ))
                     if matches.count >= 100 { break }
                 }
@@ -927,6 +924,17 @@ private struct PatchTargetFinderView: View {
             return last
         }
         return nil
+    }
+
+    private func unityFSHeader(of fileURL: URL) -> UnityFSHeaderInfo? {
+        do {
+            let handle = try FileHandle(forReadingFrom: fileURL)
+            defer { try? handle.close() }
+            guard let data = try handle.read(upToCount: 4_096) else { return nil }
+            return UnityFSHeaderParser.parse(data)
+        } catch {
+            return nil
+        }
     }
 
     private func sha256(of fileURL: URL) -> Data? {
