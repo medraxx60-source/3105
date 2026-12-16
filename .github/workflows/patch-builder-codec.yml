@@ -1,6 +1,21 @@
 name: Verify FireSiX Patch Builder Codec
 
 on:
+  push:
+    branches:
+      - 'feat/firesix-patch-assistant'
+    paths:
+      - 'admin/patch-builder.html'
+      - 'admin/patch-builder-codec.mjs'
+      - 'patch-assistant/tests/codec-smoke.mjs'
+      - 'scripts/patch-builder-codec-smoke.mjs'
+      - 'Package.swift'
+      - 'ThreeOneOSFive/helpers/PatchBuilderTestHarnessMain.swift'
+      - 'ThreeOneOSFive/helpers/PatchPackageCodec.swift'
+      - 'ThreeOneOSFive/helpers/PatchProjectModels.swift'
+      - 'PatchBuilderTestApp/**'
+      - 'PatchBuilderTestApp.xcodeproj/**'
+      - '.github/workflows/patch-builder-codec.yml'
   pull_request:
     paths:
       - 'admin/patch-builder.html'
