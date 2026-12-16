@@ -272,7 +272,7 @@ $('generate-package').addEventListener('click',async()=>{
   if(inputs.length!==analyzedFiles.length||bundleInputs.length!==analyzedFiles.length)throw Error('A lista de mapeamento está incompleta.');
   const rules=analyzedFiles.map((file,i)=>{
    const targetBundle=bundleInputs[i].value.trim();
-   if(!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(targetBundle))throw Error('Bundle ID inválido para: '+file.name);
+   if(!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(targetBundle))throw Error('Bundle ID inválido para: '+file.name);
    const relativePath=inputs[i].value.trim();
    if(!validDestination(relativePath))throw Error('Defina um caminho relativo válido para: '+file.name);
    return {id:crypto.randomUUID().toUpperCase(),bundleID:targetBundle,relativePath,replacementFilename:relativePath.split('/').pop(),replacementData:file.data};
