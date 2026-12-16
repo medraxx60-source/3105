@@ -510,6 +510,7 @@ private struct UnityFSHeaderInfo: Equatable {
     let unityVersion: String
     let unityRevision: String
     let declaredFileSize: UInt64
+    let physicalFileSize: UInt64
     let compressedBlockInfoSize: UInt32
     let uncompressedBlockInfoSize: UInt32
     let flags: UInt32
@@ -535,9 +536,11 @@ private struct UnityFSHeaderInfo: Equatable {
             fromByteCount: Int64(clamping: declaredFileSize),
             countStyle: .file
         )
+        let trailingBytes = physicalFileSize > declaredFileSize ? physicalFileSize - declaredFileSize : 0
+        let trailingLine = trailingBytes > 0 ? " • Dados extras: \(ByteCountFormatter.string(fromByteCount: Int64(clamping: trailingBytes), countStyle: .file))" : ""
         let preview = nodes.prefix(3).map { $0.path }.joined(separator: " · ")
         let previewLine = preview.isEmpty ? "" : "\nConteúdo: " + preview
-        return "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)\nArquivo: \(declared) • Blocos: \(blockInfoCompression) • Info: \(compressedBlockInfoSize)/\(uncompressedBlockInfoSize) bytes • \(location)\nMetadados: \(metadataStatus) • \(blockCount) blocos • \(nodeCount) arquivos" + previewLine
+        return "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)\nArquivo: \(declared)\(trailingLine) • Blocos: \(blockInfoCompression) • Info: \(compressedBlockInfoSize)/\(uncompressedBlockInfoSize) bytes • \(location)\nMetadados: \(metadataStatus) • \(blockCount) blocos • \(nodeCount) arquivos" + previewLine
     }
 }
 
@@ -551,8 +554,8 @@ private enum UnityFSHeaderParser {
         }
         let metadataOffset: Int
         if (header.flags & 0x80) != 0 {
-            guard header.compressedBlockInfoSize <= data.count else { return nil }
-            metadataOffset = data.count - Int(header.compressedBlockInfoSize)
+            guard header.compressedBlockInfoSize <= header.declaredFileSize else { return nil }
+            metadataOffset = Int(header.declaredFileSize - UInt64(header.compressedBlockInfoSize))
         } else {
             metadataOffset = header.headerEnd
         }
@@ -575,8 +578,8 @@ private enum UnityFSHeaderParser {
             }
             let offset: UInt64
             if (header.flags & 0x80) != 0 {
-                guard UInt64(header.compressedBlockInfoSize) <= UInt64(size) else { return nil }
-                offset = UInt64(size) - UInt64(header.compressedBlockInfoSize)
+                guard UInt64(header.compressedBlockInfoSize) <= header.declaredFileSize else { return nil }
+                offset = header.declaredFileSize - UInt64(header.compressedBlockInfoSize)
             } else {
                 offset = UInt64(header.headerEnd)
             }
@@ -615,6 +618,7 @@ private enum UnityFSHeaderParser {
         let uncompressedBlockInfoSize: UInt32
         let flags: UInt32
         let headerEnd: Int
+        let physicalFileSize: UInt64
     }
 
     private static func parseHeader(_ data: Data.SubSequence, fileSize: UInt64) -> Header? {
@@ -630,7 +634,8 @@ private enum UnityFSHeaderParser {
               let compressed = readUInt32(bytes, cursor: &cursor),
               let uncompressed = readUInt32(bytes, cursor: &cursor),
               let flags = readUInt32(bytes, cursor: &cursor),
-              declaredSize >= UInt64(cursor), declaredSize == fileSize,
+              declaredSize >= UInt64(cursor), declaredSize <= fileSize,
+              fileSize - declaredSize <= 64 * 1_024 * 1_024,
               compressed > 0, uncompressed > 0,
               uncompressed <= maximumMetadataBytes,
               UInt64(compressed) <= declaredSize else { return nil }
@@ -642,7 +647,8 @@ private enum UnityFSHeaderParser {
         guard cursor <= bytes.count || (flags & 0x80) != 0 else { return nil }
         return Header(formatVersion: version, unityVersion: unity, unityRevision: revision,
                       declaredFileSize: declaredSize, compressedBlockInfoSize: compressed,
-                      uncompressedBlockInfoSize: uncompressed, flags: flags, headerEnd: cursor)
+                      uncompressedBlockInfoSize: uncompressed, flags: flags, headerEnd: cursor,
+                      physicalFileSize: fileSize)
     }
 
     private static func makeInfo(
@@ -651,6 +657,7 @@ private enum UnityFSHeaderParser {
     ) -> UnityFSHeaderInfo {
         UnityFSHeaderInfo(formatVersion: header.formatVersion, unityVersion: header.unityVersion,
             unityRevision: header.unityRevision, declaredFileSize: header.declaredFileSize,
+            physicalFileSize: header.physicalFileSize,
             compressedBlockInfoSize: header.compressedBlockInfoSize,
             uncompressedBlockInfoSize: header.uncompressedBlockInfoSize, flags: header.flags,
             blockCount: blockCount, nodeCount: nodeCount, blockInfoHash: hash,
