@@ -76,7 +76,7 @@ jobs:
             APP_CONTAINER="$(xcrun simctl get_app_container "$DEVICE_ID" com.firesix.patchtest data)"
             if [ -f "$APP_CONTAINER/Documents/SMOKE_TEST_OK" ]; then
               echo "PASS: iOS Simulator imported the .3105 package, decoded it with PatchPackageCodec, applied the file, verified the payload, and restored the original file in its own Documents sandbox."
-              cat "$APP_CONTAINER/Documents/FireSiXPatchTest/SMOKE_TEST_OK"
+              cat "$APP_CONTAINER/Documents/SMOKE_TEST_OK"
               exit 0
             fi
             sleep 1
