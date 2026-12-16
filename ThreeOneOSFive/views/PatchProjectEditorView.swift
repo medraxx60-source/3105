@@ -862,16 +862,19 @@ private struct PatchTargetFinderView: View {
                           let size = values.fileSize,
                           size >= 0,
                           size <= 1_073_741_824,
-                          let data = try? Data(contentsOf: fileURL, options: .mappedIfSafe),
-                          let relativePath = relativePath(of: fileURL, under: root) else {
+                          let relativePath = relativePath(of: fileURL, under: root),
+                          let digest = sha256(of: fileURL) else {
                         continue
                     }
+                    let headerHandle = try? FileHandle(forReadingFrom: fileURL)
+                    let headerData = try? headerHandle?.read(upToCount: 4_096)
+                    try? headerHandle?.close()
                     matches.append(PatchTargetCandidate(
                         id: relativePath,
                         relativePath: relativePath,
                         byteCount: Int64(size),
-                        isByteIdentical: Data(SHA256.hash(data: data)) == expectedDigest,
-                        unityFS: UnityFSHeaderParser.parse(data)
+                        isByteIdentical: digest == expectedDigest,
+                        unityFS: headerData.flatMap { $0 }.flatMap { UnityFSHeaderParser.parse($0) }
                     ))
                     if matches.count >= 100 { break }
                 }
@@ -924,6 +927,20 @@ private struct PatchTargetFinderView: View {
             return last
         }
         return nil
+    }
+
+    private func sha256(of fileURL: URL) -> Data? {
+        do {
+            let handle = try FileHandle(forReadingFrom: fileURL)
+            defer { try? handle.close() }
+            var hasher = SHA256()
+            while let chunk = try handle.read(upToCount: 1_048_576), !chunk.isEmpty {
+                hasher.update(data: chunk)
+            }
+            return Data(hasher.finalize())
+        } catch {
+            return nil
+        }
     }
 
     private func relativePath(of file: URL, under root: URL) -> String? {
