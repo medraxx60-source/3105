@@ -535,7 +535,9 @@ private struct UnityFSHeaderInfo: Equatable {
             fromByteCount: Int64(clamping: declaredFileSize),
             countStyle: .file
         )
-        return "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)\nArquivo: \(declared) • Blocos: \(blockInfoCompression) • Info: \(compressedBlockInfoSize)/\(uncompressedBlockInfoSize) bytes • \(location)\nMetadados: \(metadataStatus) • \(blockCount) blocos • \(nodeCount) arquivos"
+        let preview = nodes.prefix(3).map { $0.path }.joined(separator: " · ")
+        let previewLine = preview.isEmpty ? "" : "\nConteúdo: " + preview
+        return "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)\nArquivo: \(declared) • Blocos: \(blockInfoCompression) • Info: \(compressedBlockInfoSize)/\(uncompressedBlockInfoSize) bytes • \(location)\nMetadados: \(metadataStatus) • \(blockCount) blocos • \(nodeCount) arquivos" + previewLine
     }
 }
 
@@ -628,7 +630,7 @@ private enum UnityFSHeaderParser {
               let compressed = readUInt32(bytes, cursor: &cursor),
               let uncompressed = readUInt32(bytes, cursor: &cursor),
               let flags = readUInt32(bytes, cursor: &cursor),
-              declaredSize >= UInt64(cursor), declaredSize <= fileSize,
+              declaredSize >= UInt64(cursor), declaredSize == fileSize,
               compressed > 0, uncompressed > 0,
               uncompressed <= maximumMetadataBytes,
               UInt64(compressed) <= declaredSize else { return nil }
@@ -689,12 +691,16 @@ private enum UnityFSHeaderParser {
         guard let blockCountRaw = readUInt32(bytes, cursor: &cursor),
               blockCountRaw <= maximumEntries else { return nil }
         let blockCount = Int(blockCountRaw)
+        var totalUncompressedBytes: UInt64 = 0
         let blockBytes = blockCount.multipliedReportingOverflow(by: 10)
         guard !blockBytes.overflow, cursor + blockBytes.partialValue + 4 <= bytes.count else { return nil }
         for _ in 0..<blockCount {
-            guard readUInt32(bytes, cursor: &cursor) != nil,
+            guard let uncompressed = readUInt32(bytes, cursor: &cursor),
                   readUInt32(bytes, cursor: &cursor) != nil,
                   readUInt16(bytes, cursor: &cursor) != nil else { return nil }
+            let sum = totalUncompressedBytes.addingReportingOverflow(UInt64(uncompressed))
+            guard !sum.overflow else { return nil }
+            totalUncompressedBytes = sum.partialValue
         }
         guard let nodeCountRaw = readUInt32(bytes, cursor: &cursor),
               nodeCountRaw <= maximumEntries else { return nil }
@@ -707,6 +713,8 @@ private enum UnityFSHeaderParser {
                   let path = readCString(bytes, cursor: &cursor),
                   !path.isEmpty, !path.hasPrefix("/"),
                   !path.split(separator: "/").contains("..") else { return nil }
+            let nodeEnd = offset.addingReportingOverflow(size)
+            guard !nodeEnd.overflow, nodeEnd.partialValue <= totalUncompressedBytes else { return nil }
             nodes.append(UnityFSNodeInfo(id: index, offset: offset, size: size, flags: flags, path: path))
         }
         guard cursor == bytes.count else { return nil }
@@ -1110,13 +1118,7 @@ private struct PatchTargetFinderView: View {
     }
 
     private func unityFSHeader(of fileURL: URL) -> UnityFSHeaderInfo? {
-        do {
-            let handle = try FileHandle(forReadingFrom: fileURL)
-            defer { try? handle.close() }
-            return UnityFSHeaderParser.parse(fileURL: fileURL)
-        } catch {
-            return nil
-        }
+        UnityFSHeaderParser.parse(fileURL: fileURL)
     }
 
     private func sha256(of fileURL: URL) -> Data? {
