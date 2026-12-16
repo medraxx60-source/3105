@@ -42,14 +42,14 @@ jobs:
       - name: Build isolated iOS test app for Simulator
         run: |
           set -euo pipefail
-          xcodebuild \\
-            -project PatchBuilderTestApp.xcodeproj \\
-            -scheme PatchBuilderTestApp \\
-            -configuration Debug \\
-            -sdk iphonesimulator \\
-            -destination 'generic/platform=iOS Simulator' \\
-            -derivedDataPath "$RUNNER_TEMP/FireSiXTestDerivedData" \\
-            CODE_SIGNING_ALLOWED=NO \\
+          xcodebuild \
+            -project PatchBuilderTestApp.xcodeproj \
+            -scheme PatchBuilderTestApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/FireSiXTestDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
             build
           test -d "$RUNNER_TEMP/FireSiXTestDerivedData/Build/Products/Debug-iphonesimulator/PatchBuilderTestApp.app"
       - uses: actions/upload-artifact@v4
