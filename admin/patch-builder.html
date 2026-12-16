@@ -54,7 +54,7 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 <select id="target-profile" style="width:100%;min-height:44px;border-radius:10px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3;padding:10px;font:inherit">
 <option value="com.firesix.patchtest">FireSiX Controlled Test · com.firesix.patchtest</option>
 </select>
-<div class="status">Destino de teste: <strong>Documents/FireSiXPatchTest/Assets/</strong><br>Este perfil não aponta para aplicativos de terceiros.</div>
+<div class="status">O gerador aceita somente o Bundle ID do aplicativo controlado. Para ZIP, a estrutura deve começar por <code>Application/com.firesix.patchtest/</code>.</div>
 </section>
 <section class="panel" id="results" hidden>
 <h2>3. Resultado da análise</h2>
@@ -64,6 +64,15 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 <div class="stat"><b id="total-size">0 MB</b><span>Tamanho extraído</span></div>
 </div>
 <div id="details" class="status"></div>
+<div id="generator" class="status" hidden style="margin-top:14px">
+<strong>Gerar pacote .3105</strong>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0">
+<label style="font-size:12px;color:var(--muted)">Nome do projeto<input id="project-name" value="FireSiX Controlled Test" maxlength="120" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:8px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3"></label>
+<label style="font-size:12px;color:var(--muted)">Autor<input id="project-author" value="FireSiX" maxlength="160" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:8px;border:1px solid #3b4855;background:#0b1117;color:#e8edf3"></label>
+</div>
+<button id="generate-package" class="primary" type="button">Gerar e validar pacote .3105</button>
+<div id="generate-status" class="status" role="status" aria-live="polite">O arquivo ZIP será convertido para o formato nativo 3105.</div>
+</div>
 <div style="overflow-x:auto;margin-top:14px">
 <table><thead><tr><th>Arquivo / caminho</th><th class="hide-mobile">Tamanho</th><th>Destino detectado</th></tr></thead><tbody id="file-rows"></tbody></table>
 </div>
@@ -71,12 +80,14 @@ footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
 </section>
 <section class="panel">
 <h2>4. Próxima etapa</h2>
-<p>ZIP: validação de entradas, integridade e reconhecimento de estrutura. UnityFS: reconhecimento do formato, versão do Unity e metadados do cabeçalho. A geração do .3105 e a importação no app de teste ainda não estão habilitadas neste fluxo.</p>
-<div class="status warn">UnityFS é um contêiner binário próprio do Unity, não um ZIP. Nesta versão não extraímos nem convertemos o conteúdo interno do AssetBundle. O perfil selecionado serve somente para o futuro fluxo de teste com bundles criados para o aplicativo próprio.</div>
+<p>ZIP: o painel pode montar um projeto e gerar um pacote .3105 compatível com o codec do app, desde que todos os arquivos estejam no caminho de teste autorizado. UnityFS: por enquanto, apenas identificação e leitura do cabeçalho; não é extraído nem empacotado.</p>
+<div class="status warn">A geração ZIP é restrita a <strong>com.firesix.patchtest</strong>. UnityFS só poderá entrar no fluxo de geração depois de ser fornecido um AssetBundle criado para o app de teste próprio. O pacote gerado ainda precisa ser importado no app para validar a aplicação real.</div>
 </section>
 </main>
-<footer>FireSiX Patch Builder · Protótipo de análise local. Use somente arquivos e dados de aplicativos próprios ou ambientes de teste. ZIP criptografado, ZIP64 e métodos não suportados serão recusados. UnityFS é apenas identificado e inspecionado no cabeçalho nesta versão.</footer>
-<script>
+<footer>FireSiX Patch Builder · Geração local no navegador, sem upload do conteúdo. ZIP criptografado, ZIP64 e métodos não suportados são recusados. UnityFS permanece em inspeção de cabeçalho.</footer>
+<script type="module">
+import { create3105Package } from './patch-builder-codec.js';
+let analyzedZip = null;
 const $=id=>document.getElementById(id);
 const MAX_ENTRIES=5000,MAX_TOTAL=250*1024*1024,MAX_FILE=100*1024*1024,MAX_RATIO=100;
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
@@ -148,7 +159,7 @@ async function inspectZip(file){
    const unpacked=method===0?packed:await inflateRaw(packed);
    if(unpacked.byteLength!==usize)throw Error('Tamanho descompactado não confere: '+name);
    if(crc32(unpacked)!==crc)throw Error('Falha de integridade CRC32: '+name);
-   files.push({name,size:usize,scope:infer(name),crc:crc.toString(16).padStart(8,'0')});
+   files.push({name,size:usize,scope:infer(name),crc:crc.toString(16).padStart(8,'0'),data:unpacked});
   }
   pos+=46+nlen+xlen+clen;
  }
@@ -164,6 +175,7 @@ async function handle(file){
  const isZip=prefix.length>=4&&prefix[0]===0x50&&prefix[1]===0x4b&&([0x03,0x05,0x07].includes(prefix[2]));
  const tbody=$('file-rows');tbody.replaceChildren();
  if(isUnityFS){
+  analyzedZip=null;$('generator').hidden=true;
   const meta=await inspectUnityFS(file);
   $('file-count').textContent='1';$('folder-count').textContent='—';$('total-size').textContent=fmt(file.size);
   $('details').className='status ok';
@@ -177,6 +189,11 @@ async function handle(file){
  }else if(isZip){
   if(!file.name.toLowerCase().endsWith('.zip'))throw Error('A assinatura indica ZIP, mas a extensão do arquivo não é .zip. Renomeie o arquivo para .zip e tente novamente.');
   const result=await inspectZip(file);
+  analyzedZip={name:file.name,files:result.files};
+  $('generator').hidden=false;
+  $('generate-status').className='status';
+  $('generate-status').textContent='Pronto para gerar. O ZIP será processado somente no navegador.';
+  $('generate-package').disabled=false;
   $('file-count').textContent=result.files.length;$('folder-count').textContent=result.folders;$('total-size').textContent=fmt(result.total);
   const known=result.files.filter(f=>f.scope.startsWith('App ·')||f.scope==='App Group').length;
   $('details').className='status '+(known?'ok':'warn');
@@ -192,6 +209,32 @@ $('source-file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f)
 $('drop').addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('drag');});
 $('drop').addEventListener('dragleave',()=> $('drop').classList.remove('drag'));
 $('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('drag');const f=e.dataTransfer?.files?.[0];if(f)handle(f).catch(fail);});
+
+$('generate-package').addEventListener('click',async()=>{
+ const button=$('generate-package'),status=$('generate-status');
+ button.disabled=true;status.className='status';status.textContent='Montando projeto e gerando pacote nativo 3105…';
+ try{
+  if(!analyzedZip||!analyzedZip.files.length)throw Error('Nenhum arquivo ZIP válido está carregado.');
+  const bundleID=$('target-profile').value;
+  if(bundleID!=='com.firesix.patchtest')throw Error('O destino selecionado não é o aplicativo controlado.');
+  const prefix='Application/'+bundleID+'/';const rules=[];
+  for(const file of analyzedZip.files){
+   if(!file.name.startsWith(prefix))throw Error('O ZIP contém arquivo fora do destino autorizado. Todos os arquivos precisam estar dentro de '+prefix);
+   const relativePath=file.name.slice(prefix.length);
+   if(!relativePath||relativePath.endsWith('/'))continue;
+   rules.push({id:crypto.randomUUID().toUpperCase(),bundleID,relativePath,replacementFilename:relativePath.split('/').pop(),replacementData:file.data});
+  }
+  if(!rules.length)throw Error('Não há arquivos de substituição dentro da pasta Application/'+bundleID+'/');
+  const project={id:crypto.randomUUID().toUpperCase(),name:$('project-name').value,author:$('project-author').value,isPrivate:false,createdAt:new Date(),updatedAt:new Date(),bundleIdentifiers:[bundleID],directories:[],rules};
+  const packageBytes=await create3105Package(project);
+  if(new TextDecoder().decode(packageBytes.subarray(0,10))!=='3105PATCH\\0')throw Error('Falha na validação da assinatura do pacote gerado.');
+  const blob=new Blob([packageBytes],{type:'application/octet-stream'}),url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=(project.name.trim().replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-|-$/g,'')||'FireSiX-Patch')+'.3105';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  status.className='status ok';status.textContent='Pacote .3105 gerado: '+rules.length+' regra(s), '+fmt(packageBytes.length)+'. Baixe o arquivo e importe no app FireSiX de teste para validar a aplicação.';
+ }catch(error){status.className='status error';status.textContent=error?.message||'Falha ao gerar pacote .3105.';}
+ finally{button.disabled=false;}
+});
 </script>
 </body>
 </html>
