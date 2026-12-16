@@ -2,11 +2,11 @@
 
 ## Objetivo
 
-O projeto `PatchBuilderTestApp` é um app iOS separado, com Bundle ID fixo `com.firesix.patchtest`. Ele serve para testar importação de pacotes `.3105` e aplicação de arquivos somente no sandbox Documents do próprio app.
+O projeto `PatchBuilderTestApp` é um app iOS separado, com Bundle ID fixo `com.firesix.patchtest`. Ele valida a importação de pacotes `.3105` e aplica arquivos somente no sandbox Documents do próprio app.
 
 ## Estrutura do ZIP para gerar um pacote
 
-O painel aceita geração somente quando todos os arquivos estão sob o prefixo abaixo:
+A geração atual aceita somente arquivos sob este prefixo:
 
 ```text
 Application/
@@ -17,9 +17,9 @@ Application/
             └── teste.png
 ```
 
-O caminho relativo armazenado no pacote será, por exemplo, `Assets/exemplo.txt`.
+O caminho relativo armazenado no pacote será, por exemplo, `Assets/exemplo.txt`. Embora o analisador identifique estruturas `AppGroup/`, a geração para App Group ainda não está habilitada.
 
-## Fluxo de teste
+## Fluxo manual
 
 1. Abra o Patch Builder pela prévia da branch.
 2. Selecione um ZIP com a estrutura acima.
@@ -27,14 +27,27 @@ O caminho relativo armazenado no pacote será, por exemplo, `Assets/exemplo.txt`
 4. Gere e baixe o pacote `.3105`.
 5. Compile e execute `PatchBuilderTestApp` no Xcode Simulator.
 6. No app, importe o pacote baixado.
-7. Confirme que o app mostra o projeto e a quantidade de regras.
+7. Confira o projeto e a quantidade de regras.
 8. Toque em **Aplicar no sandbox de teste**.
-9. O app grava os arquivos em `Documents/FireSiXPatchTest/`, relê cada arquivo e compara SHA-256 antes de declarar sucesso.
+9. O app grava os arquivos em `Documents/FireSiXPatchTest/`, relê os arquivos e compara SHA-256.
 
-## Limites
+## Validação automatizada
 
-- O app rejeita pacotes protegidos por senha nesta primeira etapa.
-- O app aceita somente projetos cujo Bundle ID seja exatamente `com.firesix.patchtest`.
-- A aplicação não usa APIs privadas, não procura containers de outros apps e não altera aplicativos instalados.
-- UnityFS ainda é reconhecido/inspecionado pelo painel, mas não é extraído nem convertido.
-- O teste de codec web → Swift passou no workflow macOS. O build do app iOS Simulator é uma verificação adicional pendente.
+O workflow `.github/workflows/patch-builder-codec.yml` executa:
+
+- pacote gerado pelo codec JavaScript e validado pelo codec Swift original;
+- pacote gerado pelo codec Swift e reaberto pelo próprio codec;
+- build do app iOS para Simulator;
+- instalação e execução no iOS Simulator;
+- importação do fixture, decode nativo, aplicação no sandbox e leitura do payload;
+- verificação do marcador `SMOKE_TEST_OK`.
+
+A execução #18 (run ID `49692465102`, commit `2350549`) concluiu com sucesso em todas as etapas, incluindo o teste ponta a ponta no Simulator. O artefato `FireSiX-PatchBuilder-codec-roundtrip` foi publicado pelo workflow.
+
+## Limites atuais
+
+- O app de teste rejeita pacotes protegidos por senha.
+- O app e o gerador aceitam somente `com.firesix.patchtest`.
+- A aplicação não procura containers de outros apps e não altera aplicativos instalados.
+- UnityFS é reconhecido e tem o cabeçalho inspecionado; não há extração nem conversão.
+- A validação automatizada usa fixtures controladas. Ainda é necessário executar uma bateria específica de ZIPs malformados, limites, diretórios especiais e casos de compatibilidade real antes de considerar o parser pronto para produção.
