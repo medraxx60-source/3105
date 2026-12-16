@@ -1,9 +1,17 @@
 name: Verify FireSiX Patch Assistant
 
 on:
+  push:
+    branches:
+      - feat/firesix-patch-assistant
+    paths:
+      - 'patch-assistant/**'
+      - 'admin/patch-builder-codec.mjs'
+      - '.github/workflows/patch-assistant-check.yml'
   pull_request:
     paths:
       - 'patch-assistant/**'
+      - 'admin/patch-builder-codec.mjs'
       - '.github/workflows/patch-assistant-check.yml'
   workflow_dispatch:
 
