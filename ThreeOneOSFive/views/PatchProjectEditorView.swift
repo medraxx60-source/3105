@@ -490,7 +490,7 @@ struct PatchRuleEditorView: View {
 
 // MARK: - UnityFS target finder
 
-private struct UnityFSHeaderInfo {
+private struct UnityFSHeaderInfo: Equatable {
     let formatVersion: UInt32
     let unityVersion: String
     let unityRevision: String
@@ -517,7 +517,6 @@ private enum UnityFSHeaderParser {
               let declaredSize = readUInt64(bytes, cursor: &cursor),
               let compressedInfoSize = readUInt32(bytes, cursor: &cursor),
               let uncompressedInfoSize = readUInt32(bytes, cursor: &cursor),
-              _ = readUInt32(bytes, cursor: &cursor),
               declaredSize >= UInt64(cursor),
               compressedInfoSize > 0,
               uncompressedInfoSize > 0 else { return nil }
