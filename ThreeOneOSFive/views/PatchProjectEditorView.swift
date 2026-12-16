@@ -808,14 +808,18 @@ private struct PatchTargetFinderView: View {
                         )
                     }
                     .disabled(isWorking)
-                    .fileImporter(
-                        isPresented: $showAssetImporter,
-                        // UnityFS assets often have opaque/nonstandard extensions.
-                        // UTType.item avoids filtering them by filename extension.
-                        allowedContentTypes: [.item],
-                        allowsMultipleSelection: false
-                    ) { result in
-                        importAsset(result)
+                    .sheet(isPresented: $showAssetImporter) {
+                        FileDocumentPicker(
+                            allowedContentTypes: [.item],
+                            copiesSelectedDocument: true,
+                            allowsMultipleSelection: false,
+                            onSelection: { result in
+                                showAssetImporter = false
+                                importAsset(result)
+                            },
+                            onCancel: { showAssetImporter = false }
+                        )
+                        .ignoresSafeArea()
                     }
 
                     if let importedData {
@@ -845,12 +849,18 @@ private struct PatchTargetFinderView: View {
                         )
                     }
                     .disabled(isWorking)
-                    .fileImporter(
-                        isPresented: $showFolderImporter,
-                        allowedContentTypes: [.folder],
-                        allowsMultipleSelection: false
-                    ) { result in
-                        selectFolder(result)
+                    .sheet(isPresented: $showFolderImporter) {
+                        FileDocumentPicker(
+                            allowedContentTypes: [.folder],
+                            copiesSelectedDocument: false,
+                            allowsMultipleSelection: false,
+                            onSelection: { result in
+                                showFolderImporter = false
+                                selectFolder(result)
+                            },
+                            onCancel: { showFolderImporter = false }
+                        )
+                        .ignoresSafeArea()
                     }
 
                     if selectedFolder != nil {
