@@ -1,4 +1,6 @@
 import SwiftUI
+import UniformTypeIdentifiers
+import CryptoKit
 
 struct PatchProjectEditorView: View {
     @Environment(\.appLanguage) private var language
@@ -18,6 +20,7 @@ struct PatchProjectEditorView: View {
     @State private var password = ""
     @State private var ruleEditor: PatchRuleEditorContext?
     @State private var validationMessageKey: String?
+    @State private var showTargetFinder = false
 
     init(
         existingProject: PatchProject?,
@@ -74,6 +77,16 @@ struct PatchProjectEditorView: View {
                     } footer: {
                         Text(language.text("patch.workspace_bundle_footer"))
                     }
+                }
+
+                Section {
+                    Button {
+                        showTargetFinder = true
+                    } label: {
+                        Label("Localizar AssetBundle e sugerir destino", systemImage: "scope")
+                    }
+                } footer: {
+                    Text("Importe o AssetBundle e selecione uma pasta acessível para procurar o mesmo nome. O iOS não permite varrer automaticamente os dados privados de outros aplicativos.")
                 }
 
                 if existingProject != nil || !rules.isEmpty || !directories.isEmpty {
@@ -174,6 +187,25 @@ struct PatchProjectEditorView: View {
                     } else {
                         rules.append(savedRule)
                     }
+                }
+            }
+            .sheet(isPresented: $showTargetFinder) {
+                PatchTargetFinderView(
+                    initialBundleID: initialDraft?.bundleIdentifiers.first ?? bundleIdentifiers.first ?? bundleID
+                ) { suggestedRule in
+                    if let index = rules.firstIndex(where: {
+                        $0.bundleID == suggestedRule.bundleID &&
+                        $0.relativePath == suggestedRule.relativePath
+                    }) {
+                        rules[index] = suggestedRule
+                    } else {
+                        rules.append(suggestedRule)
+                    }
+                    if !bundleIdentifiers.contains(suggestedRule.bundleID) {
+                        bundleIdentifiers.append(suggestedRule.bundleID)
+                    }
+                    bundleID = suggestedRule.bundleID
+                    validationMessageKey = nil
                 }
             }
         }
@@ -452,5 +484,424 @@ struct PatchRuleEditorView: View {
         } catch {
             validationMessageKey = "patch.error.invalid_project"
         }
+    }
+}
+
+
+// MARK: - UnityFS target finder
+
+private struct UnityFSHeaderInfo {
+    let formatVersion: UInt32
+    let unityVersion: String
+    let unityRevision: String
+    let declaredFileSize: UInt64
+
+    var summary: String {
+        "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)"
+    }
+}
+
+private enum UnityFSHeaderParser {
+    static func parse(_ data: Data) -> UnityFSHeaderInfo? {
+        let bytes = [UInt8](data.prefix(4_096))
+        guard bytes.count >= 7,
+              Array(bytes.prefix(7)) == Array("UnityFS".utf8),
+              bytes[7 - 1] == 0 else { return nil }
+
+        var cursor = 8
+        guard let formatVersion = readUInt32(bytes, cursor: &cursor),
+              formatVersion > 0,
+              formatVersion <= 100,
+              let unityVersion = readCString(bytes, cursor: &cursor),
+              let unityRevision = readCString(bytes, cursor: &cursor),
+              let declaredSize = readUInt64(bytes, cursor: &cursor),
+              let compressedInfoSize = readUInt32(bytes, cursor: &cursor),
+              let uncompressedInfoSize = readUInt32(bytes, cursor: &cursor),
+              let flags = readUInt32(bytes, cursor: &cursor),
+              declaredSize >= UInt64(cursor),
+              compressedInfoSize > 0,
+              uncompressedInfoSize > 0,
+              flags <= 0xFFFF_FFFF else { return nil }
+
+        return UnityFSHeaderInfo(
+            formatVersion: formatVersion,
+            unityVersion: unityVersion,
+            unityRevision: unityRevision,
+            declaredFileSize: declaredSize
+        )
+    }
+
+    private static func readCString(_ bytes: [UInt8], cursor: inout Int) -> String? {
+        guard cursor < bytes.count else { return nil }
+        let start = cursor
+        while cursor < bytes.count, bytes[cursor] != 0, cursor - start <= 256 {
+            cursor += 1
+        }
+        guard cursor < bytes.count, cursor - start <= 256 else { return nil }
+        let value = String(bytes: bytes[start..<cursor], encoding: .utf8)
+        cursor += 1
+        return value
+    }
+
+    private static func readUInt32(_ bytes: [UInt8], cursor: inout Int) -> UInt32? {
+        guard cursor + 4 <= bytes.count else { return nil }
+        let value = bytes[cursor..<(cursor + 4)].reduce(UInt32(0)) {
+            ($0 << 8) | UInt32($1)
+        }
+        cursor += 4
+        return value
+    }
+
+    private static func readUInt64(_ bytes: [UInt8], cursor: inout Int) -> UInt64? {
+        guard cursor + 8 <= bytes.count else { return nil }
+        let value = bytes[cursor..<(cursor + 8)].reduce(UInt64(0)) {
+            ($0 << 8) | UInt64($1)
+        }
+        cursor += 8
+        return value
+    }
+}
+
+private struct PatchTargetCandidate: Identifiable {
+    let id: String
+    let relativePath: String
+    let byteCount: Int64
+    let isByteIdentical: Bool
+    let unityFS: UnityFSHeaderInfo?
+}
+
+private struct PatchTargetFinderView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let initialBundleID: String
+    let onSelect: (PatchRule) -> Void
+
+    @State private var bundleID: String
+    @State private var importedFilename = ""
+    @State private var importedData: Data?
+    @State private var importedDigest = Data()
+    @State private var importedUnityFS: UnityFSHeaderInfo?
+    @State private var selectedFolder: URL?
+    @State private var candidates: [PatchTargetCandidate] = []
+    @State private var showAssetImporter = false
+    @State private var showFolderImporter = false
+    @State private var isWorking = false
+    @State private var statusMessage: String?
+    @State private var scanWasLimited = false
+
+    init(initialBundleID: String, onSelect: @escaping (PatchRule) -> Void) {
+        self.initialBundleID = initialBundleID
+        self.onSelect = onSelect
+        _bundleID = State(initialValue: initialBundleID)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("1. Arquivo de substituição") {
+                    Button {
+                        showAssetImporter = true
+                    } label: {
+                        Label(
+                            importedFilename.isEmpty ? "Selecionar AssetBundle" : importedFilename,
+                            systemImage: "doc.badge.plus"
+                        )
+                    }
+                    .disabled(isWorking)
+
+                    if let importedData {
+                        LabeledContent("Tamanho", value: ByteCountFormatter.string(
+                            fromByteCount: Int64(importedData.count),
+                            countStyle: .file
+                        ))
+                        if let importedUnityFS {
+                            Text(importedUnityFS.summary)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Label("Cabeçalho UnityFS não reconhecido", systemImage: "exclamationmark.triangle")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                }
+
+                Section("2. Pasta onde procurar") {
+                    Button {
+                        showFolderImporter = true
+                    } label: {
+                        Label(
+                            selectedFolder?.lastPathComponent ?? "Selecionar pasta acessível",
+                            systemImage: "folder.badge.magnifyingglass"
+                        )
+                    }
+                    .disabled(isWorking)
+
+                    if selectedFolder != nil {
+                        Button {
+                            scanSelectedFolder()
+                        } label: {
+                            if isWorking {
+                                Label("Analisando arquivos…", systemImage: "hourglass")
+                            } else {
+                                Label("Procurar pelo mesmo nome", systemImage: "magnifyingglass")
+                            }
+                        }
+                        .disabled(isWorking || importedData == nil)
+                    }
+                    Text("A busca percorre somente a pasta selecionada e seus subdiretórios, respeitando as permissões concedidas pelo iOS.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section("3. Identificação do destino") {
+                    TextField("Bundle ID (ex.: com.exemplo.jogo)", text: $bundleID)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.footnote.monospaced())
+
+                    if let statusMessage {
+                        Text(statusMessage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if scanWasLimited {
+                        Label("A busca atingiu o limite de 25.000 entradas.", systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                }
+
+                if !candidates.isEmpty {
+                    Section("Resultados encontrados") {
+                        ForEach(candidates) { candidate in
+                            Button {
+                                confirm(candidate)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack {
+                                        Text(candidate.relativePath)
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(.primary)
+                                            .multilineTextAlignment(.leading)
+                                        Spacer(minLength: 4)
+                                        Image(systemName: "arrow.right.circle.fill")
+                                            .foregroundStyle(.tint)
+                                    }
+                                    HStack(spacing: 8) {
+                                        Text(ByteCountFormatter.string(
+                                            fromByteCount: candidate.byteCount,
+                                            countStyle: .file
+                                        ))
+                                        if candidate.isByteIdentical {
+                                            Label("Idêntico", systemImage: "checkmark.seal.fill")
+                                                .foregroundStyle(.green)
+                                        } else {
+                                            Label("Conteúdo diferente", systemImage: "doc.on.doc")
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .font(.caption2)
+                                    if let info = candidate.unityFS {
+                                        Text(info.summary)
+                                            .font(.caption2.monospaced())
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .padding(.vertical, 3)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } footer: {
+                        Text("Toque no resultado para confirmar o caminho. O conteúdo importado será usado como substituição; o arquivo encontrado serve para identificar o destino.")
+                    }
+                } else if selectedFolder != nil, !isWorking, statusMessage != nil {
+                    Section {
+                        Text("Nenhum arquivo com esse nome foi encontrado na pasta selecionada.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("Localizar destino")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") { dismiss() }
+                }
+            }
+            .fileImporter(
+                isPresented: $showAssetImporter,
+                allowedContentTypes: [.item],
+                allowsMultipleSelection: false
+            ) { result in
+                importAsset(result)
+            }
+            .fileImporter(
+                isPresented: $showFolderImporter,
+                allowedContentTypes: [.folder],
+                allowsMultipleSelection: false
+            ) { result in
+                selectFolder(result)
+            }
+        }
+    }
+
+    private func importAsset(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let url = urls.first else { return }
+        isWorking = true
+        statusMessage = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            let hasAccess = url.startAccessingSecurityScopedResource()
+            defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                guard values.isRegularFile == true, values.isSymbolicLink != true else {
+                    throw PatchPackageError.invalidProject
+                }
+                let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                let digest = Data(SHA256.hash(data: data))
+                let header = UnityFSHeaderParser.parse(data)
+                DispatchQueue.main.async {
+                    importedData = data
+                    importedDigest = digest
+                    importedFilename = url.lastPathComponent
+                    importedUnityFS = header
+                    candidates = []
+                    isWorking = false
+                    if header == nil {
+                        statusMessage = "Arquivo importado, mas o cabeçalho UnityFS não foi reconhecido. A busca por nome ainda pode ser usada."
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    statusMessage = "Não foi possível ler o arquivo selecionado."
+                    isWorking = false
+                }
+            }
+        }
+    }
+
+    private func selectFolder(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let url = urls.first else { return }
+        selectedFolder = url
+        candidates = []
+        statusMessage = "Pasta selecionada. Importe o AssetBundle e inicie a busca."
+        if let inferred = inferBundleID(from: url), !inferred.isEmpty {
+            bundleID = inferred
+        }
+    }
+
+    private func scanSelectedFolder() {
+        guard let root = selectedFolder,
+              !importedFilename.isEmpty,
+              let importedData else { return }
+
+        isWorking = true
+        candidates = []
+        statusMessage = "Procurando \(importedFilename)…"
+        scanWasLimited = false
+        let expectedName = importedFilename
+        let expectedDigest = importedDigest
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let hasAccess = root.startAccessingSecurityScopedResource()
+            defer { if hasAccess { root.stopAccessingSecurityScopedResource() } }
+
+            var matches: [PatchTargetCandidate] = []
+            var visited = 0
+            var limited = false
+            let manager = FileManager.default
+            if let enumerator = manager.enumerator(
+                at: root,
+                includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey],
+                options: [.skipsHiddenFiles],
+                errorHandler: { _, _ in true }
+            ) {
+                while let fileURL = enumerator.nextObject() as? URL {
+                    visited += 1
+                    if visited > 25_000 {
+                        limited = true
+                        break
+                    }
+                    guard fileURL.lastPathComponent.caseInsensitiveCompare(expectedName) == .orderedSame,
+                          let values = try? fileURL.resourceValues(
+                            forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
+                          ),
+                          values.isRegularFile == true,
+                          values.isSymbolicLink != true,
+                          let size = values.fileSize,
+                          size >= 0,
+                          size <= 1_073_741_824,
+                          let data = try? Data(contentsOf: fileURL, options: .mappedIfSafe),
+                          let relativePath = relativePath(of: fileURL, under: root) else {
+                        continue
+                    }
+                    matches.append(PatchTargetCandidate(
+                        id: relativePath,
+                        relativePath: relativePath,
+                        byteCount: Int64(size),
+                        isByteIdentical: Data(SHA256.hash(data: data)) == expectedDigest,
+                        unityFS: UnityFSHeaderParser.parse(data)
+                    ))
+                    if matches.count >= 100 { break }
+                }
+            }
+
+            DispatchQueue.main.async {
+                candidates = matches.sorted {
+                    if $0.isByteIdentical != $1.isByteIdentical {
+                        return $0.isByteIdentical
+                    }
+                    return $0.relativePath.localizedCaseInsensitiveCompare($1.relativePath) == .orderedAscending
+                }
+                scanWasLimited = limited
+                isWorking = false
+                statusMessage = matches.isEmpty
+                    ? "Nenhuma correspondência encontrada pelo nome."
+                    : "\(matches.count) correspondência(s) encontrada(s)."
+            }
+        }
+    }
+
+    private func confirm(_ candidate: PatchTargetCandidate) {
+        do {
+            let canonicalBundle = try PatchPathValidator.canonicalBundleIdentifier(bundleID)
+            let canonicalPath = try PatchPathValidator.canonicalRelativePath(candidate.relativePath)
+            guard let data = importedData else { return }
+            onSelect(PatchRule(
+                bundleID: canonicalBundle,
+                relativePath: canonicalPath,
+                replacementFilename: importedFilename,
+                replacementData: data
+            ))
+            dismiss()
+        } catch {
+            statusMessage = "Bundle ID ou caminho inválido. Revise os dados antes de confirmar."
+        }
+    }
+
+    private func inferBundleID(from folder: URL) -> String? {
+        let components = folder.standardizedFileURL.pathComponents
+        if let applicationIndex = components.lastIndex(of: "Application"),
+           components.indices.contains(applicationIndex + 1) {
+            let candidate = components[applicationIndex + 1]
+            if (try? PatchPathValidator.canonicalBundleIdentifier(candidate)) == candidate {
+                return candidate
+            }
+        }
+        let last = folder.lastPathComponent
+        if (try? PatchPathValidator.canonicalBundleIdentifier(last)) == last {
+            return last
+        }
+        return nil
+    }
+
+    private func relativePath(of file: URL, under root: URL) -> String? {
+        let rootPath = root.standardizedFileURL.path
+        let filePath = file.standardizedFileURL.path
+        guard filePath.hasPrefix(rootPath + "/") else { return nil }
+        let value = String(filePath.dropFirst(rootPath.count + 1))
+        return try? PatchPathValidator.canonicalRelativePath(value)
     }
 }
