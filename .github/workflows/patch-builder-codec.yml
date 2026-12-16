@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - 'admin/patch-builder.html'
-      - 'admin/patch-builder-codec.js'
+      - 'admin/patch-builder-codec.mjs'
       - 'scripts/patch-builder-codec-smoke.mjs'
       - 'Package.swift'
       - 'ThreeOneOSFive/helpers/PatchBuilderTestHarnessMain.swift'
