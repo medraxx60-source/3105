@@ -13,6 +13,7 @@ on:
       - 'ThreeOneOSFive/helpers/PatchBuilderTestHarnessMain.swift'
       - 'ThreeOneOSFive/helpers/PatchPackageCodec.swift'
       - 'ThreeOneOSFive/helpers/PatchProjectModels.swift'
+      - 'ThreeOneOSFive/views/PatchProjectEditorView.swift'
       - 'PatchBuilderTestApp/**'
       - 'PatchBuilderTestApp.xcodeproj/**'
       - '.github/workflows/patch-builder-codec.yml'
@@ -58,6 +59,18 @@ jobs:
         run: swift run firesix-patch-test "$RUNNER_TEMP/from-swift.3105"
       - name: Verify Swift-generated package with the real Swift codec
         run: swift run firesix-patch-test --verify "$RUNNER_TEMP/from-swift.3105"
+      - name: Compile FireSiX iOS target for Simulator (no IPA)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -target 3105 \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/FireSiXAppCompileDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
       - name: Build isolated iOS test app for Simulator
         run: |
           set -euo pipefail
