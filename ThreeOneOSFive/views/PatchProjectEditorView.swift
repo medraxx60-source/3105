@@ -504,9 +504,9 @@ private struct UnityFSHeaderInfo {
 private enum UnityFSHeaderParser {
     static func parse(_ data: Data) -> UnityFSHeaderInfo? {
         let bytes = [UInt8](data.prefix(4_096))
-        guard bytes.count >= 7,
+        guard bytes.count >= 8,
               Array(bytes.prefix(7)) == Array("UnityFS".utf8),
-              bytes[7 - 1] == 0 else { return nil }
+              bytes[7] == 0 else { return nil }
 
         var cursor = 8
         guard let formatVersion = readUInt32(bytes, cursor: &cursor),
@@ -517,11 +517,10 @@ private enum UnityFSHeaderParser {
               let declaredSize = readUInt64(bytes, cursor: &cursor),
               let compressedInfoSize = readUInt32(bytes, cursor: &cursor),
               let uncompressedInfoSize = readUInt32(bytes, cursor: &cursor),
-              let flags = readUInt32(bytes, cursor: &cursor),
+              _ = readUInt32(bytes, cursor: &cursor),
               declaredSize >= UInt64(cursor),
               compressedInfoSize > 0,
-              uncompressedInfoSize > 0,
-              flags <= 0xFFFF_FFFF else { return nil }
+              uncompressedInfoSize > 0 else { return nil }
 
         return UnityFSHeaderInfo(
             formatVersion: formatVersion,
@@ -795,7 +794,7 @@ private struct PatchTargetFinderView: View {
     private func scanSelectedFolder() {
         guard let root = selectedFolder,
               !importedFilename.isEmpty,
-              let importedData else { return }
+              importedData != nil else { return }
 
         isWorking = true
         candidates = []
