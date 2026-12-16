@@ -253,7 +253,7 @@ $('generate-package').addEventListener('click',async()=>{
  try{
   if(!analyzedFiles.length)throw Error('Nenhum arquivo válido está carregado.');
   const bundleID=$('target-bundle').value.trim();
-  if(!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(bundleID))throw Error('Informe um Bundle ID válido, por exemplo com.exemplo.app.');
+  if(!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(bundleID))throw Error('Informe um Bundle ID válido, por exemplo com.exemplo.app.');
   const inputs=Array.from(document.querySelectorAll('input[data-target-index]'));
   if(inputs.length!==analyzedFiles.length)throw Error('A lista de mapeamento está incompleta.');
   const rules=analyzedFiles.map((file,i)=>{
@@ -263,7 +263,7 @@ $('generate-package').addEventListener('click',async()=>{
   });
   const project={id:crypto.randomUUID().toUpperCase(),name:$('project-name').value.trim(),author:$('project-author').value.trim(),isPrivate:false,createdAt:new Date(),updatedAt:new Date(),bundleIdentifiers:[bundleID],directories:[],rules};
   const packageBytes=await create3105Package(project);
-  if(new TextDecoder().decode(packageBytes.subarray(0,10))!=='3105PATCH\\0')throw Error('Falha na validação da assinatura do pacote gerado.');
+  if(new TextDecoder().decode(packageBytes.subarray(0,10))!=='3105PATCH\0')throw Error('Falha na validação da assinatura do pacote gerado.');
   const blob=new Blob([packageBytes],{type:'application/octet-stream'}),url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download=(project.name.replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-|-$/g,'')||'FireSiX-Patch')+'.3105';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
