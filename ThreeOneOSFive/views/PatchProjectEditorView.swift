@@ -511,7 +511,11 @@ private struct UnityFSHeaderInfo: Equatable {
 
     var summary: String {
         let location = (flags & 0x80) != 0 ? "no final do arquivo" : "após o cabeçalho"
-        return "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)\nBlocos: \(blockInfoCompression) • Info: \(compressedBlockInfoSize)/\(uncompressedBlockInfoSize) bytes • \(location)"
+        let declared = ByteCountFormatter.string(
+            byteCount: Int64(clamping: declaredFileSize),
+            countStyle: .file
+        )
+        return "UnityFS v\(formatVersion) • Unity \(unityVersion) \(unityRevision)\nArquivo: \(declared) • Blocos: \(blockInfoCompression) • Info: \(compressedBlockInfoSize)/\(uncompressedBlockInfoSize) bytes • \(location)"
     }
 }
 
