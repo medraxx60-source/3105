@@ -1,0 +1,38 @@
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1016;color:#edf2f7;font-synthesis:none;text-rendering:optimizeLegibility;--accent:#c8ff28;--muted:#9aa7b4;--line:#27323d;--surface:#121a23}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -18%,rgba(200,255,40,.10),transparent 42%),#0b1016}
+.topbar{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100vw - 1040px)/2));border-bottom:1px solid var(--line);background:rgba(11,16,22,.88)}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:850;letter-spacing:-.04em;font-size:19px}
+.brand-mark{width:31px;height:31px;border:1px solid var(--accent);border-radius:9px;display:grid;place-items:center;color:var(--accent);font-size:18px}
+.accent{color:var(--accent)}
+.product-name{font-size:10px;letter-spacing:.13em;color:var(--muted);font-weight:700;margin-left:5px}
+.shell{width:min(100% - 32px,760px);margin:0 auto;padding:54px 0 70px}
+.intro{margin-bottom:30px}
+.eyebrow,.step{font-size:10px;letter-spacing:.16em;font-weight:800;color:var(--accent);margin:0 0 10px}
+h1{font-size:clamp(36px,8vw,58px);line-height:1.02;letter-spacing:-.06em;margin:0 0 17px}
+h2{font-size:20px;letter-spacing:-.035em;margin:0}
+.lead{max-width:620px;color:var(--muted);font-size:15px;line-height:1.7;margin:0}
+.panel{background:linear-gradient(145deg,#151e28,#101720);border:1px solid var(--line);border-radius:18px;padding:22px;margin:16px 0}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.status-dot{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--accent);border:1px solid #536b20;border-radius:30px;padding:6px 10px}
+.drop-zone{min-height:210px;border:1.5px dashed #53616e;border-radius:14px;background:#0b1118;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop-zone.dragging{border-color:var(--accent);background:rgba(200,255,40,.06)}
+.upload-icon{font-size:30px;color:var(--accent);line-height:1}
+.drop-zone strong{font-size:16px}
+.drop-zone span:not(.upload-icon){color:var(--muted);font-size:13px}
+.drop-zone .file-types{margin-top:7px!important;color:var(--accent)!important;font-size:10px!important;letter-spacing:.13em;font-weight:800}
+#file-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.notice{font-size:12px;line-height:1.5;color:var(--muted);margin:14px 0 0;overflow-wrap:anywhere}
+.notice.error{color:#ffb3b8}.notice.success{color:#d8f59a}
+.file-summary{margin:0 0 18px}
+.file-summary div{display:flex;justify-content:space-between;gap:20px;padding:11px 0;border-bottom:1px solid var(--line)}
+.file-summary dt{font-size:12px;color:var(--muted)}.file-summary dd{margin:0;text-align:right;font-size:12px;overflow-wrap:anywhere;max-width:65%}
+.details{border:1px solid var(--line);border-radius:12px;background:#0b1118;padding:14px;margin-bottom:15px;font-size:13px;line-height:1.6;color:#c8d1da;overflow-wrap:anywhere}
+.details p{margin:0 0 8px}.details p:last-child{margin-bottom:0}
+.button{border-radius:10px;padding:11px 15px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.button-quiet{background:transparent;color:var(--accent);border:1px solid #536b20}
+.button-secondary{background:#202b36;color:#edf2f7;border:1px solid #3a4855}
+.roadmap h2{margin-bottom:12px}.roadmap ul{padding-left:19px;color:#c8d1da;font-size:13px;line-height:1.9}.muted{font-size:12px;color:var(--muted);line-height:1.6;margin:12px 0 0}
+footer{text-align:center;color:#71808e;font-size:11px;padding:20px 16px 34px}
+[hidden]{display:none!important}
+@media(max-width:560px){.topbar{height:62px;padding:0 16px}.product-name{font-size:8px}.shell{padding-top:38px}.panel{padding:17px}.file-summary div{align-items:flex-start}}
