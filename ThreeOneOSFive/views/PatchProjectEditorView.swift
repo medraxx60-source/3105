@@ -616,6 +616,7 @@ private struct PatchTargetFinderView: View {
     @State private var isWorking = false
     @State private var statusMessage: String?
     @State private var scanWasLimited = false
+    @State private var scanHadErrors = false
 
     init(initialBundleID: String, onSelect: @escaping (PatchRule) -> Void) {
         self.initialBundleID = initialBundleID
@@ -696,10 +697,18 @@ private struct PatchTargetFinderView: View {
                             .foregroundStyle(.secondary)
                     }
                     if scanWasLimited {
-                        Label("A busca atingiu o limite de 25.000 entradas.", systemImage: "info.circle")
+                        Label("A busca foi limitada por segurança (25.000 entradas ou 100 resultados).", systemImage: "info.circle")
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
+                    if scanHadErrors {
+                        Label("Alguns itens não puderam ser lidos. Os resultados podem estar incompletos.", systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    Text("O Bundle ID pode não estar disponível no caminho escolhido. Se não for identificado automaticamente, informe o identificador exato do aplicativo de destino.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 if !candidates.isEmpty {
@@ -834,6 +843,7 @@ private struct PatchTargetFinderView: View {
         candidates = []
         statusMessage = "Procurando \(importedFilename)…"
         scanWasLimited = false
+        scanHadErrors = false
         let expectedName = importedFilename
         let expectedDigest = importedDigest
 
@@ -844,12 +854,16 @@ private struct PatchTargetFinderView: View {
             var matches: [PatchTargetCandidate] = []
             var visited = 0
             var limited = false
+            var enumerationHadErrors = false
             let manager = FileManager.default
             if let enumerator = manager.enumerator(
                 at: root,
                 includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey],
                 options: [.skipsHiddenFiles],
-                errorHandler: { _, _ in true }
+                errorHandler: { _, _ in
+                    enumerationHadErrors = true
+                    return true
+                }
             ) {
                 while let fileURL = enumerator.nextObject() as? URL {
                     visited += 1
@@ -877,7 +891,10 @@ private struct PatchTargetFinderView: View {
                         isByteIdentical: digest == expectedDigest,
                         unityFS: unityFSHeader(of: fileURL)
                     ))
-                    if matches.count >= 100 { break }
+                    if matches.count >= 100 {
+                        limited = true
+                        break
+                    }
                 }
             }
 
@@ -889,6 +906,7 @@ private struct PatchTargetFinderView: View {
                     return $0.relativePath.localizedCaseInsensitiveCompare($1.relativePath) == .orderedAscending
                 }
                 scanWasLimited = limited
+                scanHadErrors = enumerationHadErrors
                 isWorking = false
                 statusMessage = matches.isEmpty
                     ? "Nenhuma correspondência encontrada pelo nome."
