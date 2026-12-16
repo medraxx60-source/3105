@@ -37,8 +37,7 @@ async function identifyFile(file) {
   if (ascii.startsWith("UnityFS\0")) {
     return inspectUnityFS(file, head);
   }
-  if (ascii.startsWith("3105PATCH\\0")) {\n    return inspect3105(file);\n  }
-  if (head[0] === 0x50 && head[1] === 0x4b && [0x03, 0x05, 0x07].includes(head[2])) {
+  if (ascii.startsWith("3105PATCH\\0")) {\n    return inspect3105(file);\n  }\n  if (head[0] === 0x50 && head[1] === 0x4b && [0x03, 0x05, 0x07].includes(head[2])) {
     return inspectZip(file);
   }
   throw new Error("Formato não reconhecido. Selecione um ZIP, UnityFS ou pacote .3105 válido.");
