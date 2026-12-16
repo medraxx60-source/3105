@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; form-action 'self'; upgrade-insecure-requests">
+<title>FireSiX | Patch Builder</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#090d12;color:#e8edf3;--accent:#c6ff00;--line:#2b3540;--surface:#111820;--muted:#9aa6b2}
+*{box-sizing:border-box}body{margin:auto;padding:clamp(14px,4vw,32px);max-width:1000px;background:radial-gradient(ellipse at 50% -18%,rgba(198,255,0,.07),transparent 42%),#090d12}
+header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:8px 0 18px;margin-bottom:22px}
+.brand{font-size:22px;font-weight:800;letter-spacing:-.04em}.brand span{color:var(--accent)}.tag{font-size:11px;color:var(--accent);border:1px solid #536b1a;border-radius:20px;padding:4px 9px}
+h1{font-size:clamp(27px,5vw,38px);letter-spacing:-.045em;margin:0 0 8px}h2{font-size:18px;margin:0 0 8px}p{color:var(--muted);line-height:1.55;margin:0 0 14px}
+.panel{background:linear-gradient(155deg,#151e27,#10171f);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,24px);margin:16px 0}
+.drop{border:1.5px dashed #53616e;border-radius:15px;padding:34px 16px;text-align:center;background:#0b1117;transition:.15s}
+.drop.drag{border-color:var(--accent);background:rgba(198,255,0,.06)}
+.drop strong{display:block;font-size:17px;margin:8px 0}.drop small{color:var(--muted)}
+button,.file-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid #3b4855;background:#1a242e;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.primary{background:var(--accent);color:#0b1117;border-color:var(--accent)}button:disabled{opacity:.5;cursor:not-allowed}
+input[type=file]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.stat{background:#0b1117;border:1px solid var(--line);border-radius:12px;padding:13px}.stat b{display:block;font-size:21px;color:#fff}.stat span{font-size:12px;color:var(--muted)}
+.status{padding:11px 13px;border-radius:10px;background:#0b1117;border:1px solid var(--line);color:var(--muted);margin-top:12px;overflow-wrap:anywhere}
+.status.ok{border-color:#526b1d;color:#d8f59a}.status.warn{border-color:#745d2b;color:#f2d69a}.status.error{border-color:#773b43;color:#ffb3b8}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #27313b;overflow-wrap:anywhere}th{color:var(--muted);font-weight:600}
+.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#1a242e;color:#cbd5df;font-size:11px}.pill.good{background:#1b2a12;color:#d8f59a}.pill.bad{background:#321b20;color:#ffb3b8}
+#results[hidden],#details[hidden]{display:none}
+footer{font-size:12px;color:#74808d;line-height:1.5;padding:8px 2px}
+@media(max-width:600px){body{padding:14px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.stat{padding:10px 8px}.stat b{font-size:18px}.stat span{font-size:11px}table{font-size:12px}th,td{padding:9px 5px}.hide-mobile{display:none}}
+</style>
+</head>
+<body>
+<header><div class="brand">Fire<span>SiX</span></div><div class="tag">PATCH BUILDER · PROTÓTIPO</div></header>
+<main>
+<h1>Transforme um ZIP em um projeto de patch</h1>
+<p>Envie um ZIP para analisar os arquivos, validar a integridade e reconhecer automaticamente a estrutura de destino. Nesta primeira versão, a análise acontece no navegador: o arquivo não é enviado ao servidor.</p>
+<section class="panel">
+<h2>1. Enviar arquivo</h2>
+<p>Selecione um arquivo ZIP. Limite inicial: 250 MB descompactados e até 5.000 entradas.</p>
+<div class="drop" id="drop">
+<div aria-hidden="true" style="font-size:34px">⇧</div>
+<strong>Arraste o ZIP para cá</strong>
+<small>ou escolha um arquivo no dispositivo</small>
+<div style="margin-top:16px"><label class="file-button primary" for="zip-file">Selecionar ZIP</label><input id="zip-file" type="file" accept=".zip,application/zip"></div>
+</div>
+<div id="status" class="status" role="status" aria-live="polite">Aguardando arquivo ZIP.</div>
+</section>
+<section class="panel" id="results" hidden>
+<h2>2. Resultado da análise</h2>
+<div class="stats">
+<div class="stat"><b id="file-count">0</b><span>Arquivos</span></div>
+<div class="stat"><b id="folder-count">0</b><span>Pastas</span></div>
+<div class="stat"><b id="total-size">0 MB</b><span>Tamanho extraído</span></div>
+</div>
+<div id="details" class="status"></div>
+<div style="overflow-x:auto;margin-top:14px">
+<table><thead><tr><th>Arquivo / caminho</th><th class="hide-mobile">Tamanho</th><th>Destino detectado</th></tr></thead><tbody id="file-rows"></tbody></table>
+</div>
+<p id="more-files" style="margin-top:10px"></p>
+</section>
+<section class="panel">
+<h2>3. Próxima etapa</h2>
+<p>Depois de validar a leitura ZIP, a próxima etapa é converter a estrutura reconhecida em um projeto interno e integrar o gerador de pacotes ao formato aceito pelo aplicativo 3105. A geração do .3105 ainda não está habilitada nesta versão.</p>
+<div class="status warn">Importante: a configuração automática só consegue inferir o Bundle ID e os caminhos quando o ZIP já contém a estrutura Application/&lt;bundle-id&gt;/... ou AppGroup/&lt;group-id&gt;/.... Não vamos adivinhar destinos ausentes.</div>
+</section>
+</main>
+<footer>FireSiX Patch Builder · Protótipo de análise local. Use somente arquivos e dados de aplicativos próprios ou ambientes de teste. Arquivos ZIP criptografados, ZIP64 e arquivos com métodos de compressão não suportados serão recusados.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const MAX_ENTRIES=5000,MAX_TOTAL=250*1024*1024,MAX_FILE=100*1024*1024,MAX_RATIO=100;
+const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
+function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
+function u16(v,o){return v.getUint16(o,true)}function u32(v,o){return v.getUint32(o,true)}
+function fmt(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(2)+' MB'}
+function safePath(path){if(!path||path.startsWith('/')||path.startsWith('\\')||/^[a-zA-Z]:/.test(path)||path.includes('\\')||path.includes('\0'))return false;const parts=path.split('/');return parts.every(p=>p!=='.'&&p!=='..'&&!p.includes(':'));}
+function infer(path){const p=path.split('/');if(p[0]==='Application'&&p.length>=3&&/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9_-]+)+$/.test(p[1]))return 'App · '+p[1];if(p[0]==='AppGroup'&&p.length>=3&&/^group\.[A-Za-z0-9._-]+$/.test(p[1]))return 'App Group';if(p[0]==='settings.json')return 'Configuração';return 'Não identificado';}
+async function inflateRaw(bytes){if(typeof DecompressionStream==='undefined')throw Error('Este navegador não oferece descompressão ZIP compatível. Tente Safari atualizado ou Chrome atualizado.');let stream;try{stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));}catch(e){throw Error('Este navegador não suporta o método DEFLATE deste ZIP.');}const out=await new Response(stream).arrayBuffer();return new Uint8Array(out);}
+async function inspectZip(file){
+ if(file.size<22)throw Error('Arquivo muito pequeno para ser um ZIP válido.');
+ const tailSize=Math.min(file.size,65557),tail=new DataView(await file.slice(file.size-tailSize).arrayBuffer());let eocd=-1;
+ for(let i=tail.byteLength-22;i>=0;i--){if(u32(tail,i)===0x06054b50){eocd=i;break;}}
+ if(eocd<0)throw Error('Diretório central ZIP não encontrado. O arquivo pode estar incompleto ou usar ZIP64.');
+ const disk=u16(tail,eocd+4),cdDisk=u16(tail,eocd+6),diskCount=u16(tail,eocd+8),count=u16(tail,eocd+10),cdSize=u32(tail,eocd+12),cdOffset=u32(tail,eocd+16),comment=u16(tail,eocd+20);
+ if(disk||cdDisk||diskCount!==count)throw Error('ZIP dividido em múltiplos volumes não é suportado.');
+ if(count===0xffff||cdSize===0xffffffff||cdOffset===0xffffffff)throw Error('ZIP64 não é suportado nesta versão.');
+ if(count>MAX_ENTRIES)throw Error('O ZIP excede o limite de '+MAX_ENTRIES+' entradas.');
+ if(eocd+22+comment>tail.byteLength)throw Error('Cabeçalho final ZIP inconsistente.');
+ if(cdOffset+cdSize>file.size)throw Error('Diretório central aponta para fora do arquivo.');
+ const cd=new DataView(await file.slice(cdOffset,cdOffset+cdSize).arrayBuffer());let pos=0,total=0,files=[],folders=0;
+ for(let i=0;i<count;i++){
+  if(pos+46>cd.byteLength||u32(cd,pos)!==0x02014b50)throw Error('Entrada inválida no diretório central ZIP.');
+  const madeBy=u16(cd,pos+4),flags=u16(cd,pos+8),method=u16(cd,pos+10),crc=u32(cd,pos+16),csize=u32(cd,pos+20),usize=u32(cd,pos+24),nlen=u16(cd,pos+28),xlen=u16(cd,pos+30),clen=u16(cd,pos+32),diskStart=u16(cd,pos+34),localOffset=u32(cd,pos+42);
+  if(diskStart!==0)throw Error('Entrada distribuída em múltiplos volumes.');
+  if(flags&1)throw Error('ZIP protegido por senha não é aceito no protótipo.');
+  if(flags&0x40)throw Error('ZIP com criptografia forte não é suportado.');
+  if(method!==0&&method!==8)throw Error('Método de compressão não suportado (somente Store e Deflate).');
+  if(usize>MAX_FILE)throw Error('Um arquivo excede o limite individual de 100 MB.');
+  total+=usize;if(total>MAX_TOTAL)throw Error('O ZIP excede o limite total de 250 MB descompactados.');
+  if(usize>0&&(csize===0||usize/Math.max(csize,1)>MAX_RATIO))throw Error('Taxa de compressão suspeita; ZIP recusado por segurança.');
+  if(pos+46+nlen+xlen+clen>cd.byteLength)throw Error('Nome ou metadados de entrada truncados.');
+  const nameBytes=new Uint8Array(cd.buffer,cd.byteOffset+pos+46,nlen);let name;try{name=new TextDecoder('utf-8',{fatal:true}).decode(nameBytes);}catch(e){throw Error('O ZIP contém um nome de arquivo com codificação não reconhecida.');}
+  if(!safePath(name))throw Error('Caminho inseguro detectado no ZIP: '+name);
+  const isDir=name.endsWith('/');if(isDir)folders++;
+  else{
+   if(localOffset+30>file.size)throw Error('Cabeçalho local inválido: '+name);
+   const lh=new DataView(await file.slice(localOffset,localOffset+30).arrayBuffer());
+   if(u32(lh,0)!==0x04034b50)throw Error('Cabeçalho local inválido: '+name);
+   const ln=u16(lh,26),lx=u16(lh,28),dataStart=localOffset+30+ln+lx;
+   if(dataStart+csize>file.size)throw Error('Dados truncados: '+name);
+   const packed=new Uint8Array(await file.slice(dataStart,dataStart+csize).arrayBuffer());
+   const unpacked=method===0?packed:await inflateRaw(packed);
+   if(unpacked.byteLength!==usize)throw Error('Tamanho descompactado não confere: '+name);
+   if(crc32(unpacked)!==crc)throw Error('Falha de integridade CRC32: '+name);
+   files.push({name,size:usize,scope:infer(name),crc:crc.toString(16).padStart(8,'0')});
+  }
+  pos+=46+nlen+xlen+clen;
+ }
+ if(pos>cd.byteLength)throw Error('Diretório central ZIP inconsistente.');
+ return {files,folders,total};
+}
+async function handle(file){
+ $('results').hidden=true;$('status').className='status';$('status').textContent='Analisando ZIP localmente…';
+ if(!file||!file.name.toLowerCase().endsWith('.zip'))throw Error('Selecione um arquivo com extensão .zip.');
+ if(file.size>100*1024*1024)throw Error('O ZIP excede o limite de 100 MB compactados.');
+ const result=await inspectZip(file);
+ $('file-count').textContent=result.files.length;$('folder-count').textContent=result.folders;$('total-size').textContent=fmt(result.total);
+ const known=result.files.filter(f=>f.scope.startsWith('App ·')||f.scope==='App Group').length;
+ $('details').className='status '+(known?'ok':'warn');
+ $('details').textContent=known+' arquivo(s) com destino reconhecido. '+(known?'Os identificadores foram lidos da estrutura do ZIP.':'Não foi encontrada a estrutura Application/ ou AppGroup/. Será necessária uma etapa de configuração antes de gerar um projeto.');
+ const tbody=$('file-rows');tbody.replaceChildren();
+ for(const f of result.files.slice(0,100)){const tr=document.createElement('tr');const a=document.createElement('td');a.textContent=f.name;const b=document.createElement('td');b.className='hide-mobile';b.textContent=fmt(f.size);const c=document.createElement('td');const pill=document.createElement('span');pill.className='pill '+(f.scope.startsWith('App ·')||f.scope==='App Group'?'good':'');pill.textContent=f.scope;c.append(pill);tr.append(a,b,c);tbody.append(tr);}
+ $('more-files').textContent=result.files.length>100?'Mostrando os primeiros 100 de '+result.files.length+' arquivos.':'';$('results').hidden=false;
+ $('status').className='status ok';$('status').textContent='ZIP validado: '+file.name+' · '+fmt(file.size)+' compactado · CRC32 verificado em '+result.files.length+' arquivos.';
+}
+function fail(e){$('status').className='status error';$('status').textContent=e?.message||'Falha ao analisar ZIP.';$('results').hidden=true;}
+$('zip-file').addEventListener('change',e=>{const f=e.target.files?.[0];if(f)handle(f).catch(fail);});
+$('drop').addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('drag');});
+$('drop').addEventListener('dragleave',()=> $('drop').classList.remove('drag'));
+$('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('drag');const f=e.dataTransfer?.files?.[0];if(f)handle(f).catch(fail);});
+</script>
+</body>
+</html>
