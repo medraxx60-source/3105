@@ -46,8 +46,7 @@ function plistBinary(root){
    if(/^[\x00-\x7f]*$/.test(node.value)){const bytes=new TextEncoder().encode(node.value);return concat([lengthPrefix(5,bytes.length),bytes]);}
    const bytes=new Uint8Array(node.value.length*2);for(let i=0;i<node.value.length;i++){const code=node.value.charCodeAt(i);bytes[i*2]=code>>8;bytes[i*2+1]=code&255;}return concat([lengthPrefix(6,node.value.length),bytes]);
   }
-  if(node.kind==="array")return concat([lengthPrefix(10,node.refs.length),...node.refs.map(ref=>writeUInt(ref,refSize))]);
-  if(node.kind==="dict")return concat([lengthPrefix(13,node.keys.length),...node.keys.map(ref=>writeUInt(ref,refSize)),...node.values.map(ref=>writeUInt(ref,refSize))]);
+  if(node.kind==="array"||node.kind==="dict")return new Uint8Array(0);
   throw Error("Objeto plist inválido.");
  });
  const objectCount=nodes.length,refSize=widthFor(objectCount-1);
