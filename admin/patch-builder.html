@@ -182,7 +182,7 @@ function validDestination(path){
 function sourceMapping(name){
  const normalized=String(name).replace(/\\/g,'/');
  const parts=normalized.split('/');
- if(parts.length>=3&&parts[0]==='Application'&&/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(parts[1])){
+ if(parts.length>=3&&parts[0]==='Application'&&/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(parts[1])){
   const relativePath=parts.slice(2).join('/');
   if(validDestination(relativePath))return {bundleID:parts[1],relativePath};
  }
@@ -267,8 +267,6 @@ $('generate-package').addEventListener('click',async()=>{
  button.disabled=true;status.className='status';status.textContent='Validando destinos e gerando pacote nativo 3105…';
  try{
   if(!analyzedFiles.length)throw Error('Nenhum arquivo válido está carregado.');
-  const bundleID=$('target-bundle').value.trim();
-  if(!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(bundleID))throw Error('Informe um Bundle ID válido, por exemplo com.exemplo.app.');
   const inputs=Array.from(document.querySelectorAll('input[data-target-index]'));
   const bundleInputs=Array.from(document.querySelectorAll('input[data-bundle-index]'));
   if(inputs.length!==analyzedFiles.length||bundleInputs.length!==analyzedFiles.length)throw Error('A lista de mapeamento está incompleta.');
