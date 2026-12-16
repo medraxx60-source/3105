@@ -29,8 +29,13 @@ function validateProject(p){
  if(p.isPrivate)throw Error('Projetos privados exigem senha; esta versão não habilita esse modo.');
  if(!Array.isArray(p.bundleIdentifiers)||!p.bundleIdentifiers.length||!Array.isArray(p.rules)||!p.rules.length)throw Error('O projeto precisa de Bundle ID e ao menos uma regra.');
  const bundles=new Set(p.bundleIdentifiers.map(canonicalBundleID));if(bundles.size!==p.bundleIdentifiers.length)throw Error('Bundle IDs duplicados.');
- const targets=new Set(),ids=new Set();
- for(const r of p.rules){canonicalBundleID(r.bundleID);canonicalRelativePath(r.relativePath);if(!bundles.has(r.bundleID))throw Error('Regra aponta para Bundle ID não declarado.');if(!r.replacementFilename||r.replacementFilename.includes('/')||r.replacementFilename.includes('\\')||/[\u0000-\u001f\u007f]/.test(r.replacementFilename)||encoder.encode(r.replacementFilename).length>255)throw Error('Nome de arquivo inválido.');if(!(r.replacementData instanceof Uint8Array))throw Error('Dados de substituição ausentes.');if(ids.has(r.id))throw Error('IDs de regra duplicados.');ids.add(r.id);const k=r.bundleID+'\0'+r.relativePath;if(targets.has(k))throw Error('Destinos duplicados.');targets.add(k);}
+ const targets=new Set(),ids=new Set(),directoryIDs=new Set(),directoryTargets=new Set();
+ const uuidPattern=/^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+ if(p.id!==undefined&&!uuidPattern.test(p.id))throw Error('ID do projeto deve ser um UUID válido.');
+ for(const r of p.rules){if(!r||typeof r.id!=='string'||!uuidPattern.test(r.id))throw Error('ID de regra deve ser um UUID válido.');canonicalBundleID(r.bundleID);canonicalRelativePath(r.relativePath);if(!bundles.has(r.bundleID))throw Error('Regra aponta para Bundle ID não declarado.');if(!r.replacementFilename||r.replacementFilename.includes('/')||r.replacementFilename.includes('\\')||/[\u0000-\u001f\u007f]/.test(r.replacementFilename)||encoder.encode(r.replacementFilename).length>255)throw Error('Nome de arquivo inválido.');if(!(r.replacementData instanceof Uint8Array))throw Error('Dados de substituição ausentes.');if(ids.has(r.id))throw Error('IDs de regra duplicados.');ids.add(r.id);const k=r.bundleID+'\\0'+r.relativePath;if(targets.has(k))throw Error('Destinos duplicados.');targets.add(k);}
+ if(!Array.isArray(p.directories??[]))throw Error('Lista de diretórios inválida.');
+ for(const d of (p.directories??[])){if(!d||typeof d.id!=='string'||!uuidPattern.test(d.id))throw Error('ID de diretório deve ser um UUID válido.');canonicalBundleID(d.bundleID);canonicalRelativePath(d.relativePath);if(!bundles.has(d.bundleID))throw Error('Diretório aponta para Bundle ID não declarado.');if(directoryIDs.has(d.id))throw Error('IDs de diretório duplicados.');directoryIDs.add(d.id);const k=d.bundleID+'\\0'+d.relativePath;if(directoryTargets.has(k))throw Error('Diretórios duplicados.');directoryTargets.add(k);}
+
 }
 export async function create3105Package(project,options={}){
  const password=options.password??null,iterations=options.kdfIterations??DEFAULT_KDF_ITERATIONS;validateProject(project);const packageID=project.id??uuidString();
