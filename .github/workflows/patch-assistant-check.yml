@@ -1,0 +1,35 @@
+name: Verify FireSiX Patch Assistant
+
+on:
+  pull_request:
+    paths:
+      - 'patch-assistant/**'
+      - '.github/workflows/patch-assistant-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate JavaScript syntax
+        run: |
+          node --check patch-assistant/app.js
+          node --check patch-assistant/sw.js
+      - name: Validate required PWA files
+        run: |
+          test -s patch-assistant/index.html
+          test -s patch-assistant/styles.css
+          test -s patch-assistant/app.js
+          test -s patch-assistant/manifest.webmanifest
+          test -s patch-assistant/sw.js
+          test -s patch-assistant/icon.svg
+          grep -q 'serviceWorker.register' patch-assistant/app.js
+          grep -q '"display": "standalone"' patch-assistant/manifest.webmanifest
