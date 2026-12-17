@@ -80,3 +80,9 @@
 "game_reminder.open_game" = "Entendi, abrir jogo";
 "game_reminder.open_failed_title" = "Não foi possível abrir o jogo";
 "game_reminder.open_failed" = "O FireSiX não conseguiu abrir o Free Fire automaticamente. Abra o Free Fire manualmente e depois volte ao FireSiX.";
+
+/* Current device compatibility status in onboarding. */
+"onboarding.compatibility_supported" = "Esta versão do iOS é compatível";
+"onboarding.compatibility_supported_detail" = "Compatibilidade confirmada para iOS %@ (build %@).";
+"onboarding.compatibility_unsupported" = "Esta versão do iOS não é compatível";
+"onboarding.compatibility_unsupported_detail" = "A compatibilidade do FireSiX não está confirmada para iOS %@ (build %@).";
