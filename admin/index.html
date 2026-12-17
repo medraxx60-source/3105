@@ -294,7 +294,7 @@ body:has(#login:not([hidden]))>#login .login-brand{width:min(210px,72%);margin:0
 </button>
 <div class="dashboard-grid">
 <button class="dashboard-card" type="button" data-destination="keys"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 3 3-2 2-2-2-2 2 2 2-3 3"/></svg></span><strong>Gerenciar Keys</strong><small>Gerar e administrar Keys</small></button>
-<button class="dashboard-card" type="button" data-destination="files"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/></svg></span><strong>Arquivos</strong><small>Publicar e gerenciar pacotes .3105</small></button>
+<button class="dashboard-card" type="button" data-destination="files"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/></svg></span><strong>Arquivos</strong><small>Publicar e gerenciar pacotes .3105 e .3106</small></button>
 <button class="dashboard-card" type="button" data-destination="banners"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4M8 8h.01"/></svg></span><strong>Banners</strong><small>Enviar, ordenar e publicar banners do app</small></button>
 <button class="dashboard-card" type="button" data-destination="history"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span><strong>Histórico</strong><small>Consultar eventos por licença</small></button>
 <button class="dashboard-card" type="button" data-destination="settings"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.8 1.8 0 0 0 .4 2l-1.8 1.8a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1.1 1.6h-2.6a1.8 1.8 0 0 0-1.1-1.6 1.8 1.8 0 0 0-2 .4l-1.8-1.8a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.6-1.1v-2.6A1.8 1.8 0 0 0 7.8 10a1.8 1.8 0 0 0-.4-2l1.8-1.8a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1.1-1.6h2.6A1.8 1.8 0 0 0 16 6.6a1.8 1.8 0 0 0 2-.4l1.8 1.8a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.6 1.1v2.6a1.8 1.8 0 0 0-1.6 1.3Z"/></svg></span><strong>Configurações</strong><small>Sessão e acesso administrativo</small></button>
@@ -313,8 +313,8 @@ body:has(#login:not([hidden]))>#login .login-brand{width:min(210px,72%);margin:0
 <div id="view-files" hidden>
 <div class="view-heading"><button type="button" class="back-dashboard">← Painel</button><span class="screen-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/></svg></span><h2>Arquivos</h2></div>
 <section id="patch-category-management"><h2>Categorias dos patches</h2><p>Crie, edite, ordene e ative categorias. Desativar não remove os pacotes.</p><form id="patch-category-form"><input name="id" type="hidden"><label>Nome <input name="name" maxlength="48" required></label><label>Ícone SF Symbol <input name="icon" maxlength="48" value="folder" required></label><label>Ordem <input name="display_order" type="number" step="1" value="0"></label><label><input name="is_active" type="checkbox" checked> Categoria ativa</label><button type="submit">Salvar categoria</button><button id="patch-category-cancel" type="button" hidden>Cancelar edição</button></form><div id="patch-category-rows" aria-live="polite"></div><button id="patch-category-refresh" type="button">Atualizar categorias</button></section>
-<section id="file-management"><h2>Arquivos .3105 enviados</h2><p>Confira os pacotes enviados, seus status e informações de identificação.</p><button id="refresh-files" type="button">Atualizar lista</button><div id="file-rows" aria-live="polite"></div><button id="file-previous" type="button" hidden>Anterior</button><button id="file-next" type="button" hidden>Próxima</button></section>
-<form id="upload-package"><h2>Adicionar arquivo .3105</h2><p>Primeiro analise o pacote. A análise verifica o formato, a versão, a chave, a descriptografia, a estrutura do projeto e os hashes. A senha não é armazenada.</p><label>Arquivo .3105 <input name="file" type="file" accept=".3105" required></label><label>Nome exibido no aplicativo (opcional) <input name="display_name" type="text" maxlength="64" placeholder="Ex.: Uniformes 2026"></label><label>Senha do pacote (somente se ele for protegido) <input name="password" type="password" autocomplete="off"></label><button id="analyze-package" type="button">Analisar arquivo</button><section id="package-analysis" hidden aria-live="polite"><h3>Resultado da análise</h3><div id="package-analysis-details"></div></section><button id="publish-package" type="submit" disabled>Publicar para licenças válidas</button></form><p id="upload-status" role="status" aria-live="polite"></p>
+<section id="file-management"><h2>Pacotes .3105 e .3106 enviados</h2><p>Confira os pacotes enviados, seus status e informações de identificação.</p><button id="refresh-files" type="button">Atualizar lista</button><div id="file-rows" aria-live="polite"></div><button id="file-previous" type="button" hidden>Anterior</button><button id="file-next" type="button" hidden>Próxima</button></section>
+<form id="upload-package"><h2>Adicionar pacote .3105 ou .3106</h2><p>Primeiro analise o pacote. A análise verifica o formato, a versão, a chave, a descriptografia, a estrutura do projeto e os hashes. A senha não é armazenada.</p><label>Arquivo .3105 ou .3106 <input name="file" type="file" accept=".3105,.3106" required></label><label>Nome exibido no aplicativo (opcional) <input name="display_name" type="text" maxlength="64" placeholder="Ex.: Uniformes 2026"></label><label>Senha do pacote (somente se ele for protegido) <input name="password" type="password" autocomplete="off"></label><button id="analyze-package" type="button">Analisar arquivo</button><section id="package-analysis" hidden aria-live="polite"><h3>Resultado da análise</h3><div id="package-analysis-details"></div></section><button id="publish-package" type="submit" disabled>Publicar para licenças válidas</button></form><p id="upload-status" role="status" aria-live="polite"></p>
 </div>
 <div id="view-banners" hidden>
 <div class="view-heading"><button type="button" class="back-dashboard">← Painel</button><span class="screen-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4M8 8h.01"/></svg></span><h2>Gerenciar banners</h2></div>
@@ -625,11 +625,11 @@ async function showFilesPage(page){
   if(!data.rows.length)line(container,'Nenhum pacote publicado ainda.');
   for(const row of data.rows){
     const card=document.createElement('article');container.append(card);
-    line(card,row.display_name||String(row.filename||'Arquivo sem nome').replace(/\.3105$/i,''),'h3');
+    line(card,row.display_name||String(row.filename||'Arquivo sem nome').replace(/\.(?:3105|3106)$/i,''),'h3');
     line(card,'Arquivo técnico: '+(row.filename||'—'),'small');
     if(adminRole==='superadmin'){
       const nameLabel=document.createElement('label');nameLabel.textContent='Nome exibido no aplicativo ';
-      const nameInput=document.createElement('input');nameInput.type='text';nameInput.maxLength=64;nameInput.value=row.display_name||String(row.filename||'').replace(/\.3105$/i,'');nameInput.setAttribute('aria-label','Nome exibido no aplicativo para '+row.filename);
+      const nameInput=document.createElement('input');nameInput.type='text';nameInput.maxLength=64;nameInput.value=row.display_name||String(row.filename||'').replace(/\.(?:3105|3106)$/i,'');nameInput.setAttribute('aria-label','Nome exibido no aplicativo para '+row.filename);
       nameLabel.append(nameInput);card.append(nameLabel);
       button(card,'Salvar nome',async()=>{
         await api('admin-set-patch-display-name',{package_id:row.package_id,display_name:nameInput.value});
@@ -783,7 +783,7 @@ for(const field of [el('upload-package').elements.file,el('upload-package').elem
 async function analyzePackage(){
   const form=el('upload-package');
   const file=form.elements.file.files[0];
-  if(!file){throw Error('Selecione um arquivo .3105 para analisar.');}
+  if(!file||! /\.(?:3105|3106)$/i.test(file.name)){throw Error('Selecione um arquivo com extensão .3105 ou .3106.');}
   const fields=new FormData(form);
   fields.set('mode','analyze');
   const response=await authorizedFetch('/functions/v1/admin-upload-patch',{
@@ -805,11 +805,11 @@ async function analyzePackage(){
       rule_bundle_mismatch:'Uma regra aponta para um identificador de aplicativo não declarado.',
       duplicate_directory_target:'Há pastas duplicadas no mesmo destino.',
       duplicate_rule_target:'Há regras ou destinos duplicados.',
-      invalid_package_size:'O arquivo não contém dados suficientes para ser um pacote .3105.',
+      invalid_package_size:'O arquivo não contém dados suficientes para ser um pacote .3105 ou .3106.',
       package_password_or_integrity_invalid:'Não foi possível validar a senha ou a integridade do pacote.',
-      invalid_package_or_request:'O arquivo não corresponde a um pacote .3105 válido.',
-      invalid_package_format:'O arquivo não segue o formato .3105 esperado.',
-      invalid_upload:'Envie um arquivo com extensão .3105.',
+      invalid_package_or_request:'O arquivo não corresponde a um pacote .3105 ou .3106 válido.',
+      invalid_package_format:'O arquivo não segue o formato de pacote esperado (.3105/.3106).',
+      invalid_upload:'Envie um arquivo com extensão .3105 ou .3106.',
       invalid_package_id:'O ID interno do pacote é inválido.',
       password_too_long:'A senha ultrapassa o limite permitido.',
       unexpected_password_or_missing_key:'A senha informada não corresponde à proteção deste pacote.',
@@ -873,11 +873,11 @@ el('upload-package').onsubmit=event=>{
       const messages={
         password_required:'Informe a senha atual do pacote protegido.',
         password_too_long:'A senha ultrapassa o limite permitido.',
-        invalid_upload:'Envie um arquivo com extensão .3105.',
+        invalid_upload:'Envie um arquivo com extensão .3105 ou .3106.',
         invalid_package_size:'O arquivo é pequeno demais para ser um pacote válido.',
         invalid_package_id:'O ID interno do pacote é inválido.',
         invalid_mode:'A operação solicitada é inválida.',
-        invalid_package_format:'O arquivo não segue o formato .3105 esperado.',
+        invalid_package_format:'O arquivo não segue o formato de pacote esperado (.3105/.3106).',
         key_fingerprint_mismatch:'A chave de conteúdo não corresponde à impressão digital do pacote.',
         invalid_project_payload:'A estrutura interna não corresponde ao modelo aceito pelo IPA.',
         replacement_digest_mismatch:'A integridade de um ou mais arquivos internos falhou.',
