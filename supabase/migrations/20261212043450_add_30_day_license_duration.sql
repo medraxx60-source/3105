@@ -1,4 +1,4 @@
--- Add the 15-day FireSiX license duration while retaining legacy 3-day licenses.
+-- Add the 30-day FireSiX license duration while retaining 15-day and legacy durations.
 alter table public.licenses
   drop constraint if exists licenses_duration_days_check;
 
