@@ -210,6 +210,16 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, alignment: .top)
     }
 
+    private var currentIOSIsSupported: Bool {
+        let version = AppInfo.versionTuple
+        return ExploitSupportPolicy.isSupported(
+            major: version.major,
+            minor: version.minor,
+            patch: version.patch,
+            build: AppInfo.osBuild
+        )
+    }
+
     private var versionsPage: some View {
         VStack(spacing: 20) {
             featureIcon(systemName: "iphone.gen2", color: AppTheme.accent)
@@ -225,6 +235,34 @@ struct OnboardingView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            VStack(alignment: .leading, spacing: 10) {
+                Label(
+                    language.text(currentIOSIsSupported ? "onboarding.compatibility_supported" : "onboarding.compatibility_unsupported"),
+                    systemImage: currentIOSIsSupported ? "checkmark.circle.fill" : "xmark.octagon.fill"
+                )
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(currentIOSIsSupported ? .green : .red)
+
+                Text(language.text(
+                    currentIOSIsSupported ? "onboarding.compatibility_supported_detail" : "onboarding.compatibility_unsupported_detail",
+                    AppInfo.osVersion,
+                    AppInfo.osBuild
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(
+                (currentIOSIsSupported ? Color.green : Color.red).opacity(0.10),
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke((currentIOSIsSupported ? Color.green : Color.red).opacity(0.28), lineWidth: 1)
+            )
 
             VStack(alignment: .leading, spacing: 10) {
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 17", value: ExploitSupportPolicy.verifiedIOS17Range, color: .green)
