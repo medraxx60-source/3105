@@ -107,6 +107,61 @@ struct PatchSettingField: Codable, Hashable, Identifiable {
         case defaultValue = "default"
     }
 
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        label = try values.decode(String.self, forKey: .label)
+        type = try values.decode(String.self, forKey: .type)
+        encoding = try values.decodeIfPresent(String.self, forKey: .encoding)
+        multiline = try values.decodeIfPresent(Bool.self, forKey: .multiline)
+        canRemove = try values.decodeIfPresent(Bool.self, forKey: .canRemove)
+        options = try values.decodeIfPresent([PatchSettingOption].self, forKey: .options)
+        if values.contains(.defaultValue) {
+            switch type {
+            case "string":
+                defaultValue = .string(try values.decode(String.self, forKey: .defaultValue))
+            case "boolean":
+                defaultValue = .bool(try values.decode(Bool.self, forKey: .defaultValue))
+            case "integer":
+                defaultValue = .integer(try values.decode(Int.self, forKey: .defaultValue))
+            case "double":
+                defaultValue = .double(try values.decode(Double.self, forKey: .defaultValue))
+            case "date":
+                if let date = try? values.decode(Date.self, forKey: .defaultValue) {
+                    defaultValue = .date(date)
+                } else {
+                    let raw = try values.decode(String.self, forKey: .defaultValue)
+                    guard let date = ISO8601DateFormatter().date(from: raw) else {
+                        throw PatchPackageError.invalidProject
+                    }
+                    defaultValue = .date(date)
+                }
+            case "data":
+                if let data = try? values.decode(Data.self, forKey: .defaultValue) {
+                    defaultValue = .data(data)
+                } else {
+                    defaultValue = .string(try values.decode(String.self, forKey: .defaultValue))
+                }
+            default:
+                throw PatchPackageError.invalidProject
+            }
+        } else {
+            defaultValue = nil
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(label, forKey: .label)
+        try values.encode(type, forKey: .type)
+        try values.encodeIfPresent(encoding, forKey: .encoding)
+        try values.encodeIfPresent(multiline, forKey: .multiline)
+        try values.encodeIfPresent(canRemove, forKey: .canRemove)
+        try values.encodeIfPresent(options, forKey: .options)
+        try values.encodeIfPresent(defaultValue, forKey: .defaultValue)
+    }
+
     func resolvedDefault() throws -> Any {
         try resolvedValue(defaultValue)
     }
