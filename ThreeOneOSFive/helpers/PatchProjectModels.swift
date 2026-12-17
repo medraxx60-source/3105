@@ -9,6 +9,22 @@ enum PatchRuleOperation: String, Codable, CaseIterable {
 enum PatchContainerKind: String, Codable, CaseIterable {
     case app
     case appGroup
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let rawValue = try container.decode(String.self)
+        switch rawValue {
+        case "app", "application":
+            self = .app
+        case "appGroup", "app_group", "app-group":
+            self = .appGroup
+        default:
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Unsupported patch container kind."
+            )
+        }
+    }
 }
 
 struct PatchRule: Codable, Identifiable, Hashable {
