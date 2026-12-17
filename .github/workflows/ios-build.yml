@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "teste/integracao-licencas"
+      - "feat/firesix-branding"
     paths:
       - "ThreeOneOSFive/**"
       - "ThreeOneOSFive.xcodeproj/**"
@@ -16,7 +17,7 @@ permissions:
 jobs:
   build:
     name: Build 3105 for iOS Simulator
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
 
     steps:
