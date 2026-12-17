@@ -8,8 +8,14 @@ const cors = {
 };
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: cors });
 
+function toArrayBuffer(data: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(data.byteLength);
+  copy.set(data);
+  return copy.buffer;
+}
+
 async function sha256(data: Uint8Array): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", toArrayBuffer(data)));
 }
 function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
@@ -34,20 +40,20 @@ async function unlockContentKey(
     }
     const passwordBytes = new TextEncoder().encode(password);
     if (passwordBytes.length > 1024) throw new Error("password_too_long");
-    const material = await crypto.subtle.importKey("raw", passwordBytes, "PBKDF2", false, ["deriveBits"]);
+    const material = await crypto.subtle.importKey("raw", toArrayBuffer(passwordBytes), "PBKDF2", false, ["deriveBits"]);
     const wrappingKey = new Uint8Array(await crypto.subtle.deriveBits(
-      { name: "PBKDF2", hash: "SHA-256", salt: envelope.kdfSalt, iterations: envelope.kdfIterations },
+      { name: "PBKDF2", hash: "SHA-256", salt: toArrayBuffer(envelope.kdfSalt), iterations: envelope.kdfIterations },
       material,
       256,
     ));
-    const key = await crypto.subtle.importKey("raw", wrappingKey, "AES-GCM", false, ["decrypt"]);
+    const key = await crypto.subtle.importKey("raw", toArrayBuffer(wrappingKey), "AES-GCM", false, ["decrypt"]);
     const aadVersion = envelope.keyAADVersion ?? envelope.schemaVersion;
     const keyAAD = new TextEncoder().encode("3105PATCH/v" + aadVersion + "/key/" + uuid);
     const wrapped = envelope.wrappedContentKey;
     contentKey = new Uint8Array(await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: wrapped.subarray(0, 12), additionalData: keyAAD, tagLength: 128 },
+      { name: "AES-GCM", iv: toArrayBuffer(wrapped.subarray(0, 12)), additionalData: toArrayBuffer(keyAAD), tagLength: 128 },
       key,
-      wrapped.subarray(12),
+      toArrayBuffer(wrapped.subarray(12)),
     ));
   } else {
     // The IPA uses the embedded publicContentKey and does not require a password
@@ -58,15 +64,15 @@ async function unlockContentKey(
   if (contentKey.length !== 32 || !equalBytes(await sha256(contentKey), envelope.keyFingerprint)) {
     throw new Error("key_fingerprint_mismatch");
   }
-  const contentCryptoKey = await crypto.subtle.importKey("raw", contentKey, "AES-GCM", false, ["decrypt"]);
+  const contentCryptoKey = await crypto.subtle.importKey("raw", toArrayBuffer(contentKey), "AES-GCM", false, ["decrypt"]);
   const payloadAAD = new TextEncoder().encode(
     "3105PATCH/v" + envelope.schemaVersion + "/payload/" + uuid,
   );
   const payload = envelope.encryptedPayload;
   const plaintext = new Uint8Array(await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: payload.subarray(0, 12), additionalData: payloadAAD, tagLength: 128 },
+    { name: "AES-GCM", iv: toArrayBuffer(payload.subarray(0, 12)), additionalData: toArrayBuffer(payloadAAD), tagLength: 128 },
     contentCryptoKey,
-    payload.subarray(12),
+    toArrayBuffer(payload.subarray(12)),
   ));
   const report = await validateDecryptedPayload(plaintext, uuid, envelope.schemaVersion);
   return { contentKey, report };
@@ -138,6 +144,9 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   }
   // System App Groups use a distinct container identity and are not routed
   // through the ordinary App Group resolver until that path is implemented.
+  if (!Array.isArray(declaredSystemAppGroupIdentifiers)) {
+    throw new Error("invalid_project_payload");
+  }
   if (declaredSystemAppGroupIdentifiers.length > 0) {
     throw new Error("unsupported_system_app_group");
   }
@@ -220,10 +229,11 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   for (const rule of project.rules) {
     if (!isRecord(rule) || !validUUID(rule.id) ||
         !validBundleID(rule.bundleID) || !validRelativePath(rule.relativePath) ||
-        ruleIDs.has(rule.id.toUpperCase())) {
+        ruleIDs.has(ruleID.toUpperCase())) {
       throw new Error("invalid_project_rule");
     }
     // Legacy schemas use replacementData; schema 9 stores these bytes as bytes.
+    const ruleID = String(rule.id);
     const replacementData = rule.replacementData ?? rule.bytes;
     const replacementFilename = rule.replacementFilename ??
       rule.relativePath.split("/").at(-1);
@@ -233,7 +243,10 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
         typeof replacementFilename !== "string" || !replacementFilename ||
         new TextEncoder().encode(replacementFilename).length > 255 ||
         replacementFilename.includes("/") || replacementFilename.includes("\\") ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/.test(replacementFilename) ||
+        Array.from(replacementFilename).some(character => {
+          const code = character.charCodeAt(0);
+          return code < 32 || (code >= 127 && code <= 159);
+        }) ||
         !["replace", "mergePlist", "mergeJson"].includes(String(operation)) ||
         !["app", "application", "appGroup", "app_group", "app-group"].includes(String(containerKind))) {
       throw new Error("invalid_project_rule");
@@ -246,10 +259,10 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
     }
     const target = (isAppGroup ? "appGroup" : "app") + "\0" + rule.bundleID + "\0" + rule.relativePath;
     if (targets.has(target) || directoryTargets.has(target)) throw new Error("duplicate_rule_target");
-    ruleIDs.add(rule.id.toUpperCase());
+    ruleIDs.add(ruleID.toUpperCase());
     targets.add(target);
-    const digest = digests[rule.id.toUpperCase()] ?? digests[rule.id] ??
-      Object.entries(digests).find(([key]) => key.toLowerCase() === rule.id.toLowerCase())?.[1];
+    const digest = digests[ruleID.toUpperCase()] ?? digests[rule.id] ??
+      Object.entries(digests).find(([key]) => key.toLowerCase() === ruleID.toLowerCase())?.[1];
     if (!(digest instanceof Uint8Array) || !equalBytes(await sha256(replacementData), digest)) {
       throw new Error("replacement_digest_mismatch");
     }
