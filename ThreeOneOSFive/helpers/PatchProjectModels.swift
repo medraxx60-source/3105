@@ -253,6 +253,12 @@ struct PatchSettings: Codable, Hashable {
             }
             if field.defaultValue != nil { _ = try field.resolvedDefault() }
             if values[field.id] != nil { _ = try field.resolvedValue(values[field.id]) }
+            for option in field.options ?? [] {
+                guard !option.label.isEmpty, option.label.utf8.count <= 256 else {
+                    throw PatchPackageError.invalidProject
+                }
+                _ = try field.resolvedValue(option.value)
+            }
         }
         guard values.keys.allSatisfy({ ids.contains($0) }),
               removedFields.allSatisfy({ fieldsByID[$0]?.canRemove == true }) else {
