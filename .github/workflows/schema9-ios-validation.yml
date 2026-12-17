@@ -1,0 +1,50 @@
+name: FireSiX schema 9 iOS validation
+
+on:
+  pull_request:
+    branches:
+      - feat/firesix-branding
+    paths:
+      - "ThreeOneOSFive/**"
+      - "ThreeOneOSFive.xcodeproj/**"
+      - ".github/workflows/schema9-ios-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios-simulator:
+    name: Compile iOS app (simulator, unsigned)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Report toolchain
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Validate project and whitespace
+        run: |
+          set -euo pipefail
+          test -f ThreeOneOSFive.xcodeproj/project.pbxproj
+          plutil -lint ThreeOneOSFive.xcodeproj/project.pbxproj
+          git diff --check
+
+      - name: Build iOS Simulator target
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -target 3105 \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath "$RUNNER_TEMP/FireSiXDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee "$RUNNER_TEMP/firesix-schema9-build.log"
