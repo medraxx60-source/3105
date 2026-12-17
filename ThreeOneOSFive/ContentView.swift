@@ -120,7 +120,8 @@ struct ContentView: View {
 private struct OfficialChannelsView: View {
     private let channels: [(String, String, String)] = [
         ("Canal de avisos", "megaphone.fill", "https://whatsapp.com/channel/0029Vb9rgVIHrDZdkLsO2629"),
-        ("Grupo aberto", "person.3.fill", "https://chat.whatsapp.com/IEVijYH87VyHFFsL9REsbG?s=cl&p=a&iam=2")
+        ("Grupo aberto", "person.3.fill", "https://chat.whatsapp.com/IEVijYH87VyHFFsL9REsbG?s=cl&p=a&iam=2"),
+        ("YouTube", "play.rectangle.fill", "https://youtube.com/channel/UCiB48zioc_yoFbNhieolz1g")
     ]
 
     var body: some View {
@@ -150,7 +151,7 @@ private struct OfficialChannelsView: View {
                                     Text(channel.0)
                                         .font(.headline)
                                         .foregroundStyle(.white)
-                                    Text("Abrir canal oficial")
+                                    Text(channel.0 == "YouTube" ? "Inscreva-se no canal" : "Abrir canal oficial")
                                         .font(.caption)
                                         .foregroundStyle(AppTheme.mutedText)
                                 }
