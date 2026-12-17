@@ -1,4 +1,4 @@
-import { decodePatchEnvelope, parseBinaryPlist, toBase64, toHex } from "../_shared/patch-envelope.ts";
+import { decodePatchEnvelope, parseBinaryPlist, toBase64, toHex } from "./patch-envelope.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "https://3105.pages.dev",
