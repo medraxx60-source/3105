@@ -109,7 +109,22 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   const author = project.author == null ? "" : project.author;
   const isPrivate = project.isPrivate == null ? false : project.isPrivate;
   const bundleIdentifiers = project.bundleIdentifiers == null ? [] : project.bundleIdentifiers;
-  const appGroups = project.appGroups == null ? [] : project.appGroups;
+  const declaredAppGroups = project.appGroups == null ? [] : project.appGroups;
+  const declaredAppGroupIdentifiers = project.appGroupIdentifiers == null
+    ? []
+    : project.appGroupIdentifiers;
+  const declaredSystemAppGroupIdentifiers = project.systemAppGroupIdentifiers == null
+    ? []
+    : project.systemAppGroupIdentifiers;
+  const appGroups = Array.isArray(declaredAppGroups) &&
+      Array.isArray(declaredAppGroupIdentifiers) &&
+      Array.isArray(declaredSystemAppGroupIdentifiers)
+    ? [...new Set([
+      ...declaredAppGroups,
+      ...declaredAppGroupIdentifiers,
+      ...declaredSystemAppGroupIdentifiers,
+    ])]
+    : null;
   const directories = project.directories == null ? [] : project.directories;
 
   if (typeof project.id !== "string" || project.id.toLowerCase() !== packageID.toLowerCase() ||
@@ -155,7 +170,9 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
     directoryTargets.add(target);
   }
   const settings = project.settings;
-  if (settings != null) {
+  // Schema 9 writers encode an empty settings catalog as [] rather than
+  // omitting the key or serializing an empty { schemaVersion, fields } object.
+  if (settings != null && !(Array.isArray(settings) && settings.length === 0)) {
     if (!isRecord(settings) || settings.schemaVersion !== 1 ||
         !Array.isArray(settings.fields) || settings.fields.length > 128) {
       throw new Error("invalid_project_settings");
