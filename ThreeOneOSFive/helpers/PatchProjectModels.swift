@@ -657,7 +657,8 @@ enum PatchOperationProcessor {
                 let prefix = String(key.dropFirst("%3105_MatchPrefix%".count))
                 guard !prefix.isEmpty else { throw PatchPackageError.applyFailed }
                 let matches = currentDictionary.keys.filter {
-                    $0.hasPrefix(prefix) && !$0.dropFirst(prefix.count).contains("/")
+                    let suffix = $0.dropFirst(prefix.count)
+                    return $0.hasPrefix(prefix) && !suffix.isEmpty && !suffix.contains("/")
                 }
                 guard matches.count == 1, let matchedKey = matches.first else {
                     throw PatchPackageError.applyFailed
@@ -692,8 +693,11 @@ enum PatchOperationProcessor {
     }
 
     private static func resolve(value: Any, settings: PatchSettings?, jsonMode: Bool) throws -> Any {
-        guard let string = value as? String,
-              let settings else { return value }
+        guard let string = value as? String else { return value }
+        guard let settings else {
+            if string.contains("{{") { throw PatchPackageError.applyFailed }
+            return value
+        }
         let fields = settings.fieldsByID
         if string.hasPrefix("{{"), string.hasSuffix("}}"),
            string.count > 4, !string.dropFirst(2).dropLast(2).contains("{{") {
@@ -717,6 +721,7 @@ enum PatchOperationProcessor {
         let pattern = try NSRegularExpression(pattern: #"\{\{([A-Za-z0-9_.-]+)\}\}"#)
         let range = NSRange(output.startIndex..<output.endIndex, in: output)
         let matches = pattern.matches(in: output, range: range)
+        guard !matches.isEmpty else { throw PatchPackageError.applyFailed }
         for match in matches.reversed() {
             guard let fullRange = Range(match.range, in: output),
                   let idRange = Range(match.range(at: 1), in: output),
@@ -727,6 +732,7 @@ enum PatchOperationProcessor {
             }
             output.replaceSubrange(fullRange, with: replacement)
         }
+        guard !output.contains("{{") && !output.contains("}}") else { throw PatchPackageError.applyFailed }
         return output
     }
 }
