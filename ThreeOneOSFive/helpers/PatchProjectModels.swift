@@ -47,8 +47,8 @@ enum PatchSettingValue: Codable, Hashable {
         if let v = try? value.decode(Int.self) { self = .integer(v); return }
         if let v = try? value.decode(Double.self) { self = .double(v); return }
         if let v = try? value.decode(Date.self) { self = .date(v); return }
-        if let v = try? value.decode(Data.self) { self = .data(v); return }
         if let v = try? value.decode(String.self) { self = .string(v); return }
+        if let v = try? value.decode(Data.self) { self = .data(v); return }
         throw DecodingError.dataCorruptedError(in: value, debugDescription: "Unsupported setting value.")
     }
 
@@ -137,7 +137,9 @@ struct PatchSettingField: Codable, Hashable, Identifiable {
                     defaultValue = .date(date)
                 }
             case "data":
-                if let data = try? values.decode(Data.self, forKey: .defaultValue) {
+                if encoding == "utf8" {
+                    defaultValue = .string(try values.decode(String.self, forKey: .defaultValue))
+                } else if let data = try? values.decode(Data.self, forKey: .defaultValue) {
                     defaultValue = .data(data)
                 } else {
                     defaultValue = .string(try values.decode(String.self, forKey: .defaultValue))
