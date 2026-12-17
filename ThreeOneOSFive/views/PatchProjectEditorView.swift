@@ -257,8 +257,10 @@ struct PatchProjectEditorView: View {
             createdAt: existingProject?.createdAt ?? Date(),
             updatedAt: Date(),
             bundleIdentifiers: bundleIdentifiers,
+            appGroups: existingProject?.appGroups ?? [],
             directories: directories,
-            rules: rules
+            rules: rules,
+            settings: existingProject?.settings
         )
         do {
             try PatchPackageCodec.validate(project)
@@ -287,6 +289,8 @@ struct PatchRuleEditorView: View {
     @State private var relativePath: String
     @State private var replacementFilename: String
     @State private var replacementData: Data
+    @State private var operation: PatchRuleOperation
+    @State private var containerKind: PatchContainerKind
     @State private var showFileImporter = false
     @State private var isImporting = false
     @State private var validationMessageKey: String?
@@ -298,6 +302,8 @@ struct PatchRuleEditorView: View {
         _relativePath = State(initialValue: rule?.relativePath ?? "")
         _replacementFilename = State(initialValue: rule?.replacementFilename ?? "")
         _replacementData = State(initialValue: rule?.replacementData ?? Data())
+        _operation = State(initialValue: rule?.operation ?? .replace)
+        _containerKind = State(initialValue: rule?.containerKind ?? .app)
     }
 
     var body: some View {
@@ -316,6 +322,18 @@ struct PatchRuleEditorView: View {
                     Text(language.text("patch.destination"))
                 } footer: {
                     Text(language.text("patch.bundle_not_uuid_footer"))
+                }
+
+                Section("Destino e operação") {
+                    Picker("Container", selection: $containerKind) {
+                        Text("Application").tag(PatchContainerKind.app)
+                        Text("App Group").tag(PatchContainerKind.appGroup)
+                    }
+                    Picker("Operação", selection: $operation) {
+                        Text("Substituir arquivo").tag(PatchRuleOperation.replace)
+                        Text("Mesclar plist").tag(PatchRuleOperation.mergePlist)
+                        Text("Mesclar JSON").tag(PatchRuleOperation.mergeJson)
+                    }
                 }
 
                 Section(language.text("patch.replacement_file")) {
@@ -444,7 +462,9 @@ struct PatchRuleEditorView: View {
                 bundleID: canonicalBundle,
                 relativePath: canonicalPath,
                 replacementFilename: replacementFilename,
-                replacementData: replacementData
+                replacementData: replacementData,
+                operation: operation,
+                containerKind: containerKind
             ))
             dismiss()
         } catch let error as PatchPackageError {

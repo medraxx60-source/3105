@@ -153,9 +153,12 @@ final class PatchProjectStore: ObservableObject {
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 if shouldApply {
-                    let project = item.summary.schemaVersion >= 2 && item.canInspectContents
+                    var project = item.summary.schemaVersion >= 2 && item.canInspectContents
                         ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
                         : baseProject
+                    if let settings = project.settings {
+                        project.settings = PatchSettingsStore.applying(settings, projectID: project.id)
+                    }
                     _ = try DevicePatchService.apply(project: project)
                     await self?.finishPatchToggle(isActivated: true, displayName: patchDisplayName)
                 } else if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
@@ -335,7 +338,9 @@ final class PatchProjectStore: ObservableObject {
                             deviceToken: deviceToken,
                             packageID: packageID.uuidString
                         )
-                        guard let delivered = response.packages.first,
+                        guard response.packages.count == 1,
+                              let delivered = response.packages.first,
+                              delivered.package_id.caseInsensitiveCompare(packageID.uuidString) == .orderedSame,
                               let packageDataValue = delivered.package_data_base64,
                               let contentKeyValue = delivered.content_key_base64,
                               let packageData = Data(base64Encoded: packageDataValue),
@@ -352,6 +357,11 @@ final class PatchProjectStore: ObservableObject {
                             .map { String(format: "%02x", $0) }
                             .joined()
                         guard summary.packageID == packageID,
+                              (listed.schema_version == nil || listed.schema_version == summary.schemaVersion),
+                              (delivered.schema_version == nil || delivered.schema_version == summary.schemaVersion),
+                              (delivered.content_sha256 == nil ||
+                               delivered.content_sha256?.caseInsensitiveCompare(listed.content_sha256 ?? "") == .orderedSame),
+                              (delivered.file_size == nil || delivered.file_size == listed.file_size),
                               fingerprint == listed.key_fingerprint.lowercased(),
                               fingerprint == delivered.key_fingerprint.lowercased(),
                               contentKey.count == 32 else {
@@ -925,7 +935,9 @@ final class PatchProjectStore: ObservableObject {
                 let response = try await LicensedPackageDeliveryClient.fetch(
                     licenseID: licenseID, deviceToken: deviceToken, packageID: packageID.uuidString
                 )
-                guard let delivered = response.packages.first,
+                guard response.packages.count == 1,
+                      let delivered = response.packages.first,
+                      delivered.package_id.caseInsensitiveCompare(packageID.uuidString) == .orderedSame,
                       let packageDataValue = delivered.package_data_base64,
                       let contentKeyValue = delivered.content_key_base64,
                       let packageData = Data(base64Encoded: packageDataValue),
@@ -940,6 +952,7 @@ final class PatchProjectStore: ObservableObject {
                 let summary = try PatchPackageCodec.inspect(packageData)
                 let fingerprint = summary.keyFingerprint.map { String(format: "%02x", $0) }.joined()
                 guard summary.packageID == packageID,
+                      (delivered.schema_version == nil || delivered.schema_version == summary.schemaVersion),
                       fingerprint == delivered.key_fingerprint.lowercased(),
                       contentKey.count == 32 else {
                     throw PatchPackageError.invalidPasswordOrCorruptedPackage
@@ -1210,3 +1223,63 @@ private enum LicensedPackageDeliveryClient {
     }
 }
 
+
+
+struct PatchSettingsState: Codable {
+    var values: [String: PatchSettingValue]
+    var removedFields: [String]
+}
+
+enum PatchSettingsStore {
+    private static func storageKey(for projectID: UUID) -> String {
+        "FireSiX.patch-settings.\(projectID.uuidString)"
+    }
+
+    static func load(for projectID: UUID) -> PatchSettingsState {
+        guard let data = UserDefaults.standard.data(forKey: storageKey(for: projectID)),
+              let state = try? PropertyListDecoder().decode(PatchSettingsState.self, from: data) else {
+            return PatchSettingsState(values: [:], removedFields: [])
+        }
+        return state
+    }
+
+    static func save(
+        values: [String: PatchSettingValue],
+        removedFields: Set<String>,
+        for projectID: UUID
+    ) {
+        let state = PatchSettingsState(
+            values: values,
+            removedFields: removedFields.sorted()
+        )
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        guard let data = try? encoder.encode(state) else { return }
+        UserDefaults.standard.set(data, forKey: storageKey(for: projectID))
+    }
+
+    static func mergePrefill(
+        _ prefilledValues: [String: PatchSettingValue],
+        for projectID: UUID
+    ) {
+        guard !prefilledValues.isEmpty else { return }
+        var state = load(for: projectID)
+        for (fieldID, value) in prefilledValues where state.values[fieldID] == nil {
+            state.values[fieldID] = value
+        }
+        save(
+            values: state.values,
+            removedFields: Set(state.removedFields),
+            for: projectID
+        )
+    }
+
+    static func applying(_ settings: PatchSettings, projectID: UUID) -> PatchSettings {
+        var runtime = settings
+        let state = load(for: projectID)
+        let allowedIDs = Set(settings.fields.map(\.id))
+        runtime.values = state.values.filter { allowedIDs.contains($0.key) }
+        runtime.removedFields = Set(state.removedFields.filter { allowedIDs.contains($0) })
+        return runtime
+    }
+}

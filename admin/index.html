@@ -882,6 +882,7 @@ el('upload-package').onsubmit=event=>{
         invalid_project_payload:'A estrutura interna não corresponde ao modelo aceito pelo IPA.',
         replacement_digest_mismatch:'A integridade de um ou mais arquivos internos falhou.',
         package_password_or_integrity_invalid:'A senha ou a integridade do pacote não pôde ser validada.',
+        schema_version_not_supported:'O pacote foi validado, mas o banco ainda não aceita esta versão do formato. A atualização do schema no Supabase precisa ser concluída antes da publicação.',
         registration_failed:'A validação passou, mas o banco recusou o cadastro. Código: '+(result?.diagnostic_code||'não informado')+'.',
         registration_confirmation_failed:'O banco recebeu a solicitação, mas não confirmou o pacote salvo. Confira a lista antes de tentar novamente.',
         forbidden:'Acesso administrativo necessário.',

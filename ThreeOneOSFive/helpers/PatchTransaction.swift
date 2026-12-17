@@ -19,7 +19,10 @@ struct PatchTargetChange: Equatable {
     let kind: PatchTargetChangeKind
 
     var displayPath: String {
-        bundleID + "/" + relativePath
+        let displayBundleID = bundleID.hasPrefix("appGroup:")
+            ? String(bundleID.dropFirst("appGroup:".count)) + " (App Group)"
+            : bundleID
+        return displayBundleID + "/" + relativePath
     }
 }
 
@@ -67,6 +70,7 @@ enum PatchTransaction {
         let rule: PatchRule
         let containerRoot: URL
         let target: URL
+        let appliedData: Data
     }
 
     private struct ResolvedDirectory {
@@ -94,7 +98,17 @@ enum PatchTransaction {
 
     private static let minimumSchemaVersion = 1
     private static let schemaVersion = 2
+    private static let appGroupTokenPrefix = "appGroup:"
     private static let journalFilename = "journal.plist"
+
+    private static func containerToken(bundleID: String, kind: PatchContainerKind) -> String {
+        kind == .appGroup ? appGroupTokenPrefix + bundleID : bundleID
+    }
+
+    private static func containerIdentity(from token: String) -> (bundleID: String, kind: PatchContainerKind) {
+        guard token.hasPrefix(appGroupTokenPrefix) else { return (token, .app) }
+        return (String(token.dropFirst(appGroupTokenPrefix.count)), .appGroup)
+    }
 
     static func apply(
         project: PatchProject,
@@ -119,10 +133,11 @@ enum PatchTransaction {
         var resolvedDirectories: [ResolvedDirectory] = []
         var targetKeys = Set<String>()
 
-        func resolvedRoot(for bundleID: String) throws -> URL {
-            if let cached = roots[bundleID] { return cached }
-            let root = PatchPathValidator.canonicalFileURL(try containerResolver(bundleID))
-            roots[bundleID] = root
+        func resolvedRoot(for bundleID: String, kind: PatchContainerKind) throws -> URL {
+            let token = containerToken(bundleID: bundleID, kind: kind)
+            if let cached = roots[token] { return cached }
+            let root = PatchPathValidator.canonicalFileURL(try containerResolver(token))
+            roots[token] = root
             return root
         }
 
@@ -130,7 +145,7 @@ enum PatchTransaction {
         for directory in project.directories {
             let bundleID = try PatchPathValidator.canonicalBundleIdentifier(directory.bundleID)
             guard bundleID == directory.bundleID else { throw PatchPackageError.invalidProject }
-            requestedDirectories.insert(bundleID + "\0" + directory.relativePath)
+            requestedDirectories.insert(containerToken(bundleID: bundleID, kind: directory.containerKind) + "\0" + directory.relativePath)
         }
         for rule in project.rules {
             let components = try PatchPathValidator.canonicalRelativePath(rule.relativePath)
@@ -138,7 +153,8 @@ enum PatchTransaction {
             guard components.count > 1 else { continue }
             for count in 1..<components.count {
                 requestedDirectories.insert(
-                    rule.bundleID + "\0" + components.prefix(count).joined(separator: "/")
+                    containerToken(bundleID: rule.bundleID, kind: rule.containerKind)
+                        + "\0" + components.prefix(count).joined(separator: "/")
                 )
             }
         }
@@ -146,9 +162,11 @@ enum PatchTransaction {
         for key in requestedDirectories.sorted(by: directoryKeySort) {
             let parts = key.split(separator: "\0", maxSplits: 1, omittingEmptySubsequences: false)
             guard parts.count == 2 else { throw PatchPackageError.invalidProject }
-            let bundleID = try PatchPathValidator.canonicalBundleIdentifier(String(parts[0]))
+            let identity = containerIdentity(from: String(parts[0]))
+            let bundleID = try PatchPathValidator.canonicalBundleIdentifier(identity.bundleID)
             let relativePath = try PatchPathValidator.canonicalRelativePath(String(parts[1]))
-            let root = try resolvedRoot(for: bundleID)
+            let root = try resolvedRoot(for: bundleID, kind: identity.kind)
+            let token = containerToken(bundleID: bundleID, kind: identity.kind)
             let target = try PatchPathValidator.resolveContainedTargetURL(
                 relativePath: relativePath,
                 containerRoot: root
@@ -160,7 +178,7 @@ enum PatchTransaction {
                 fileManager: fileManager
             )
             resolvedDirectories.append(ResolvedDirectory(
-                bundleID: bundleID,
+                bundleID: token,
                 relativePath: relativePath,
                 containerRoot: root,
                 target: target
@@ -170,7 +188,7 @@ enum PatchTransaction {
         for rule in project.rules {
             let bundleID = try PatchPathValidator.canonicalBundleIdentifier(rule.bundleID)
             guard bundleID == rule.bundleID else { throw PatchPackageError.invalidProject }
-            let root = try resolvedRoot(for: bundleID)
+            let root = try resolvedRoot(for: bundleID, kind: rule.containerKind)
             let target = try PatchPathValidator.resolveContainedTargetURL(
                 relativePath: rule.relativePath,
                 containerRoot: root
@@ -186,7 +204,21 @@ enum PatchTransaction {
                 allowMissingParents: true,
                 fileManager: fileManager
             )
-            resolvedRules.append(ResolvedRule(rule: rule, containerRoot: root, target: target))
+            let currentData = fileManager.fileExists(atPath: target.path)
+                ? try Data(contentsOf: target, options: [.mappedIfSafe])
+                : nil
+            let appliedData = try PatchOperationProcessor.makeAppliedData(
+                operation: rule.operation,
+                currentData: currentData,
+                replacementData: rule.replacementData,
+                settings: project.settings
+            )
+            resolvedRules.append(ResolvedRule(
+                rule: rule,
+                containerRoot: root,
+                target: target,
+                appliedData: appliedData
+            ))
         }
 
         let transactionID = UUID()
@@ -221,17 +253,20 @@ enum PatchTransaction {
                     try fileManager.copyItem(at: resolved.target, to: backupURL)
                     originalDigest = try digestFile(backupURL)
                 }
-                let replacementDigest = digest(resolved.rule.replacementData)
+                let replacementDigest = digest(resolved.appliedData)
                 if let appliedFilename {
                     let appliedURL = transactionDirectory.appendingPathComponent(appliedFilename)
-                    try resolved.rule.replacementData.write(to: appliedURL, options: .atomic)
+                    try resolved.appliedData.write(to: appliedURL, options: .atomic)
                     guard try digestFile(appliedURL) == replacementDigest else {
                         throw PatchPackageError.applyFailed
                     }
                 }
                 records.append(Record(
                     ruleID: resolved.rule.id,
-                    bundleID: resolved.rule.bundleID,
+                    bundleID: containerToken(
+                        bundleID: resolved.rule.bundleID,
+                        kind: resolved.rule.containerKind
+                    ),
                     relativePath: resolved.rule.relativePath,
                     containerFingerprint: containerFingerprint(resolved.containerRoot),
                     originalExisted: existed,
@@ -273,7 +308,7 @@ enum PatchTransaction {
             for (index, resolved) in resolvedRules.enumerated() {
                 try beforeWrite?(index)
                 try atomicWrite(
-                    resolved.rule.replacementData,
+                    resolved.appliedData,
                     to: resolved.target,
                     preservingExistingAttributes: true,
                     fileManager: fileManager
@@ -440,12 +475,31 @@ enum PatchTransaction {
                     return .file(source)
                 }
                 guard let rule = fallbackRules[item.record.ruleID],
-                      rule.bundleID == item.record.bundleID,
-                      rule.relativePath == item.record.relativePath,
-                      digest(rule.replacementData) == item.record.replacementDigest else {
+                      containerToken(bundleID: rule.bundleID, kind: rule.containerKind) == item.record.bundleID,
+                      rule.relativePath == item.record.relativePath else {
                     throw PatchPackageError.resetFailed
                 }
-                return .data(rule.replacementData)
+                let fallbackData: Data
+                if rule.operation == .replace {
+                    fallbackData = rule.replacementData
+                } else {
+                    guard item.record.originalExisted,
+                          let backupFilename = item.record.backupFilename else {
+                        throw PatchPackageError.resetFailed
+                    }
+                    let originalURL = transactionDirectory.appendingPathComponent(backupFilename)
+                    let originalData = try Data(contentsOf: originalURL, options: [.mappedIfSafe])
+                    fallbackData = try PatchOperationProcessor.makeAppliedData(
+                        operation: rule.operation,
+                        currentData: originalData,
+                        replacementData: rule.replacementData,
+                        settings: fallbackProject?.settings
+                    )
+                }
+                guard digest(fallbackData) == item.record.replacementDigest else {
+                    throw PatchPackageError.resetFailed
+                }
+                return .data(fallbackData)
             }
 
             try withCurrentStateRecovery(
