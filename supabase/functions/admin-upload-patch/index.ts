@@ -227,13 +227,14 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   const ruleIDs = new Set<string>();
   const targets = new Set<string>();
   for (const rule of project.rules) {
-    if (!isRecord(rule) || !validUUID(rule.id) ||
+    if (!isRecord(rule)) throw new Error("invalid_project_rule");
+    const ruleID = rule.id;
+    if (!validUUID(ruleID) ||
         !validBundleID(rule.bundleID) || !validRelativePath(rule.relativePath) ||
         ruleIDs.has(ruleID.toUpperCase())) {
       throw new Error("invalid_project_rule");
     }
     // Legacy schemas use replacementData; schema 9 stores these bytes as bytes.
-    const ruleID = String(rule.id);
     const replacementData = rule.replacementData ?? rule.bytes;
     const replacementFilename = rule.replacementFilename ??
       rule.relativePath.split("/").at(-1);
@@ -261,7 +262,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
     if (targets.has(target) || directoryTargets.has(target)) throw new Error("duplicate_rule_target");
     ruleIDs.add(ruleID.toUpperCase());
     targets.add(target);
-    const digest = digests[ruleID.toUpperCase()] ?? digests[rule.id] ??
+    const digest = digests[ruleID.toUpperCase()] ?? digests[ruleID] ??
       Object.entries(digests).find(([key]) => key.toLowerCase() === ruleID.toLowerCase())?.[1];
     if (!(digest instanceof Uint8Array) || !equalBytes(await sha256(replacementData), digest)) {
       throw new Error("replacement_digest_mismatch");
