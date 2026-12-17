@@ -858,6 +858,62 @@ async function analyzePackage(){
     copy.onclick=async()=>{await navigator.clipboard.writeText(result.staging_download_url);el('upload-status').textContent='Link temporário copiado. Ele expira em 24 horas.';};
     details.append(copy);
   }
+  const inspect=document.createElement('button');
+  inspect.type='button';
+  inspect.textContent='Revalidar arquivo armazenado';
+  inspect.style.display='inline-block';
+  inspect.style.margin='10px 8px 10px 0';
+  inspect.onclick=async()=>{
+    inspect.disabled=true;
+    el('upload-status').textContent='Lendo o objeto privado e repetindo a validação criptográfica...';
+    try{
+      const checkFields=new FormData(form);
+      checkFields.set('mode','inspect-staged');
+      checkFields.set('package_id',result.package_id);
+      const checkResponse=await authorizedFetch('/functions/v1/admin-upload-patch',{method:'POST',body:checkFields});
+      const check=await checkResponse.json().catch(()=>null);
+      if(!checkResponse.ok){
+        const errors={
+          password_required:'Digite a senha do pacote no campo Senha para revalidar.',
+          key_fingerprint_mismatch:'A senha/chave não confere com o fingerprint.',
+          staged_package_not_found:'O pacote não foi encontrado no armazenamento privado.',
+          staged_package_identity_mismatch:'O ID interno não corresponde ao pacote armazenado.',
+          package_password_or_integrity_invalid:'A senha ou a integridade do pacote não foi validada.',
+          replacement_digest_mismatch:'O hash de um arquivo interno não confere.'
+        };
+        throw Error(errors[check?.error]||'Falha na revalidação (HTTP '+checkResponse.status+').');
+      }
+      if(!check||check.inspected!==true||check.payload_integrity!=='verified')throw Error('O servidor não confirmou a revalidação completa.');
+      const report=document.createElement('section');
+      report.style.marginTop='12px';
+      report.style.padding='12px';
+      report.style.border='1px solid var(--border)';
+      report.style.borderRadius='10px';
+      const heading=document.createElement('strong');
+      heading.textContent='Segunda validação do arquivo armazenado: APROVADA';
+      report.append(heading);
+      for(const [label,value] of [
+        ['SHA-256',check.content_sha256],
+        ['Schema',check.schema_version],
+        ['Projeto',check.projectName],
+        ['Identificadores',check.bundleIdentifierCount],
+        ['Pastas',check.directoryCount],
+        ['Regras/arquivos',check.ruleCount],
+        ['Bytes de substituição',check.replacementBytes],
+        ['Fingerprint da chave','Verificado'],
+        ['Integridade AES-GCM e SHA-256','Verificada']
+      ]){
+        const line=document.createElement('p');
+        line.textContent=label+': '+String(value);
+        report.append(line);
+      }
+      details.append(report);
+      el('upload-status').textContent='Revalidação concluída diretamente do Storage privado. O pacote continua sem publicação.';
+    }catch(error){
+      el('upload-status').textContent=error instanceof Error?error.message:'Falha na revalidação.';
+    }finally{inspect.disabled=false;}
+  };
+  details.append(inspect);
   const ok=document.createElement('p');ok.textContent='Análise concluída. O arquivo original foi guardado temporariamente no Supabase privado; ainda não foi publicado no catálogo do aplicativo.';details.append(ok);
   el('package-analysis').hidden=false;
   analyzedPackageSignature=await packageSignature();
