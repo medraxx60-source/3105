@@ -239,6 +239,12 @@ enum PatchWorkspaceService {
         let settingsURL = root.appendingPathComponent("settings.json")
         let settings: PatchSettings?
         if fileManager.fileExists(atPath: settingsURL.path) {
+            let settingsValues = try settingsURL.resourceValues(
+                forKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+            )
+            guard settingsValues.isRegularFile == true, settingsValues.isSymbolicLink != true else {
+                throw PatchPackageError.invalidProject
+            }
             let data = try Data(contentsOf: settingsURL, options: .mappedIfSafe)
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
