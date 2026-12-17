@@ -3,9 +3,21 @@ import Foundation
 enum DevicePatchService {
     static func apply(project: PatchProject) throws -> PatchTransactionReceipt {
         let bundleIDs = orderedBundleIdentifiers(in: project)
-        return try withResolvedContainers(bundleIDs: bundleIDs) { roots in
-            try PatchTransaction.apply(
-                project: project,
+        return try withResolvedContainers(bundleIDs: bundleIDs, skipUnavailable: true) { roots in
+            var applicableProject = project
+            applicableProject.bundleIdentifiers = project.bundleIdentifiers.filter { roots[$0] != nil }
+            applicableProject.appGroups = project.appGroups.filter { roots["appGroup:" + $0] != nil }
+            applicableProject.directories = project.directories.filter { directory in
+                roots[containerToken(bundleID: directory.bundleID, kind: directory.containerKind)] != nil
+            }
+            applicableProject.rules = project.rules.filter { rule in
+                roots[containerToken(bundleID: rule.bundleID, kind: rule.containerKind)] != nil
+            }
+            guard !applicableProject.rules.isEmpty || !applicableProject.directories.isEmpty else {
+                throw PatchPackageError.targetAppUnavailable(bundleIDs.first ?? "unknown")
+            }
+            return try PatchTransaction.apply(
+                project: applicableProject,
                 backupRoot: try PatchProjectLibrary.backupRootURL(),
                 containerResolver: { bundleID in
                     guard let root = roots[bundleID] else {
@@ -93,8 +105,13 @@ enum DevicePatchService {
         return identifiers.filter { seen.insert($0).inserted }
     }
 
+    private static func containerToken(bundleID: String, kind: PatchContainerKind) -> String {
+        kind == .appGroup ? "appGroup:" + bundleID : bundleID
+    }
+
     private static func withResolvedContainers<T>(
         bundleIDs: [String],
+        skipUnavailable: Bool = false,
         operation: ([String: URL]) throws -> T
     ) throws -> T {
         var roots: [String: URL] = [:]
@@ -106,12 +123,20 @@ enum DevicePatchService {
                 guard let path = ContainerStore.resolveAppGroupContainerPath(
                     groupIdentifier: groupIdentifier
                 ), ContainerStore.isAppGroupContainerPath(path) else {
+                    if skipUnavailable {
+                        log("patch: skipping unavailable App Group \(groupIdentifier)")
+                        continue
+                    }
                     throw PatchPackageError.targetAppUnavailable(groupIdentifier)
                 }
                 resolvedPath = path
             } else {
                 guard let path = ContainerStore.resolveAppContainerPath(bundleID: identifier),
                       ContainerStore.isApplicationContainerPath(path) else {
+                    if skipUnavailable {
+                        log("patch: skipping unavailable application \(identifier)")
+                        continue
+                    }
                     throw PatchPackageError.targetAppUnavailable(identifier)
                 }
                 resolvedPath = path
