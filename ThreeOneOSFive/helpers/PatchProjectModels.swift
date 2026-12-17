@@ -615,7 +615,7 @@ enum PatchOperationProcessor {
                 throw PatchPackageError.applyFailed
             }
             return try PropertyListSerialization.data(
-                fromPropertyList: merged, format: .binary, options: 0
+                fromPropertyList: merged, format: .xml, options: 0
             )
         case .mergeJson:
             guard let currentData else { throw PatchPackageError.applyFailed }
