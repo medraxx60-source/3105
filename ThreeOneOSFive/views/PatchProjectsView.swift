@@ -476,12 +476,14 @@ struct PatchProjectsView: View {
     }
 
     private var installedCategoryPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                categoryChip(title: "Todos", symbol: "square.grid.2x2", id: nil)
-                ForEach(store.categories) { category in
-                    categoryChip(title: category.name, symbol: category.icon, id: category.id)
-                }
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 104), spacing: 8)],
+            alignment: .leading,
+            spacing: 8
+        ) {
+            categoryChip(title: "Todos", symbol: "square.grid.2x2", id: nil)
+            ForEach(store.categories) { category in
+                categoryChip(title: category.name, symbol: category.icon, id: category.id)
             }
         }
     }
@@ -493,10 +495,14 @@ struct PatchProjectsView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.caption.weight(.semibold))
-                Text(title).font(.caption.weight(.semibold))
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
             }
+            .frame(maxWidth: .infinity, minHeight: 42)
             .foregroundStyle(selected ? Color.black : AppTheme.mutedText)
-            .padding(.horizontal, 14).padding(.vertical, 9)
+            .padding(.horizontal, 10)
             .background(selected ? AppTheme.accent : AppTheme.cardBackground, in: Capsule())
             .overlay { Capsule().stroke(AppTheme.accent.opacity(selected ? 0 : 0.24), lineWidth: 1) }
         }
