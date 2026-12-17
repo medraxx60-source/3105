@@ -73,6 +73,7 @@ enum PatchPackageCodec {
         kdfIterations: Int
     ) throws -> EncodedPatchPackage {
         try validate(project)
+        try project.settings?.validate()
         guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion),
               project.rules.allSatisfy({ $0.operation == .replace && $0.containerKind == .app }) else {
             // The legacy writer must never emit schema 1–3 packages containing
@@ -210,6 +211,7 @@ enum PatchPackageCodec {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
         try validate(project)
+        try project.settings?.validate()
         let schemaVersion = requestedSchemaVersion ?? oldEnvelope.schemaVersion
         guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion),
               project.rules.allSatisfy({ $0.operation == .replace && $0.containerKind == .app }) else {
@@ -296,6 +298,7 @@ enum PatchPackageCodec {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
         try validate(payload.project)
+        try payload.project.settings?.validate()
         guard payload.replacementDigests.count == payload.project.rules.count else {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
@@ -342,10 +345,10 @@ enum PatchPackageCodec {
                   directoryIDs.insert(directory.id).inserted else {
                 throw PatchPackageError.invalidProject
             }
-            if !bundles.isEmpty, !bundles.contains(bundleID) {
+            if !bundles.isEmpty, !bundles.contains(bundleID), directory.containerKind != .appGroup {
                 throw PatchPackageError.invalidProject
             }
-            guard directoryTargets.insert(PatchContainerKind.app.rawValue + "\0" + bundleID + "\0" + relativePath).inserted else {
+            guard directoryTargets.insert(directory.containerKind.rawValue + "\0" + bundleID + "\0" + relativePath).inserted else {
                 throw PatchPackageError.duplicateTarget
             }
         }
