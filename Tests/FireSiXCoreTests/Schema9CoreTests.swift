@@ -59,6 +59,27 @@ final class Schema9DirectiveTests: XCTestCase {
         XCTAssertEqual(output["keep"] as? String, "yes")
     }
 
+    func testTypedDoubleDateAndDataPlaceholdersPreserveTypes() throws {
+        let dateString = "2026-12-17T00:00:00Z"
+        let date = try XCTUnwrap(ISO8601DateFormatter().date(from: dateString))
+        let current = try plist([:])
+        let patch = try plist([
+            "ratio": "{{ratio}}",
+            "scheduled": "{{scheduled}}",
+            "binary": "{{binary}}",
+            "utf8Data": "{{utf8Data}}"
+        ])
+        let fields = try settings(#"{"schemaVersion":1,"fields":[{"id":"ratio","label":"Ratio","type":"double","default":2.5},{"id":"scheduled","label":"Scheduled","type":"date","default":"2026-12-17T00:00:00Z"},{"id":"binary","label":"Binary","type":"data","encoding":"base64","default":"aGVsbG8="},{"id":"utf8Data","label":"UTF8 data","type":"data","encoding":"utf8","default":"hello"}]}"#)
+        let result = try PatchOperationProcessor.makeAppliedData(
+            operation: .mergePlist, currentData: current, replacementData: patch, settings: fields
+        )
+        let output = try decodedPlist(result)
+        XCTAssertEqual(output["ratio"] as? Double, 2.5)
+        XCTAssertEqual(output["scheduled"] as? Date, date)
+        XCTAssertEqual(output["binary"] as? Data, Data("hello".utf8))
+        XCTAssertEqual(output["utf8Data"] as? Data, Data("hello".utf8))
+    }
+
     func testSettingsRejectOptionsWithMismatchedFieldTypes() throws {
         let fields = try settings(#"{"schemaVersion":1,"fields":[{"id":"count","label":"Count","type":"integer","default":1,"options":[{"label":"Invalid","value":"not-an-integer"}]}]}"#)
         XCTAssertThrowsError(try fields.validate())
