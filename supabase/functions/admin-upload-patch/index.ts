@@ -371,10 +371,12 @@ Deno.serve(async (request: Request) => {
       if (!Array.isArray(listedObjects) || listedObjects.length >= 100) {
         return reply(409, { error: "staged_package_lookup_ambiguous" });
       }
+      // Uploads are stored under the authenticated uploader's UUID, not
+      // the original client filename. Accept only that exact safe basename.
       const stagedNames = listedObjects
         .filter((entry: unknown) => isRecord(entry) &&
           typeof entry.name === "string" &&
-          /\.(?:3105|3106)$/i.test(entry.name))
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(?:3105|3106)$/i.test(entry.name))
         .map((entry: Record<string, unknown>) => entry.name as string);
       if (stagedNames.length === 0) {
         return reply(404, { error: "staged_package_not_found" });
