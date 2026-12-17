@@ -82,7 +82,9 @@ enum DevicePatchService {
 
     private static func orderedBundleIdentifiers(in project: PatchProject) -> [String] {
         var identifiers = project.bundleIdentifiers
-        identifiers.append(contentsOf: project.directories.map(\.bundleID))
+        identifiers.append(contentsOf: project.directories.map { directory in
+            directory.containerKind == .appGroup ? "appGroup:" + directory.bundleID : directory.bundleID
+        })
         identifiers.append(contentsOf: project.rules.map { rule in
             rule.containerKind == .appGroup ? "appGroup:" + rule.bundleID : rule.bundleID
         })
