@@ -140,16 +140,17 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   const directoryIDs = new Set<string>();
   const directoryTargets = new Set<string>();
   for (const directory of directories) {
-    const containerKind = directory && isRecord(directory) ? (directory.containerKind ?? "app") : "app";
+    const suppliedKind = directory && isRecord(directory) ? (directory.containerKind ?? "app") : "app";
     if (!isRecord(directory) || !validUUID(directory.id) ||
         !validBundleID(directory.bundleID) || !validRelativePath(directory.relativePath) ||
-        !["app", "application", "appGroup", "app_group", "app-group"].includes(String(containerKind)) ||
+        !["app", "application", "appGroup", "app_group", "app-group"].includes(String(suppliedKind)) ||
         directoryIDs.has(directory.id.toUpperCase())) throw new Error("invalid_project_directory");
-    const isAppGroup = ["appGroup", "app_group", "app-group"].includes(String(containerKind));
+    const isAppGroup = ["appGroup", "app_group", "app-group"].includes(String(suppliedKind)) ||
+      appGroupIDs.has(directory.bundleID);
     if (isAppGroup && !String(directory.bundleID).startsWith("group.")) throw new Error("invalid_app_group_identifier");
     if (bundles.size && !bundles.has(directory.bundleID) && !isAppGroup) throw new Error("directory_bundle_mismatch");
     directoryIDs.add(directory.id.toUpperCase());
-    const target = String(containerKind) + "\0" + directory.bundleID + "\0" + directory.relativePath;
+    const target = (isAppGroup ? "appGroup" : "app") + "\0" + directory.bundleID + "\0" + directory.relativePath;
     if (directoryTargets.has(target)) throw new Error("duplicate_directory_target");
     directoryTargets.add(target);
   }
@@ -197,12 +198,13 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
         !["app", "application", "appGroup", "app_group", "app-group"].includes(String(containerKind))) {
       throw new Error("invalid_project_rule");
     }
-    const isAppGroup = ["appGroup", "app_group", "app-group"].includes(String(containerKind));
+    const isAppGroup = ["appGroup", "app_group", "app-group"].includes(String(containerKind)) ||
+      appGroupIDs.has(rule.bundleID);
     if (isAppGroup && !String(rule.bundleID).startsWith("group.")) throw new Error("invalid_app_group_identifier");
     if (bundles.size && !bundles.has(rule.bundleID) && !isAppGroup) {
       throw new Error("rule_bundle_mismatch");
     }
-    const target = String(containerKind) + "\0" + rule.bundleID + "\0" + rule.relativePath;
+    const target = (isAppGroup ? "appGroup" : "app") + "\0" + rule.bundleID + "\0" + rule.relativePath;
     if (targets.has(target) || directoryTargets.has(target)) throw new Error("duplicate_rule_target");
     ruleIDs.add(rule.id.toUpperCase());
     targets.add(target);
