@@ -248,6 +248,16 @@ struct PatchProjectsView: View {
                 }
                 .ignoresSafeArea()
             }
+            .overlay(alignment: .top) {
+                if let toast = store.patchToggleToast {
+                    PatchToggleToastView(toast: toast)
+                        .padding(.horizontal, 18)
+                        .padding(.top, 8)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .zIndex(20)
+                }
+            }
+            .animation(.spring(response: 0.42, dampingFraction: 0.84), value: store.patchToggleToast)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(
                 isPresented: Binding(
@@ -1351,6 +1361,7 @@ private struct PatchProjectDetailView: View {
 
     private func apply() {
         guard !isWorking, let item, let baseProject = item.project else { return }
+        let patchDisplayName = store.displayName(for: item)
         workingMessage = "Aplicando patch..."
         isWorking = true
         Task.detached(priority: .userInitiated) {
@@ -1362,7 +1373,7 @@ private struct PatchProjectDetailView: View {
                 await MainActor.run {
                     store.reload()
                     isWorking = false
-                    actionAlert = PatchStoreAlert(titleKey: "common.done", messageKey: "patch.applied_message")
+                    store.showPatchToggleToast(isActivated: true, displayName: patchDisplayName)
                 }
             } catch let error as PatchPackageError {
                 await MainActor.run {
@@ -1437,6 +1448,7 @@ private struct PatchProjectDetailView: View {
 
     private func prepareRestore() {
         guard !isWorking, let receipt else { return }
+        let patchDisplayName = item.map(store.displayName(for:)) ?? "Patch"
         workingMessage = "Verificando arquivos para restauração..."
         isWorking = true
         Task.detached(priority: .userInitiated) {
@@ -1446,10 +1458,7 @@ private struct PatchProjectDetailView: View {
                     try DevicePatchService.restore(receipt: receipt)
                     await MainActor.run {
                         isWorking = false
-                        actionAlert = PatchStoreAlert(
-                            titleKey: "common.done",
-                            messageKey: "patch.restored_message"
-                        )
+                        store.showPatchToggleToast(isActivated: false, displayName: patchDisplayName)
                     }
                 } else {
                     await MainActor.run {
@@ -1481,6 +1490,7 @@ private struct PatchProjectDetailView: View {
 
     private func restore(allowChangedTargets: Bool) {
         guard !isWorking, let receipt else { return }
+        let patchDisplayName = item.map(store.displayName(for:)) ?? "Patch"
         workingMessage = "Restaurando originais..."
         isWorking = true
         Task.detached(priority: .userInitiated) {
@@ -1491,7 +1501,7 @@ private struct PatchProjectDetailView: View {
                 )
                 await MainActor.run {
                     isWorking = false
-                    actionAlert = PatchStoreAlert(titleKey: "common.done", messageKey: "patch.restored_message")
+                    store.showPatchToggleToast(isActivated: false, displayName: patchDisplayName)
                 }
             } catch let error as PatchPackageError {
                 await MainActor.run {
@@ -1588,4 +1598,49 @@ private struct PatchActivityView: UIViewControllerRepresentable {
         _ uiViewController: UIActivityViewController,
         context: Context
     ) {}
+}
+
+
+private struct PatchToggleToastView: View {
+    let toast: PatchToggleToast
+
+    private let background = Color(red: 0.105, green: 0.075, blue: 0.135)
+    private let border = Color(red: 0.48, green: 0.16, blue: 0.72)
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Color(red: 0.22, green: 0.91, blue: 0.48))
+                .frame(width: 34, height: 34)
+                .background(Color(red: 0.10, green: 0.28, blue: 0.19), in: Circle())
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(toast.title)
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                Text(toast.message)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.88))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(background.opacity(0.97))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .stroke(border.opacity(0.9), lineWidth: 1.2)
+                }
+                .shadow(color: .black.opacity(0.34), radius: 18, x: 0, y: 8)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+        .allowsHitTesting(false)
+    }
 }
