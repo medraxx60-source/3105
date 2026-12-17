@@ -82,9 +82,16 @@ struct ThreeOneOSFiveApp: App {
                             .sheet(isPresented: $showGameReminder) {
                                 GameReminderSheet(
                                     title: language.text("game_reminder.title"),
-                                    message: language.text("game_reminder.message"),
-                                    actionTitle: language.text("game_reminder.open_game"),
-                                    onAcknowledge: openGameAfterReminder
+                                    intro: language.text("game_reminder.intro"),
+                                    steps: [
+                                        (language.text("game_reminder.step1.title"), language.text("game_reminder.step1.detail")),
+                                        (language.text("game_reminder.step2.title"), language.text("game_reminder.step2.detail")),
+                                        (language.text("game_reminder.step3.title"), language.text("game_reminder.step3.detail"))
+                                    ],
+                                    openTitle: language.text("game_reminder.open_game"),
+                                    laterTitle: language.text("game_reminder.later"),
+                                    onOpenGame: openGameAfterReminder,
+                                    onLater: { showGameReminder = false }
                                 )
                             }
                             .environmentObject(appState)
@@ -677,33 +684,62 @@ private struct LicenseActivationView: View {
 
 private struct GameReminderSheet: View {
     let title: String
-    let message: String
-    let actionTitle: String
-    let onAcknowledge: () -> Void
+    let intro: String
+    let steps: [(String, String)]
+    let openTitle: String
+    let laterTitle: String
+    let onOpenGame: () -> Void
+    let onLater: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 28, weight: .semibold))
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 25, weight: .semibold))
                     .foregroundStyle(AppTheme.accent)
+                    .frame(width: 48, height: 48)
+                    .background(AppTheme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
                 Text(title)
                     .font(.title2.weight(.bold))
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text(message)
-                .font(.body)
-                .foregroundStyle(.white)
-                .lineSpacing(5)
+            Text(intro)
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.78))
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button(action: onAcknowledge) {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    HStack(alignment: .top, spacing: 12) {
+                        Text("\(index + 1)")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(AppTheme.accent)
+                            .frame(width: 26, height: 26)
+                            .background(AppTheme.accent.opacity(0.12), in: Circle())
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(step.0)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                            Text(step.1)
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.68))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+            .padding(15)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AppTheme.pageBackground.opacity(0.72), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+            Button(action: onOpenGame) {
                 HStack(spacing: 10) {
                     Image(systemName: "gamecontroller.fill")
-                    Text(actionTitle)
+                    Text(openTitle)
                         .font(.headline)
                     Spacer()
                     Image(systemName: "arrow.up.right")
@@ -711,16 +747,25 @@ private struct GameReminderSheet: View {
                 }
                 .foregroundStyle(AppTheme.pageBackground)
                 .padding(.horizontal, 18)
-                .padding(.vertical, 16)
+                .padding(.vertical, 14)
                 .frame(maxWidth: .infinity)
                 .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
+
+            Button(action: onLater) {
+                Text(laterTitle)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.72))
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
-        .padding(26)
-        .frame(maxWidth: 520, maxHeight: .infinity, alignment: .center)
+        .padding(22)
+        .frame(maxWidth: 520, alignment: .leading)
         .background(AppTheme.cardBackground)
-        .presentationDetents([.large])
+        .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .preferredColorScheme(.dark)
     }
