@@ -40,6 +40,17 @@ struct PatchRestoreConfirmation {
     let changedPaths: [String]
 }
 
+struct PatchToggleToast: Identifiable, Equatable {
+    let id = UUID()
+    let isActivated: Bool
+    let displayName: String
+
+    var title: String { isActivated ? "Patch ativado" : "Patch desativado" }
+    var message: String {
+        "\(displayName) foi \(isActivated ? "ativado" : "desativado") com sucesso."
+    }
+}
+
 @MainActor
 final class PatchProjectStore: ObservableObject {
     @Published private(set) var items: [PatchLibraryItem] = []
@@ -57,6 +68,7 @@ final class PatchProjectStore: ObservableObject {
     }
     @Published var passwordRequest: PatchPasswordRequest?
     @Published var alert: PatchStoreAlert?
+    @Published private(set) var patchToggleToast: PatchToggleToast?
     @Published var restoreConfirmation: PatchRestoreConfirmation?
     @Published var unlockErrorKey: String?
     @Published private(set) var licensedPackageFailures: [String: String] = [:]
@@ -89,6 +101,7 @@ final class PatchProjectStore: ObservableObject {
 
     init() {
         licensedPackageDisplayNames = Self.loadCachedPackageDisplayNames()
+        let patchDisplayName = displayName(for: item)
         isBusy = true
         Task.detached(priority: .userInitiated) { [weak self] in
             let loadedItems = PatchProjectLibrary.load()
@@ -144,7 +157,7 @@ final class PatchProjectStore: ObservableObject {
                         ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
                         : baseProject
                     _ = try DevicePatchService.apply(project: project)
-                    await self?.finishPatchToggle(messageKey: "patch.applied_message")
+                    await self?.finishPatchToggle(isActivated: true, displayName: patchDisplayName)
                 } else if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
                     let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
                     if !inspection.changedTargets.isEmpty {
@@ -155,7 +168,7 @@ final class PatchProjectStore: ObservableObject {
                         return
                     }
                     try DevicePatchService.restore(receipt: receipt)
-                    await self?.finishPatchToggle(messageKey: "patch.restored_message")
+                    await self?.finishPatchToggle(isActivated: false, displayName: patchDisplayName)
                 }
             } catch let error as PatchPackageError {
                 await self?.failPatchToggle(
@@ -188,11 +201,12 @@ final class PatchProjectStore: ObservableObject {
         guard !isBusy, let confirmation = restoreConfirmation,
               let receipt = DevicePatchService.latestReceipt(projectID: confirmation.packageID) else { return }
         restoreConfirmation = nil
+        let patchDisplayName = items.first(where: { $0.id == confirmation.packageID }).map(displayName(for:)) ?? "Patch"
         isBusy = true
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 try DevicePatchService.restore(receipt: receipt, allowChangedTargets: true)
-                await self?.finishPatchToggle(messageKey: "patch.restored_message")
+                await self?.finishPatchToggle(isActivated: false, displayName: patchDisplayName)
             } catch let error as PatchPackageError {
                 let item = await self?.items.first(where: { $0.id == confirmation.packageID })
                 await self?.failPatchToggle(
@@ -210,10 +224,23 @@ final class PatchProjectStore: ObservableObject {
         restoreConfirmation = PatchRestoreConfirmation(packageID: packageID, changedPaths: paths)
     }
 
-    private func finishPatchToggle(messageKey: String) {
+    private func finishPatchToggle(isActivated: Bool, displayName: String) {
         reload()
         isBusy = false
-        alert = PatchStoreAlert(titleKey: "common.done", messageKey: messageKey)
+        showPatchToggleToast(isActivated: isActivated, displayName: displayName)
+    }
+
+    func showPatchToggleToast(isActivated: Bool, displayName: String) {
+        let toast = PatchToggleToast(
+            isActivated: isActivated,
+            displayName: displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Patch" : displayName
+        )
+        patchToggleToast = toast
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_200_000_000)
+            guard let self, self.patchToggleToast?.id == toast.id else { return }
+            self.patchToggleToast = nil
+        }
     }
 
     private func failPatchToggle(messageKey: String, argument: String? = nil) {
