@@ -345,6 +345,7 @@ Deno.serve(async (request: Request) => {
       return reply(400, { error: "invalid_upload" });
     }
     if (file.size < 40) return reply(400, { error: "invalid_package_size" });
+    if (file.size > 25 * 1024 * 1024) return reply(413, { error: "invalid_package_size" });
     stage = "package_decode";
     const bytes = new Uint8Array(await file.arrayBuffer());
     let envelope: ReturnType<typeof decodePatchEnvelope>;
@@ -355,6 +356,7 @@ Deno.serve(async (request: Request) => {
     }
     const packageID = decodeUUID(envelope.packageID);
     if (!packageID) return reply(400, { error: "invalid_package_id" });
+    const stagingPath = `${packageID}/${user.id}${file.name.toLowerCase().endsWith(".3106") ? ".3106" : ".3105"}`;
 
     let unlocked: { contentKey: Uint8Array; report: Record<string, unknown> };
     try {
@@ -370,6 +372,32 @@ Deno.serve(async (request: Request) => {
       return reply(400, { error: safeReasons.has(reason) ? reason : "package_password_or_integrity_invalid" });
     }
     if (mode === "analyze") {
+      stage = "staging_upload";
+      const storageHeaders = {
+        apikey: service,
+        authorization: "Bearer " + service,
+        "Content-Type": "application/octet-stream",
+        "x-upsert": "true",
+      };
+      const stored = await fetch(url + "/storage/v1/object/firesix-patch-staging/" + stagingPath, {
+        method: "POST",
+        headers: storageHeaders,
+        body: toArrayBuffer(bytes),
+      });
+      if (!stored.ok) return reply(503, { error: "staging_storage_failed" });
+      const signed = await fetch(url + "/storage/v1/object/sign/firesix-patch-staging/" + stagingPath, {
+        method: "POST",
+        headers: { apikey: service, authorization: "Bearer " + service, "Content-Type": "application/json" },
+        body: JSON.stringify({ expiresIn: 86400 }),
+      });
+      if (!signed.ok) return reply(503, { error: "staging_link_failed" });
+      const signedBody = await signed.json().catch(() => null);
+      if (typeof signedBody?.signedURL !== "string" || !signedBody.signedURL) {
+        return reply(503, { error: "staging_link_failed" });
+      }
+      const stagingDownloadURL = signedBody.signedURL.startsWith("http")
+        ? signedBody.signedURL
+        : url + (signedBody.signedURL.startsWith("/") ? signedBody.signedURL : "/" + signedBody.signedURL);
       return reply(200, {
         analyzed: true,
         package_id: packageID,
@@ -379,6 +407,9 @@ Deno.serve(async (request: Request) => {
         password_protected: envelope.isPasswordProtected,
         key_fingerprint_verified: true,
         payload_integrity: "verified",
+        staging_download_url: stagingDownloadURL,
+        staging_expires_at: new Date(Date.now() + 86400 * 1000).toISOString(),
+        content_sha256: toHex(await sha256(bytes)),
         ...unlocked.report,
       });
     }
@@ -436,6 +467,10 @@ Deno.serve(async (request: Request) => {
     if (!saved || saved.package_id?.toLowerCase() !== packageID.toLowerCase()) {
       return reply(503, { error: "registration_confirmation_failed" });
     }
+    await fetch(url + "/storage/v1/object/firesix-patch-staging/" + stagingPath, {
+      method: "DELETE",
+      headers: { apikey: service, authorization: "Bearer " + service },
+    });
     return reply(200, {
       package_id: packageID,
       filename: file.name,
