@@ -363,7 +363,7 @@ Deno.serve(async (request: Request) => {
       const stagedNames = listedObjects
         .filter((entry: unknown) => isRecord(entry) &&
           typeof entry.name === "string" &&
-          /\\.(?:3105|3106)$/i.test(entry.name))
+          /\.(?:3105|3106)$/i.test(entry.name))
         .map((entry: Record<string, unknown>) => entry.name as string);
       if (stagedNames.length === 0) {
         return reply(404, { error: "staged_package_not_found" });
