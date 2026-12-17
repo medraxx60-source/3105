@@ -1,12 +1,12 @@
 import Foundation
 
-enum PatchRuleOperation: String, Codable, CaseIterable {
+enum PatchRuleOperation: String, Codable, CaseIterable, Hashable {
     case replace
     case mergePlist
     case mergeJson
 }
 
-enum PatchContainerKind: String, Codable, CaseIterable {
+enum PatchContainerKind: String, Codable, CaseIterable, Hashable {
     case app
     case appGroup
 
