@@ -290,6 +290,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
     var createdAt: Date
     var updatedAt: Date
     var bundleIdentifiers: [String]
+    var appGroups: [String]
     var directories: [PatchDirectory]
     var rules: [PatchRule]
     var settings: PatchSettings?
@@ -302,6 +303,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
         bundleIdentifiers: [String] = [],
+        appGroups: [String] = [],
         directories: [PatchDirectory] = [],
         rules: [PatchRule],
         settings: PatchSettings? = nil
@@ -313,6 +315,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.bundleIdentifiers = bundleIdentifiers
+        self.appGroups = appGroups
         self.directories = directories
         self.rules = rules
         self.settings = settings
@@ -320,7 +323,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
 
     var allBundleIdentifiers: [String] {
         var seen = Set<String>()
-        return (bundleIdentifiers + directories.map(\.bundleID) + rules.map(\.bundleID))
+        return (bundleIdentifiers + appGroups + directories.map(\.bundleID) + rules.map(\.bundleID))
             .filter { seen.insert($0).inserted }
     }
 
@@ -332,6 +335,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         case createdAt
         case updatedAt
         case bundleIdentifiers
+        case appGroups
         case directories
         case rules
         case settings
@@ -349,6 +353,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
             [String].self,
             forKey: .bundleIdentifiers
         ) ?? []
+        appGroups = try container.decodeIfPresent([String].self, forKey: .appGroups) ?? []
         directories = try container.decodeIfPresent(
             [PatchDirectory].self,
             forKey: .directories
@@ -366,6 +371,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
         try container.encode(bundleIdentifiers, forKey: .bundleIdentifiers)
+        if !appGroups.isEmpty { try container.encode(appGroups, forKey: .appGroups) }
         try container.encode(directories, forKey: .directories)
         try container.encode(rules, forKey: .rules)
         try container.encodeIfPresent(settings, forKey: .settings)
