@@ -81,7 +81,13 @@ enum DevicePatchService {
     }
 
     private static func orderedBundleIdentifiers(in project: PatchProject) -> [String] {
-        project.allBundleIdentifiers
+        var identifiers = project.bundleIdentifiers
+        identifiers.append(contentsOf: project.directories.map(\.bundleID))
+        identifiers.append(contentsOf: project.rules.map { rule in
+            rule.containerKind == .appGroup ? "appGroup:" + rule.bundleID : rule.bundleID
+        })
+        var seen = Set<String>()
+        return identifiers.filter { seen.insert($0).inserted }
     }
 
     private static func withResolvedContainers<T>(
@@ -90,12 +96,23 @@ enum DevicePatchService {
     ) throws -> T {
         var roots: [String: URL] = [:]
 
-        for bundleID in bundleIDs {
-            guard let path = ContainerStore.resolveAppContainerPath(bundleID: bundleID),
-                  ContainerStore.isApplicationContainerPath(path) else {
-                throw PatchPackageError.targetAppUnavailable(bundleID)
+        for identifier in bundleIDs {
+            let path: String?
+            if identifier.hasPrefix("appGroup:") {
+                let groupIdentifier = String(identifier.dropFirst("appGroup:".count))
+                path = ContainerStore.resolveAppGroupContainerPath(groupIdentifier: groupIdentifier)
+                guard let path, ContainerStore.isAppGroupContainerPath(path) else {
+                    throw PatchPackageError.targetAppUnavailable(groupIdentifier)
+                }
+            } else {
+                path = ContainerStore.resolveAppContainerPath(bundleID: identifier)
+                guard let path, ContainerStore.isApplicationContainerPath(path) else {
+                    throw PatchPackageError.targetAppUnavailable(identifier)
+                }
             }
-            roots[bundleID] = PatchPathValidator.canonicalFileURL(URL(fileURLWithPath: path, isDirectory: true))
+            roots[identifier] = PatchPathValidator.canonicalFileURL(
+                URL(fileURLWithPath: path, isDirectory: true)
+            )
         }
         return try operation(roots)
     }
