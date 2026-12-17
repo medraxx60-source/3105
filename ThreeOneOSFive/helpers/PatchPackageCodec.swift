@@ -75,6 +75,9 @@ enum PatchPackageCodec {
         try validate(project)
         try project.settings?.validate()
         guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion),
+              project.appGroups.isEmpty,
+              project.settings?.fields.isEmpty ?? true,
+              project.directories.allSatisfy({ $0.containerKind == .app }),
               project.rules.allSatisfy({ $0.operation == .replace && $0.containerKind == .app }) else {
             // The legacy writer must never emit schema 1–3 packages containing
             // schema 9-only operations or App Group targets.
@@ -214,6 +217,9 @@ enum PatchPackageCodec {
         try project.settings?.validate()
         let schemaVersion = requestedSchemaVersion ?? oldEnvelope.schemaVersion
         guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion),
+              project.appGroups.isEmpty,
+              project.settings?.fields.isEmpty ?? true,
+              project.directories.allSatisfy({ $0.containerKind == .app }),
               project.rules.allSatisfy({ $0.operation == .replace && $0.containerKind == .app }) else {
             throw PatchPackageError.unsupportedVersion
         }
