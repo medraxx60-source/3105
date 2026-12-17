@@ -486,11 +486,14 @@ struct PatchProject: Codable, Identifiable, Hashable {
             [PatchDirectory].self,
             forKey: .directories
         ) ?? []
+        // Capture the initialized local catalog; do not capture self.appGroups
+        // from closures while this Decodable initializer is still running.
+        let appGroupSet = Set(appGroups)
         // Some schema 9 packages identify directory mappings through the
         // project.appGroups catalog rather than repeating containerKind.
         directories = decodedDirectories.map { directory in
             var normalized = directory
-            if appGroups.contains(directory.bundleID) {
+            if appGroupSet.contains(directory.bundleID) {
                 normalized.containerKind = .appGroup
             }
             return normalized
@@ -500,7 +503,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         // Infer the container when a rule omits the redundant containerKind.
         rules = decodedRules.map { rule in
             var normalized = rule
-            if appGroups.contains(rule.bundleID) {
+            if appGroupSet.contains(rule.bundleID) {
                 normalized.containerKind = .appGroup
             }
             return normalized
