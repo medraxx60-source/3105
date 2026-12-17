@@ -365,7 +365,7 @@ enum PatchWorkspaceService {
                         default: operation = oldRule?.operation ?? .replace
                         }
                     } else {
-                        operation = oldRule?.operation ?? .replace
+                        operation = .replace
                     }
                     let replacementFilename = (relativePath as NSString).lastPathComponent
                     rules.append(PatchRule(
