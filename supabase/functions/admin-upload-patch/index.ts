@@ -109,6 +109,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   const author = project.author == null ? "" : project.author;
   const isPrivate = project.isPrivate == null ? false : project.isPrivate;
   const bundleIdentifiers = project.bundleIdentifiers == null ? [] : project.bundleIdentifiers;
+  const appGroups = project.appGroups == null ? [] : project.appGroups;
   const directories = project.directories == null ? [] : project.directories;
 
   if (typeof project.id !== "string" || project.id.toLowerCase() !== packageID.toLowerCase() ||
@@ -120,6 +121,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
       (isPrivate && schemaVersion < 3) ||
       !(project.createdAt instanceof Date) || !(project.updatedAt instanceof Date) ||
       !Array.isArray(bundleIdentifiers) ||
+      !Array.isArray(appGroups) ||
       !Array.isArray(directories) || !Array.isArray(project.rules)) {
     throw new Error("invalid_project_payload");
   }
@@ -127,6 +129,13 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   for (const id of bundleIdentifiers) {
     if (!validBundleID(id) || bundles.has(id)) throw new Error("invalid_bundle_identifier");
     bundles.add(id);
+  }
+  const appGroupIDs = new Set<string>();
+  for (const groupID of appGroups) {
+    if (!validBundleID(groupID) || !String(groupID).startsWith("group.") || appGroupIDs.has(groupID)) {
+      throw new Error("invalid_app_group_identifier");
+    }
+    appGroupIDs.add(groupID);
   }
   const directoryIDs = new Set<string>();
   const directoryTargets = new Set<string>();
@@ -203,7 +212,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
       throw new Error("replacement_digest_mismatch");
     }
   }
-  const allBundles = new Set([...bundles, ...directories.map((x: Record<string, unknown>) => x.bundleID), ...project.rules.map((x: Record<string, unknown>) => x.bundleID)]);
+  const allBundles = new Set([...bundles, ...appGroupIDs, ...directories.map((x: Record<string, unknown>) => x.bundleID), ...project.rules.map((x: Record<string, unknown>) => x.bundleID)]);
   if (!allBundles.size || Object.keys(digests).length !== project.rules.length) {
     throw new Error("invalid_project_contents");
   }
