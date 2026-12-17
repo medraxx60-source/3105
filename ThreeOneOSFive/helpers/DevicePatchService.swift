@@ -199,11 +199,16 @@ enum DevicePatchService {
     }
 
     private static func orderedTargetBundleIdentifiers(in project: PatchProject) -> [String] {
-        let identifiers = project.directories.map { directory in
+        // Strict Schema 9 application validates every declared target, even
+        // when a target currently has no file rule or directory entry.
+        var identifiers = project.bundleIdentifiers
+        identifiers.append(contentsOf: project.appGroups.map { "appGroup:" + $0 })
+        identifiers.append(contentsOf: project.directories.map { directory in
             containerToken(bundleID: directory.bundleID, kind: directory.containerKind)
-        } + project.rules.map { rule in
+        })
+        identifiers.append(contentsOf: project.rules.map { rule in
             containerToken(bundleID: rule.bundleID, kind: rule.containerKind)
-        }
+        })
         var seen = Set<String>()
         return identifiers.filter { seen.insert($0).inserted }
     }
