@@ -159,7 +159,10 @@ final class PatchProjectStore: ObservableObject {
                     if let settings = project.settings {
                         project.settings = PatchSettingsStore.applying(settings, projectID: project.id)
                     }
-                    _ = try DevicePatchService.apply(project: project)
+                    _ = try DevicePatchService.apply(
+                        project: project,
+                        requireAllTargets: item.summary.schemaVersion >= 9
+                    )
                     await self?.finishPatchToggle(isActivated: true, displayName: patchDisplayName)
                 } else if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
                     let inspection = try DevicePatchService.inspectRestore(receipt: receipt)
