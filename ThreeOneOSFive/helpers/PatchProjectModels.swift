@@ -508,9 +508,12 @@ struct PatchProject: Codable, Identifiable, Hashable {
         if container.contains(.settings) {
             if let decoded = try? container.decode(PatchSettings.self, forKey: .settings) {
                 settings = decoded
-            } else if let emptyFields = try? container.decode([PatchSettingField].self, forKey: .settings),
-                      emptyFields.isEmpty {
-                // Some schema 9 manifests encode an empty settings catalog as [].
+            } else if let declaredSettings = try? container.decode([String].self, forKey: .settings) {
+                // The verified schema 9 manifest represents this catalog as [String].
+                // Empty is supported; non-empty entries need their own resolver.
+                guard declaredSettings.isEmpty else {
+                    throw PatchPackageError.unsupportedVersion
+                }
                 settings = nil
             } else {
                 throw PatchPackageError.invalidProject
