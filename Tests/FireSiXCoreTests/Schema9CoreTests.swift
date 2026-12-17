@@ -1,0 +1,165 @@
+import Foundation
+import XCTest
+@testable import FireSiXCore
+
+final class Schema9DirectiveTests: XCTestCase {
+    private func plist(_ value: [String: Any]) throws -> Data {
+        try PropertyListSerialization.data(fromPropertyList: value, format: .binary, options: 0)
+    }
+
+    private func decodedPlist(_ data: Data) throws -> [String: Any] {
+        try XCTUnwrap(PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any])
+    }
+
+    private func settings(_ json: String) throws -> PatchSettings {
+        try JSONDecoder().decode(PatchSettings.self, from: Data(json.utf8))
+    }
+
+    func testMatchPrefixAllowsExactKeyWithEmptySuffix() throws {
+        let current = try plist(["token_": "old", "untouched": "keep"])
+        let patch = try plist(["%3105_MatchPrefix%token_": "{{replacement}}"])
+        let fields = try settings(#"{"schemaVersion":1,"fields":[{"id":"replacement","label":"Replacement","type":"string","default":"new"}]}"#)
+        let result = try PatchOperationProcessor.makeAppliedData(
+            operation: .mergePlist, currentData: current, replacementData: patch, settings: fields
+        )
+        let output = try decodedPlist(result)
+        XCTAssertEqual(output["token_"] as? String, "new")
+        XCTAssertEqual(output["untouched"] as? String, "keep")
+    }
+
+    func testMatchPrefixRejectsAmbiguousMatchesWithoutProducingOutput() throws {
+        let current = try plist(["token_a": "one", "token_b": "two"])
+        let patch = try plist(["%3105_MatchPrefix%token_": "replacement"])
+        XCTAssertThrowsError(try PatchOperationProcessor.makeAppliedData(
+            operation: .mergePlist, currentData: current, replacementData: patch
+        ))
+    }
+
+    func testOverwriteClearsDictionaryBeforeAddingPatchFields() throws {
+        let current = try plist(["oldA": "a", "oldB": "b"])
+        let patch = try plist(["%3105_Overwrite%": true, "new": "value"])
+        let result = try PatchOperationProcessor.makeAppliedData(
+            operation: .mergePlist, currentData: current, replacementData: patch
+        )
+        let output = try decodedPlist(result)
+        XCTAssertEqual(output.count, 1)
+        XCTAssertEqual(output["new"] as? String, "value")
+    }
+
+    func testRemoveDirectiveRespectsCanRemoveSetting() throws {
+        let current = try plist(["removeMe": "old", "keep": "yes"])
+        let patch = try plist(["removeMe": "{{optionalField}}"])
+        var fields = try settings(#"{"schemaVersion":1,"fields":[{"id":"optionalField","label":"Optional","type":"string","default":"x","canRemove":true}]}"#)
+        fields.removedFields.insert("optionalField")
+        let result = try PatchOperationProcessor.makeAppliedData(
+            operation: .mergePlist, currentData: current, replacementData: patch, settings: fields
+        )
+        let output = try decodedPlist(result)
+        XCTAssertNil(output["removeMe"])
+        XCTAssertEqual(output["keep"] as? String, "yes")
+    }
+
+    func testTypedWholePlaceholdersPreserveBooleanAndIntegerTypes() throws {
+        let current = try plist([:])
+        let patch = try plist(["enabled": "{{enabled}}", "count": "{{count}}"])
+        let fields = try settings(#"{"schemaVersion":1,"fields":[{"id":"enabled","label":"Enabled","type":"boolean","default":true},{"id":"count","label":"Count","type":"integer","default":7}]}"#)
+        let result = try PatchOperationProcessor.makeAppliedData(
+            operation: .mergePlist, currentData: current, replacementData: patch, settings: fields
+        )
+        let output = try decodedPlist(result)
+        XCTAssertTrue(output["enabled"] as? Bool == true)
+        XCTAssertEqual(output["count"] as? Int, 7)
+    }
+}
+
+final class PatchTransactionSafetyTests: XCTestCase {
+    private func temporaryRoots() throws -> (base: URL, app: URL, groups: URL, backups: URL) {
+        let base = FileManager.default.temporaryDirectory
+            .appendingPathComponent("firesix-tests-\(UUID().uuidString)", isDirectory: true)
+        let app = base.appendingPathComponent("Application", isDirectory: true)
+        let groups = base.appendingPathComponent("AppGroup", isDirectory: true)
+        let backups = base.appendingPathComponent("Backups", isDirectory: true)
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: groups, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
+        return (base, app, groups, backups)
+    }
+
+    private func rule(_ bundle: String, _ path: String, _ text: String, kind: PatchContainerKind = .app) -> PatchRule {
+        PatchRule(
+            bundleID: bundle,
+            relativePath: path,
+            replacementFilename: URL(fileURLWithPath: path).lastPathComponent,
+            replacementData: Data(text.utf8),
+            operation: .replace,
+            containerKind: kind
+        )
+    }
+
+    func testApplyAndRestoreReturnsOriginalFile() throws {
+        let roots = try temporaryRoots()
+        defer { try? FileManager.default.removeItem(at: roots.base) }
+        let target = roots.app.appendingPathComponent("prefs/config.txt")
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("original".utf8).write(to: target)
+        let project = PatchProject(name: "Transaction test", rules: [rule("com.example.game", "prefs/config.txt", "patched")])
+        let receipt = try PatchTransaction.apply(
+            project: project, backupRoot: roots.backups,
+            containerResolver: { token in
+                guard token == "com.example.game" else { throw PatchPackageError.targetAppUnavailable(token) }
+                return roots.app
+            }
+        )
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "patched")
+        XCTAssertTrue(try PatchTransaction.inspectRestore(receipt: receipt, containerResolver: { _ in roots.app }).changedTargets.isEmpty)
+        try PatchTransaction.restore(receipt: receipt, containerResolver: { _ in roots.app })
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "original")
+    }
+
+    func testApplyFailureRollsBackEarlierWrites() throws {
+        let roots = try temporaryRoots()
+        defer { try? FileManager.default.removeItem(at: roots.base) }
+        let first = roots.app.appendingPathComponent("prefs/first.txt")
+        let second = roots.app.appendingPathComponent("prefs/second.txt")
+        try FileManager.default.createDirectory(at: first.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("first-original".utf8).write(to: first)
+        try Data("second-original".utf8).write(to: second)
+        let project = PatchProject(name: "Rollback test", rules: [
+            rule("com.example.game", "prefs/first.txt", "first-patched"),
+            rule("com.example.game", "prefs/second.txt", "second-patched")
+        ])
+        XCTAssertThrowsError(try PatchTransaction.apply(
+            project: project, backupRoot: roots.backups,
+            containerResolver: { _ in roots.app },
+            beforeWrite: { index in
+                if index == 1 { throw PatchPackageError.applyFailed }
+            }
+        ))
+        XCTAssertEqual(try String(contentsOf: first, encoding: .utf8), "first-original")
+        XCTAssertEqual(try String(contentsOf: second, encoding: .utf8), "second-original")
+    }
+
+    func testAppGroupUsesDistinctResolverTokenAndRestores() throws {
+        let roots = try temporaryRoots()
+        defer { try? FileManager.default.removeItem(at: roots.base) }
+        let target = roots.groups.appendingPathComponent("prefs/group.txt")
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("group-original".utf8).write(to: target)
+        let project = PatchProject(name: "App Group test", appGroups: ["group.example.shared"], rules: [
+            rule("group.example.shared", "prefs/group.txt", "group-patched", kind: .appGroup)
+        ])
+        let receipt = try PatchTransaction.apply(
+            project: project, backupRoot: roots.backups,
+            containerResolver: { token in
+                guard token == "appGroup:group.example.shared" else { throw PatchPackageError.targetAppUnavailable(token) }
+                return roots.groups
+            }
+        )
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "group-patched")
+        try PatchTransaction.restore(receipt: receipt, containerResolver: { token in
+            guard token == "appGroup:group.example.shared" else { throw PatchPackageError.targetAppUnavailable(token) }
+            return roots.groups
+        })
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "group-original")
+    }
+}
