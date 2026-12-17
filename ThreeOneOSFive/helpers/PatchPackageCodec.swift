@@ -321,6 +321,11 @@ enum PatchPackageCodec {
     }
 
     static func validate(_ project: PatchProject) throws {
+        // System App Group containers have a distinct identity and resolver.
+        // Do not silently route them through the ordinary App Group resolver.
+        guard project.systemAppGroupIdentifiers.isEmpty else {
+            throw PatchPackageError.unsupportedVersion
+        }
         let name = project.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let author = project.author.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty,
