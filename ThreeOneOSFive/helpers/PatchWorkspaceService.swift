@@ -42,31 +42,44 @@ enum PatchWorkspaceService {
             return existing
         }
 
-        let destination = uniqueWorkspaceURL(
-            named: project.name,
-            in: root,
-            fileManager: fileManager
-        )
-        let staging = root.appendingPathComponent(
-            ".3105-workspace-\(UUID().uuidString)",
-            isDirectory: true
-        )
+        let destination = uniqueWorkspaceURL(named: project.name, in: root, fileManager: fileManager)
+        let staging = root.appendingPathComponent(".3105-workspace-\\(UUID().uuidString)", isDirectory: true)
         defer { try? fileManager.removeItem(at: staging) }
 
         do {
             try fileManager.createDirectory(at: staging, withIntermediateDirectories: false)
-            for bundleID in project.allBundleIdentifiers {
+            let applicationRoot = staging.appendingPathComponent("Application", isDirectory: true)
+            let appGroupRoot = staging.appendingPathComponent("AppGroup", isDirectory: true)
+            try fileManager.createDirectory(at: applicationRoot, withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: appGroupRoot, withIntermediateDirectories: true)
+
+            for bundleID in project.bundleIdentifiers {
                 let canonical = try PatchPathValidator.canonicalBundleIdentifier(bundleID)
                 guard canonical == bundleID else { throw PatchPackageError.invalidProject }
                 try fileManager.createDirectory(
-                    at: staging.appendingPathComponent(bundleID, isDirectory: true),
-                    withIntermediateDirectories: false
+                    at: applicationRoot.appendingPathComponent(bundleID, isDirectory: true),
+                    withIntermediateDirectories: true
                 )
             }
+            let groupIDs = Set(project.appGroups
+                + project.directories.filter { $0.containerKind == .appGroup }.map(\\.bundleID)
+                + project.rules.filter { $0.containerKind == .appGroup }.map(\\.bundleID))
+            for groupID in groupIDs.sorted() {
+                let canonical = try PatchPathValidator.canonicalBundleIdentifier(groupID)
+                guard canonical == groupID, groupID.hasPrefix("group.") else {
+                    throw PatchPackageError.invalidProject
+                }
+                try fileManager.createDirectory(
+                    at: appGroupRoot.appendingPathComponent(groupID, isDirectory: true),
+                    withIntermediateDirectories: true
+                )
+            }
+
             for directory in project.directories {
                 let target = try workspaceTarget(
                     bundleID: directory.bundleID,
                     relativePath: directory.relativePath,
+                    containerKind: directory.containerKind,
                     workspaceRoot: staging,
                     isDirectory: true
                 )
@@ -75,7 +88,8 @@ enum PatchWorkspaceService {
             for rule in project.rules {
                 let target = try workspaceTarget(
                     bundleID: rule.bundleID,
-                    relativePath: rule.relativePath,
+                    relativePath: workspaceRelativePath(for: rule),
+                    containerKind: rule.containerKind,
                     workspaceRoot: staging,
                     isDirectory: false
                 )
@@ -88,12 +102,19 @@ enum PatchWorkspaceService {
                 }
                 try rule.replacementData.write(to: target, options: [.atomic, .completeFileProtection])
             }
+
+            let settings = project.settings ?? PatchSettings(schemaVersion: 1, fields: [])
+            let settingsEncoder = JSONEncoder()
+            settingsEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            settingsEncoder.dateEncodingStrategy = .iso8601
+            let settingsData = try settingsEncoder.encode(settings)
+            try settingsData.write(
+                to: staging.appendingPathComponent("settings.json"),
+                options: [.atomic, .completeFileProtection]
+            )
+
             try writeManifest(
-                Manifest(
-                    schemaVersion: manifestSchemaVersion,
-                    projectID: project.id,
-                    displayName: project.name
-                ),
+                Manifest(schemaVersion: manifestSchemaVersion, projectID: project.id, displayName: project.name),
                 workspaceURL: staging
             )
             try fileManager.moveItem(at: staging, to: destination)
