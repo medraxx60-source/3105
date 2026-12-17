@@ -1604,16 +1604,21 @@ private struct PatchActivityView: UIViewControllerRepresentable {
 private struct PatchToggleToastView: View {
     let toast: PatchToggleToast
 
-    private let background = Color(red: 0.105, green: 0.075, blue: 0.135)
-    private let border = Color(red: 0.48, green: 0.16, blue: 0.72)
+    private var statusColor: Color {
+        toast.isActivated ? AppTheme.accent : AppTheme.silver
+    }
+
+    private var statusIcon: String {
+        toast.isActivated ? "checkmark" : "xmark"
+    }
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "checkmark")
+            Image(systemName: statusIcon)
                 .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(Color(red: 0.22, green: 0.91, blue: 0.48))
+                .foregroundStyle(statusColor)
                 .frame(width: 34, height: 34)
-                .background(Color(red: 0.10, green: 0.28, blue: 0.19), in: Circle())
+                .background(statusColor.opacity(0.13), in: Circle())
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(toast.title)
@@ -1621,7 +1626,7 @@ private struct PatchToggleToastView: View {
                     .foregroundStyle(.white)
                 Text(toast.message)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(Color.white.opacity(0.88))
+                    .foregroundStyle(AppTheme.mutedText)
                     .fixedSize(horizontal: false, vertical: true)
                     .lineLimit(2)
             }
@@ -1632,12 +1637,12 @@ private struct PatchToggleToastView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(background.opacity(0.97))
+                .fill(AppTheme.cardBackground)
                 .overlay {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(border.opacity(0.9), lineWidth: 1.2)
+                        .stroke(statusColor.opacity(0.48), lineWidth: 0.8)
                 }
-                .shadow(color: .black.opacity(0.34), radius: 18, x: 0, y: 8)
+                .shadow(color: .black.opacity(0.28), radius: 14, x: 0, y: 6)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
