@@ -53,7 +53,10 @@ enum PatchWorkspaceService {
             try fileManager.createDirectory(at: applicationRoot, withIntermediateDirectories: true)
             try fileManager.createDirectory(at: appGroupRoot, withIntermediateDirectories: true)
 
-            for bundleID in project.bundleIdentifiers {
+            let appIDs = Set(project.bundleIdentifiers
+                + project.directories.filter { $0.containerKind == .app }.map(\\.bundleID)
+                + project.rules.filter { $0.containerKind == .app }.map(\\.bundleID))
+            for bundleID in appIDs.sorted() {
                 let canonical = try PatchPathValidator.canonicalBundleIdentifier(bundleID)
                 guard canonical == bundleID else { throw PatchPackageError.invalidProject }
                 try fileManager.createDirectory(
@@ -324,8 +327,8 @@ enum PatchWorkspaceService {
                     throw PatchPackageError.symbolicLinkUnsupported
                 }
                 let workspacePath = try relativePath(for: item, bundleRoot: container.url)
-                let hasMergePrefix = !itemValues.isDirectory! &&
-                    (item.lastPathComponent.hasPrefix("%3105_Overwrite%"))
+                let hasMergePrefix = itemValues.isRegularFile == true &&
+                    item.lastPathComponent.hasPrefix("%3105_Overwrite%")
                 let relativePath: String
                 if hasMergePrefix {
                     let strippedName = String(item.lastPathComponent.dropFirst("%3105_Overwrite%".count))
@@ -448,17 +451,34 @@ enum PatchWorkspaceService {
     private static func workspaceTarget(
         bundleID: String,
         relativePath: String,
+        containerKind: PatchContainerKind,
         workspaceRoot: URL,
         isDirectory: Bool
     ) throws -> URL {
         let bundle = try PatchPathValidator.canonicalBundleIdentifier(bundleID)
         let path = try PatchPathValidator.canonicalRelativePath(relativePath)
-        let bundleRoot = workspaceRoot.appendingPathComponent(bundle, isDirectory: true)
+        if containerKind == .appGroup && !bundle.hasPrefix("group.") {
+            throw PatchPackageError.invalidBundleIdentifier
+        }
+        let folder = containerKind == .appGroup ? "AppGroup" : "Application"
+        let bundleRoot = workspaceRoot
+            .appendingPathComponent(folder, isDirectory: true)
+            .appendingPathComponent(bundle, isDirectory: true)
         let target = bundleRoot.appendingPathComponent(path, isDirectory: isDirectory).standardizedFileURL
         guard target.path.hasPrefix(bundleRoot.path + "/") else {
             throw PatchPackageError.unsafeTargetPath
         }
         return target
+    }
+
+    private static func workspaceRelativePath(for rule: PatchRule) -> String {
+        guard rule.operation == .mergePlist || rule.operation == .mergeJson else {
+            return rule.relativePath
+        }
+        let parent = (rule.relativePath as NSString).deletingLastPathComponent
+        let filename = (rule.relativePath as NSString).lastPathComponent
+        let prefixed = "%3105_Overwrite%" + filename
+        return parent == "." ? prefixed : (parent as NSString).appendingPathComponent(prefixed)
     }
 
     private static func relativePath(for item: URL, bundleRoot: URL) throws -> String {
