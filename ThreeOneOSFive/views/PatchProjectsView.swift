@@ -1158,6 +1158,10 @@ private struct PatchProjectDetailView: View {
                     }
                 }
 
+                if let settings = project.settings, !settings.fields.isEmpty {
+                    PatchSettingsEditor(projectID: project.id, fields: settings.fields)
+                }
+
                 Section(language.text("patch.password")) {
                     HStack(spacing: 12) {
                         Image(systemName: item.summary.isPasswordProtected ? "lock.fill" : "lock.open")
@@ -1653,5 +1657,188 @@ private struct PatchToggleToastView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
         .allowsHitTesting(false)
+    }
+}
+
+
+private struct PatchSettingsEditor: View {
+    let projectID: UUID
+    let fields: [PatchSettingField]
+
+    @State private var values: [String: PatchSettingValue]
+    @State private var removedFields: Set<String>
+
+    init(projectID: UUID, fields: [PatchSettingField]) {
+        self.projectID = projectID
+        self.fields = fields
+        let state = PatchSettingsStore.load(for: projectID)
+        _values = State(initialValue: state.values)
+        _removedFields = State(initialValue: Set(state.removedFields))
+    }
+
+    var body: some View {
+        Section {
+            ForEach(fields) { field in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(field.label)
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text(field.type.uppercased())
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+
+                    settingControl(for: field)
+
+                    if field.canRemove == true {
+                        Toggle(
+                            "Excluir este campo",
+                            isOn: Binding(
+                                get: { removedFields.contains(field.id) },
+                                set: { enabled in
+                                    if enabled { removedFields.insert(field.id) }
+                                    else { removedFields.remove(field.id) }
+                                    persist()
+                                }
+                            )
+                        )
+                        .font(.caption)
+                        .tint(AppTheme.accent)
+                    }
+                }
+                .padding(.vertical, 5)
+            }
+        } header: {
+            Text("Personalizações do patch")
+        } footer: {
+            Text("Os valores e as opções de exclusão ficam salvos somente neste dispositivo e neste patch.")
+        }
+    }
+
+    @ViewBuilder
+    private func settingControl(for field: PatchSettingField) -> some View {
+        switch field.type {
+        case "boolean":
+            Toggle(
+                field.label,
+                isOn: Binding(
+                    get: {
+                        if case .bool(let value) = selectedValue(for: field) { return value }
+                        return false
+                    },
+                    set: { values[field.id] = .bool($0); persist() }
+                )
+            )
+            .labelsHidden()
+            .tint(AppTheme.accent)
+
+        case "integer":
+            TextField("Número inteiro", text: textBinding(for: field))
+                .keyboardType(.numberPad)
+                .textFieldStyle(.roundedBorder)
+
+        case "double":
+            TextField("Número decimal", text: textBinding(for: field))
+                .keyboardType(.decimalPad)
+                .textFieldStyle(.roundedBorder)
+
+        case "date":
+            DatePicker(
+                field.label,
+                selection: Binding(
+                    get: {
+                        if case .date(let value) = selectedValue(for: field) { return value }
+                        return Date()
+                    },
+                    set: { values[field.id] = .date($0); persist() }
+                ),
+                displayedComponents: [.date, .hourAndMinute]
+            )
+            .labelsHidden()
+
+        case "data":
+            if field.multiline == true {
+                TextEditor(text: textBinding(for: field))
+                    .frame(minHeight: 100)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 9))
+            } else {
+                TextField(field.encoding == "base64" ? "Base64" : "Texto", text: textBinding(for: field))
+                    .textFieldStyle(.roundedBorder)
+            }
+
+        default:
+            if let options = field.options, !options.isEmpty {
+                Picker(field.label, selection: optionBinding(for: field)) {
+                    ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                        Text(option.label).tag(option.value)
+                    }
+                }
+                .pickerStyle(.menu)
+            } else if field.multiline == true {
+                TextEditor(text: textBinding(for: field))
+                    .frame(minHeight: 90)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 9))
+            } else {
+                TextField(field.label, text: textBinding(for: field))
+                    .textFieldStyle(.roundedBorder)
+            }
+        }
+    }
+
+    private func selectedValue(for field: PatchSettingField) -> PatchSettingValue {
+        values[field.id] ?? field.defaultValue ?? .string("")
+    }
+
+    private func textBinding(for field: PatchSettingField) -> Binding<String> {
+        Binding(
+            get: { displayString(for: selectedValue(for: field), field: field) },
+            set: { text in
+                switch field.type {
+                case "integer":
+                    if let value = Int(text) { values[field.id] = .integer(value) }
+                    else { values[field.id] = .string(text) }
+                case "double":
+                    let normalized = text.replacingOccurrences(of: ",", with: ".")
+                    if let value = Double(normalized), value.isFinite { values[field.id] = .double(value) }
+                    else { values[field.id] = .string(text) }
+                default:
+                    values[field.id] = .string(text)
+                }
+                persist()
+            }
+        )
+    }
+
+    private func optionBinding(for field: PatchSettingField) -> Binding<PatchSettingValue> {
+        Binding(
+            get: { selectedValue(for: field) },
+            set: { values[field.id] = $0; persist() }
+        )
+    }
+
+    private func displayString(for value: PatchSettingValue, field: PatchSettingField) -> String {
+        switch value {
+        case .string(let value): return value
+        case .bool(let value): return value ? "true" : "false"
+        case .integer(let value): return String(value)
+        case .double(let value): return String(value)
+        case .date(let value): return ISO8601DateFormatter().string(from: value)
+        case .data(let value):
+            if field.encoding == "utf8" { return String(data: value, encoding: .utf8) ?? "" }
+            return value.base64EncodedString()
+        }
+    }
+
+    private func persist() {
+        PatchSettingsStore.save(
+            values: values,
+            removedFields: removedFields,
+            for: projectID
+        )
     }
 }
