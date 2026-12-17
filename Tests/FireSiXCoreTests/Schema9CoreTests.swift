@@ -59,6 +59,16 @@ final class Schema9DirectiveTests: XCTestCase {
         XCTAssertEqual(output["keep"] as? String, "yes")
     }
 
+    func testSettingsRejectOptionsWithMismatchedFieldTypes() throws {
+        let fields = try settings(#"{"schemaVersion":1,"fields":[{"id":"count","label":"Count","type":"integer","default":1,"options":[{"label":"Invalid","value":"not-an-integer"}]}]}"#)
+        XCTAssertThrowsError(try fields.validate())
+    }
+
+    func testSettingsAcceptOptionsWithMatchingFieldTypes() throws {
+        let fields = try settings(#"{"schemaVersion":1,"fields":[{"id":"count","label":"Count","type":"integer","default":1,"options":[{"label":"One","value":1},{"label":"Two","value":2}]}]}"#)
+        XCTAssertNoThrow(try fields.validate())
+    }
+
     func testTypedWholePlaceholdersPreserveBooleanAndIntegerTypes() throws {
         let current = try plist([:])
         let patch = try plist(["enabled": "{{enabled}}", "count": "{{count}}"])
