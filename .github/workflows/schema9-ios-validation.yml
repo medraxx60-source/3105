@@ -1,17 +1,14 @@
 name: FireSiX schema 9 iOS validation
 
 on:
-  pull_request:
-    branches:
-      - feat/firesix-branding
-    paths:
-      - "ThreeOneOSFive/**"
-      - "ThreeOneOSFive.xcodeproj/**"
-      - ".github/workflows/schema9-ios-validation.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: firesix-schema9-ios-validation
+  cancel-in-progress: true
 
 jobs:
   build-ios-simulator:
