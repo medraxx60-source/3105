@@ -243,7 +243,7 @@ struct PatchSettings: Codable, Hashable {
         }
         var ids = Set<String>()
         for field in fields {
-            guard !field.id.isEmpty, field.id.utf8.count <= 128,
+            guard field.id.range(of: "^[A-Za-z0-9_.-]{1,128}$", options: .regularExpression) != nil,
                   ids.insert(field.id).inserted,
                   !field.label.isEmpty, field.label.utf8.count <= 256,
                   ["string", "boolean", "integer", "double", "date", "data"].contains(field.type),
