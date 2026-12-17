@@ -448,6 +448,15 @@ struct PatchProject: Codable, Identifiable, Hashable {
             .filter { seen.insert($0).inserted }
     }
 
+    var allContainerTokens: [String] {
+        let declared = bundleIdentifiers
+            + appGroups.map { "appGroup:" + $0 }
+            + directories.map { $0.containerKind == .appGroup ? "appGroup:" + $0.bundleID : $0.bundleID }
+            + rules.map { $0.containerKind == .appGroup ? "appGroup:" + $0.bundleID : $0.bundleID }
+        var seen = Set<String>()
+        return declared.filter { seen.insert($0).inserted }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case id
         case name
