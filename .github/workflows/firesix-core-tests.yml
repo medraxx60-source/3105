@@ -25,7 +25,7 @@ permissions:
 jobs:
   core-tests:
     name: Schema 9 directives, backup, rollback and restore
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - name: Checkout
