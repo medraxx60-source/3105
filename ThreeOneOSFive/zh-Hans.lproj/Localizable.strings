@@ -695,12 +695,21 @@
 
 /* FireSiX reminder before applying game patches. */
 "game_reminder.title" = "应用补丁前";
-"game_reminder.message" = "为确保正常运行，请先正常打开游戏，再应用补丁。\n\n等待游戏完成可能的更新后，再返回 FireSiX。\n\n游戏更新后尤其需要执行此操作。";
 "game_reminder.acknowledge" = "知道了";
 "game_reminder.open_game" = "知道了，打开游戏";
 "game_reminder.open_failed_title" = "无法打开游戏";
 "game_reminder.open_failed" = "FireSiX 无法自动打开 Free Fire。请手动打开 Free Fire，然后返回 FireSiX。";
 
+"game_reminder.title" = "请先打开游戏";
+"game_reminder.intro" = "应用补丁前，请先打开 Free Fire，并等待所有更新完成。";
+"game_reminder.step1.title" = "打开 Free Fire";
+"game_reminder.step1.detail" = "正常启动游戏。";
+"game_reminder.step2.title" = "等待更新完成";
+"game_reminder.step2.detail" = "请等待所有下载和更新结束。";
+"game_reminder.step3.title" = "返回 FireSiX";
+"game_reminder.step3.detail" = "之后即可应用补丁。";
+"game_reminder.open_game" = "打开 FREE FIRE";
+"game_reminder.later" = "暂时不要";
 /* Current device compatibility status in onboarding. */
 "onboarding.compatibility_supported" = "此 iOS 版本受支持";
 "onboarding.compatibility_supported_detail" = "已确认兼容 iOS %@（版本 %@）。";
