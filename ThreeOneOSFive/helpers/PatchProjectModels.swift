@@ -470,10 +470,13 @@ struct PatchProject: Codable, Identifiable, Hashable {
             [String].self,
             forKey: .bundleIdentifiers
         ) ?? []
-        let declaredAppGroups = try container.decodeIfPresent([String].self, forKey: .appGroups)
-            ?? container.decodeIfPresent([String].self, forKey: .appGroupIdentifiers)
-            ?? []
-        appGroups = declaredAppGroups.reduce(into: [String]()) { result, groupID in
+        let legacyAppGroups = try container.decodeIfPresent(
+            [String].self, forKey: .appGroups
+        ) ?? []
+        let schema9AppGroups = try container.decodeIfPresent(
+            [String].self, forKey: .appGroupIdentifiers
+        ) ?? []
+        appGroups = (legacyAppGroups + schema9AppGroups).reduce(into: [String]()) { result, groupID in
             if !result.contains(groupID) { result.append(groupID) }
         }
         systemAppGroupIdentifiers = try container.decodeIfPresent(
