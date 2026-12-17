@@ -17,7 +17,8 @@ enum PatchImportRoute {
 
     static func resolve(_ incomingURL: URL) -> PatchImportSource {
         if incomingURL.isFileURL {
-            return incomingURL.pathExtension.lowercased() == "3105"
+            let fileExtension = incomingURL.pathExtension.lowercased()
+            return ["3105", "3106"].contains(fileExtension)
                 ? .file(incomingURL)
                 : .invalid
         }
