@@ -708,7 +708,7 @@ enum PatchOperationProcessor {
         }
         guard string.contains("{{") else { return value }
         var output = string
-        let pattern = try NSRegularExpression(pattern: #"\\{\\{([A-Za-z0-9_.-]+)\\}\\}"#)
+        let pattern = try NSRegularExpression(pattern: #"\{\{([A-Za-z0-9_.-]+)\}\}"#)
         let range = NSRange(output.startIndex..<output.endIndex, in: output)
         let matches = pattern.matches(in: output, range: range)
         for match in matches.reversed() {
