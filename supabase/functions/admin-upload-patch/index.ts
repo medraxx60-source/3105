@@ -233,7 +233,7 @@ Deno.serve(async (request: Request) => {
     }
     if (displayName && adminRole !== "superadmin") return reply(403, { error: "forbidden" });
     if (!(file instanceof File) || (passwordValue !== null && typeof passwordValue !== "string") ||
-        !file.name.toLowerCase().endsWith(".3105")) {
+        !/\.(?:3105|3106)$/i.test(file.name)) {
       return reply(400, { error: "invalid_upload" });
     }
     if (file.size < 40) return reply(400, { error: "invalid_package_size" });
