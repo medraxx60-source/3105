@@ -750,12 +750,17 @@ enum PatchOperationProcessor {
             try validateStructuredValue(patch)
             try settings?.validate()
             let merged = try merge(current: current, patch: patch, settings: settings)
+            try validateStructuredValue(merged)
             guard PropertyListSerialization.propertyList(merged, isValidFor: .binary) else {
                 throw PatchPackageError.applyFailed
             }
-            return try PropertyListSerialization.data(
+            let output = try PropertyListSerialization.data(
                 fromPropertyList: merged, format: .xml, options: 0
             )
+            guard output.count <= PatchPackageLimits.maximumStructuredDataBytes else {
+                throw PatchPackageError.applyFailed
+            }
+            return output
         case .mergeJson:
             guard let currentData,
                   currentData.count <= PatchPackageLimits.maximumStructuredDataBytes,
@@ -769,10 +774,15 @@ enum PatchOperationProcessor {
             try validateStructuredValue(patch)
             try settings?.validate()
             let merged = try merge(current: current, patch: patch, settings: settings, jsonMode: true)
-            return try JSONSerialization.data(
+            try validateStructuredValue(merged)
+            let output = try JSONSerialization.data(
                 withJSONObject: merged,
                 options: [.sortedKeys, .fragmentsAllowed]
             )
+            guard output.count <= PatchPackageLimits.maximumStructuredDataBytes else {
+                throw PatchPackageError.applyFailed
+            }
+            return output
         }
     }
 
