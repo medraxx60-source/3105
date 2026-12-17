@@ -848,7 +848,7 @@ enum PatchOperationProcessor {
                 guard !prefix.isEmpty else { throw PatchPackageError.applyFailed }
                 let matches = currentDictionary.keys.filter {
                     let suffix = $0.dropFirst(prefix.count)
-                    return $0.hasPrefix(prefix) && !suffix.isEmpty && !suffix.contains("/")
+                    return $0.hasPrefix(prefix) && !suffix.contains("/")
                 }
                 guard matches.count == 1, let matchedKey = matches.first else {
                     throw PatchPackageError.applyFailed
