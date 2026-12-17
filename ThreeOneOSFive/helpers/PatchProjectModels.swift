@@ -460,10 +460,10 @@ enum PatchOperationProcessor {
             let current = try JSONSerialization.jsonObject(with: currentData, options: [.fragmentsAllowed])
             let patch = try JSONSerialization.jsonObject(with: replacementData, options: [.fragmentsAllowed])
             let merged = merge(current: current, patch: patch)
-            guard JSONSerialization.isValidJSONObject(merged) else {
-                throw PatchPackageError.applyFailed
-            }
-            return try JSONSerialization.data(withJSONObject: merged, options: [.sortedKeys])
+            return try JSONSerialization.data(
+                withJSONObject: merged,
+                options: [.sortedKeys, .fragmentsAllowed]
+            )
         }
     }
 
