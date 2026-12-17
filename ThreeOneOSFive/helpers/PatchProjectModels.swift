@@ -32,6 +32,134 @@ enum PatchContainerKind: String, Codable, CaseIterable, Hashable {
     }
 }
 
+
+enum PatchSettingValue: Codable, Hashable {
+    case string(String)
+    case bool(Bool)
+    case integer(Int)
+    case double(Double)
+    case date(Date)
+    case data(Data)
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        if let v = try? value.decode(Bool.self) { self = .bool(v); return }
+        if let v = try? value.decode(Int.self) { self = .integer(v); return }
+        if let v = try? value.decode(Double.self) { self = .double(v); return }
+        if let v = try? value.decode(Date.self) { self = .date(v); return }
+        if let v = try? value.decode(Data.self) { self = .data(v); return }
+        if let v = try? value.decode(String.self) { self = .string(v); return }
+        throw DecodingError.dataCorruptedError(in: value, debugDescription: "Unsupported setting value.")
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var value = encoder.singleValueContainer()
+        switch self {
+        case .string(let v): try value.encode(v)
+        case .bool(let v): try value.encode(v)
+        case .integer(let v): try value.encode(v)
+        case .double(let v): try value.encode(v)
+        case .date(let v): try value.encode(v)
+        case .data(let v): try value.encode(v)
+        }
+    }
+
+    var foundationValue: Any {
+        switch self {
+        case .string(let v): return v
+        case .bool(let v): return v
+        case .integer(let v): return v
+        case .double(let v): return v
+        case .date(let v): return v
+        case .data(let v): return v
+        }
+    }
+
+    var stringValue: String {
+        switch self {
+        case .string(let v): return v
+        case .bool(let v): return v ? "true" : "false"
+        case .integer(let v): return String(v)
+        case .double(let v): return String(v)
+        case .date(let v): return ISO8601DateFormatter().string(from: v)
+        case .data(let v): return v.base64EncodedString()
+        }
+    }
+}
+
+struct PatchSettingOption: Codable, Hashable {
+    let label: String
+    let value: PatchSettingValue
+}
+
+struct PatchSettingField: Codable, Hashable, Identifiable {
+    let id: String
+    let label: String
+    let type: String
+    let defaultValue: PatchSettingValue?
+    let encoding: String?
+    let multiline: Bool?
+    let canRemove: Bool?
+    let options: [PatchSettingOption]?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, label, type, encoding, multiline, canRemove, options
+        case defaultValue = "default"
+    }
+
+    func resolvedDefault() throws -> Any {
+        guard let defaultValue else { throw PatchPackageError.applyFailed }
+        if type == "data" {
+            switch defaultValue {
+            case .data(let data): return data
+            case .string(let string):
+                if encoding == "utf8" { return Data(string.utf8) }
+                guard let data = Data(base64Encoded: string) else {
+                    throw PatchPackageError.applyFailed
+                }
+                return data
+            default: throw PatchPackageError.applyFailed
+            }
+        }
+        switch type {
+        case "string": if case .string(let v) = defaultValue { return v }
+        case "boolean": if case .bool(let v) = defaultValue { return v }
+        case "integer": if case .integer(let v) = defaultValue { return v }
+        case "double": if case .double(let v) = defaultValue { return v }
+        case "date": if case .date(let v) = defaultValue { return v }
+        default: break
+        }
+        throw PatchPackageError.applyFailed
+    }
+}
+
+struct PatchSettings: Codable, Hashable {
+    let schemaVersion: Int
+    let fields: [PatchSettingField]
+
+    var fieldsByID: [String: PatchSettingField] {
+        Dictionary(fields.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func validate() throws {
+        guard schemaVersion == 1, fields.count <= 128 else {
+            throw PatchPackageError.invalidProject
+        }
+        var ids = Set<String>()
+        for field in fields {
+            guard !field.id.isEmpty, field.id.utf8.count <= 128,
+                  ids.insert(field.id).inserted,
+                  !field.label.isEmpty, field.label.utf8.count <= 256,
+                  ["string", "boolean", "integer", "double", "date", "data"].contains(field.type),
+                  field.options == nil || field.options!.count <= 128,
+                  field.encoding == nil || ["utf8", "base64"].contains(field.encoding!) else {
+                throw PatchPackageError.invalidProject
+            }
+            if field.defaultValue != nil { _ = try field.resolvedDefault() }
+        }
+    }
+}
+
 struct PatchRule: Codable, Identifiable, Hashable {
     var id: UUID
     var bundleID: String
@@ -143,6 +271,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
     var bundleIdentifiers: [String]
     var directories: [PatchDirectory]
     var rules: [PatchRule]
+    var settings: PatchSettings?
 
     init(
         id: UUID = UUID(),
@@ -153,7 +282,8 @@ struct PatchProject: Codable, Identifiable, Hashable {
         updatedAt: Date = Date(),
         bundleIdentifiers: [String] = [],
         directories: [PatchDirectory] = [],
-        rules: [PatchRule]
+        rules: [PatchRule],
+        settings: PatchSettings? = nil
     ) {
         self.id = id
         self.name = name
@@ -164,6 +294,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         self.bundleIdentifiers = bundleIdentifiers
         self.directories = directories
         self.rules = rules
+        self.settings = settings
     }
 
     var allBundleIdentifiers: [String] {
@@ -182,6 +313,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         case bundleIdentifiers
         case directories
         case rules
+        case settings
     }
 
     init(from decoder: Decoder) throws {
@@ -201,6 +333,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
             forKey: .directories
         ) ?? []
         rules = try container.decode([PatchRule].self, forKey: .rules)
+        settings = try container.decodeIfPresent(PatchSettings.self, forKey: .settings)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -214,6 +347,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         try container.encode(bundleIdentifiers, forKey: .bundleIdentifiers)
         try container.encode(directories, forKey: .directories)
         try container.encode(rules, forKey: .rules)
+        try container.encodeIfPresent(settings, forKey: .settings)
     }
 }
 
@@ -440,7 +574,8 @@ enum PatchOperationProcessor {
     static func makeAppliedData(
         operation: PatchRuleOperation,
         currentData: Data?,
-        replacementData: Data
+        replacementData: Data,
+        settings: PatchSettings? = nil
     ) throws -> Data {
         switch operation {
         case .replace:
@@ -453,7 +588,8 @@ enum PatchOperationProcessor {
             let patch = try PropertyListSerialization.propertyList(
                 from: replacementData, options: [], format: nil
             )
-            let merged = merge(current: current, patch: patch)
+            try settings?.validate()
+            let merged = try merge(current: current, patch: patch, settings: settings)
             guard PropertyListSerialization.propertyList(merged, isValidFor: .binary) else {
                 throw PatchPackageError.applyFailed
             }
@@ -472,21 +608,78 @@ enum PatchOperationProcessor {
         }
     }
 
-    private static func merge(current: Any, patch: Any) -> Any {
+    private static func merge(current: Any, patch: Any, settings: PatchSettings?) throws -> Any {
         guard let currentDictionary = current as? [String: Any],
               let patchDictionary = patch as? [String: Any] else {
-            return patch
+            return try resolve(value: patch, settings: settings)
         }
         var result = currentDictionary
-        for (key, patchValue) in patchDictionary {
-            if let directive = patchValue as? String, directive == "%3105_Remove%" {
+        var overwrite = false
+        for (key, value) in patchDictionary where key == "%3105_Overwrite%" {
+            overwrite = (value as? Bool) == true
+        }
+        if overwrite { result.removeAll(keepingCapacity: true) }
+
+        for (key, rawValue) in patchDictionary where key != "%3105_Overwrite%" {
+            if key.hasPrefix("%3105_MatchPrefix%") {
+                let prefix = String(key.dropFirst("%3105_MatchPrefix%".count))
+                guard !prefix.isEmpty else { throw PatchPackageError.applyFailed }
+                let matches = currentDictionary.keys.filter {
+                    $0.hasPrefix(prefix) && !$0.dropFirst(prefix.count).contains("/")
+                }
+                guard matches.count == 1, let matchedKey = matches.first else {
+                    throw PatchPackageError.applyFailed
+                }
+                let value = try resolve(value: rawValue, settings: settings)
+                if let string = value as? String, string == "%3105_Remove%" {
+                    result.removeValue(forKey: matchedKey)
+                } else if let currentValue = result[matchedKey] {
+                    result[matchedKey] = try merge(current: currentValue, patch: value, settings: settings)
+                } else {
+                    result[matchedKey] = value
+                }
+                continue
+            }
+
+            if let directive = rawValue as? String, directive == "%3105_Remove%" {
                 result.removeValue(forKey: key)
-            } else if let currentValue = result[key] {
-                result[key] = merge(current: currentValue, patch: patchValue)
+                continue
+            }
+            let value = try resolve(value: rawValue, settings: settings)
+            if let currentValue = result[key] {
+                result[key] = try merge(current: currentValue, patch: value, settings: settings)
             } else {
-                result[key] = patchValue
+                result[key] = value
             }
         }
         return result
+    }
+
+    private static func resolve(value: Any, settings: PatchSettings?) throws -> Any {
+        guard let string = value as? String,
+              let settings else { return value }
+        let fields = settings.fieldsByID
+        if string.hasPrefix("{{"), string.hasSuffix("}}"),
+           string.count > 4, !string.dropFirst(2).dropLast(2).contains("{{") {
+            let identifier = String(string.dropFirst(2).dropLast(2))
+            guard let field = fields[identifier] else { throw PatchPackageError.applyFailed }
+            return try field.resolvedDefault()
+        }
+        guard string.contains("{{") else { return value }
+        var output = string
+        let pattern = try NSRegularExpression(pattern: #"\\{\\{([A-Za-z0-9_.-]+)\\}\\}"#)
+        let range = NSRange(output.startIndex..<output.endIndex, in: output)
+        let matches = pattern.matches(in: output, range: range)
+        for match in matches.reversed() {
+            guard let fullRange = Range(match.range, in: output),
+                  let idRange = Range(match.range(at: 1), in: output),
+                  let field = fields[String(output[idRange])],
+                  field.type == "string",
+                  case .string(let replacement)? = field.defaultValue else {
+                throw PatchPackageError.applyFailed
+            }
+            output.replaceSubrange(fullRange, with: replacement)
+        }
+        return output
     }
 }
