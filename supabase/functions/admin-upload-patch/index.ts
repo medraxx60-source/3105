@@ -216,9 +216,20 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
       if (Array.isArray(field.options)) {
         for (const option of field.options) {
           if (!isRecord(option) || typeof option.label !== "string" || !option.label ||
+              new TextEncoder().encode(option.label).length > 256 ||
               !Object.prototype.hasOwnProperty.call(option, "value")) {
             throw new Error("invalid_project_setting_option");
           }
+          const value = option.value;
+          const validOptionValue =
+            (field.type === "string" && typeof value === "string") ||
+            (field.type === "boolean" && typeof value === "boolean") ||
+            (field.type === "integer" && typeof value === "number" && Number.isSafeInteger(value)) ||
+            (field.type === "double" && typeof value === "number" && Number.isFinite(value)) ||
+            (field.type === "date" && (value instanceof Date ||
+              (typeof value === "string" && Number.isFinite(Date.parse(value))))) ||
+            (field.type === "data" && (typeof value === "string" || value instanceof Uint8Array));
+          if (!validOptionValue) throw new Error("invalid_project_setting_option");
         }
       }
       settingIDs.add(field.id);
