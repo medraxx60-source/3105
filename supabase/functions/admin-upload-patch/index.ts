@@ -160,18 +160,18 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
         replacementFilename.includes("/") || replacementFilename.includes("\\") ||
         /[\\u0000-\\u001f\\u007f-\\u009f]/.test(replacementFilename) ||
         !["replace", "mergePlist", "mergeJson"].includes(String(operation)) ||
-        !["app", "application", "appGroup", "app_group"].includes(String(containerKind))) {
+        !["app", "application", "appGroup", "app_group", "app-group"].includes(String(containerKind))) {
       throw new Error("invalid_project_rule");
     }
     if (bundles.size && !bundles.has(rule.bundleID) &&
-        containerKind !== "appGroup" && containerKind !== "app_group") {
+        containerKind !== "appGroup" && containerKind !== "app_group" && containerKind !== "app-group") {
       throw new Error("rule_bundle_mismatch");
     }
     const target = String(containerKind) + "\0" + rule.bundleID + "\0" + rule.relativePath;
     if (targets.has(target) || directoryTargets.has(target)) throw new Error("duplicate_rule_target");
     ruleIDs.add(rule.id.toUpperCase());
     targets.add(target);
-    const digest = digests[rule.id.toUpperCase()] ?? digests[rule.id];
+    const digest = digests[rule.id.toUpperCase()] ?? digests[rule.id] ??\n      Object.entries(digests).find(([key]) => key.toLowerCase() === rule.id.toLowerCase())?.[1];
     if (!(digest instanceof Uint8Array) || !equalBytes(await sha256(replacementData), digest)) {
       throw new Error("replacement_digest_mismatch");
     }
