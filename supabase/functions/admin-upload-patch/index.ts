@@ -168,9 +168,30 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
           new TextEncoder().encode(field.label).length > 256 ||
           !["string", "boolean", "integer", "double", "date", "data"].includes(String(field.type)) ||
           (field.encoding != null && !["utf8", "base64"].includes(String(field.encoding))) ||
+          (field.multiline != null && typeof field.multiline !== "boolean") ||
+          (field.canRemove != null && typeof field.canRemove !== "boolean") ||
           (field.options != null && (!Array.isArray(field.options) || field.options.length > 128)) ||
           settingIDs.has(field.id)) {
         throw new Error("invalid_project_setting_field");
+      }
+      if (Object.prototype.hasOwnProperty.call(field, "default")) {
+        const value = field.default;
+        const validDefault =
+          (field.type === "string" && typeof value === "string") ||
+          (field.type === "boolean" && typeof value === "boolean") ||
+          (field.type === "integer" && typeof value === "number" && Number.isSafeInteger(value)) ||
+          (field.type === "double" && typeof value === "number" && Number.isFinite(value)) ||
+          (field.type === "date" && (value instanceof Date || (typeof value === "string" && Number.isFinite(Date.parse(value))))) ||
+          (field.type === "data" && (typeof value === "string" || value instanceof Uint8Array));
+        if (!validDefault) throw new Error("invalid_project_setting_default");
+      }
+      if (Array.isArray(field.options)) {
+        for (const option of field.options) {
+          if (!isRecord(option) || typeof option.label !== "string" || !option.label ||
+              !Object.prototype.hasOwnProperty.call(option, "value")) {
+            throw new Error("invalid_project_setting_option");
+          }
+        }
       }
       settingIDs.add(field.id);
     }
