@@ -216,9 +216,7 @@ enum PatchWorkspaceService {
         fileManager: FileManager = .default
     ) throws -> PatchProject {
         let root = workspaceURL.standardizedFileURL
-        let rootValues = try root.resourceValues(
-            forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
-        )
+        let rootValues = try root.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard rootValues.isDirectory == true, rootValues.isSymbolicLink != true else {
             throw PatchPackageError.invalidProject
         }
@@ -229,56 +227,94 @@ enum PatchWorkspaceService {
         }
 
         let oldRuleIDs = Dictionary(uniqueKeysWithValues: baseProject.rules.map {
-            (targetKey(bundleID: $0.bundleID, relativePath: $0.relativePath), $0.id)
+            (targetKey(bundleID: $0.bundleID, kind: $0.containerKind, relativePath: $0.relativePath), $0)
         })
         let oldDirectoryIDs = Dictionary(uniqueKeysWithValues: baseProject.directories.map {
-            (targetKey(bundleID: $0.bundleID, relativePath: $0.relativePath), $0.id)
+            (targetKey(bundleID: $0.bundleID, kind: $0.containerKind, relativePath: $0.relativePath), $0.id)
         })
+
+        let settingsURL = root.appendingPathComponent("settings.json")
+        let settings: PatchSettings?
+        if fileManager.fileExists(atPath: settingsURL.path) {
+            let data = try Data(contentsOf: settingsURL, options: .mappedIfSafe)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            settings = try decoder.decode(PatchSettings.self, from: data)
+        } else {
+            settings = baseProject.settings
+        }
 
         let topLevel = try fileManager.contentsOfDirectory(
             at: root,
-            includingPropertiesForKeys: [
-                .isDirectoryKey,
-                .isRegularFileKey,
-                .isSymbolicLinkKey
-            ],
+            includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey],
             options: []
-        ).filter { $0.lastPathComponent != manifestFilename }
+        ).filter {
+            $0.lastPathComponent != manifestFilename &&
+            $0.lastPathComponent != "settings.json"
+        }
 
-        var discoveredBundles: [String] = []
-        var directories: [PatchDirectory] = []
-        var rules: [PatchRule] = []
-        for bundleURL in topLevel.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            let values = try bundleURL.resourceValues(
+        var containerRoots: [(bundleID: String, kind: PatchContainerKind, url: URL)] = []
+        for entry in topLevel.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            let values = try entry.resourceValues(
                 forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
             )
-            guard values.isDirectory == true,
-                  values.isSymbolicLink != true,
-                  values.isRegularFile != true else {
-                throw PatchPackageError.invalidProject
+            guard values.isSymbolicLink != true else { throw PatchPackageError.symbolicLinkUnsupported }
+            guard values.isDirectory == true else { throw PatchPackageError.invalidProject }
+
+            if entry.lastPathComponent == "Application" || entry.lastPathComponent == "AppGroup" {
+                let kind: PatchContainerKind = entry.lastPathComponent == "AppGroup" ? .appGroup : .app
+                let children = try fileManager.contentsOfDirectory(
+                    at: entry,
+                    includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                    options: []
+                )
+                for child in children {
+                    let childValues = try child.resourceValues(
+                        forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+                    )
+                    guard childValues.isDirectory == true, childValues.isSymbolicLink != true else {
+                        throw PatchPackageError.invalidProject
+                    }
+                    let identifier = try PatchPathValidator.canonicalBundleIdentifier(child.lastPathComponent)
+                    guard identifier == child.lastPathComponent,
+                          kind != .appGroup || identifier.hasPrefix("group.") else {
+                        throw PatchPackageError.invalidProject
+                    }
+                    containerRoots.append((identifier, kind, child))
+                }
+            } else {
+                // Read pre-schema-9 workspaces that stored identifier folders at the root.
+                let identifier = try PatchPathValidator.canonicalBundleIdentifier(entry.lastPathComponent)
+                let kind: PatchContainerKind = identifier.hasPrefix("group.") ? .appGroup : .app
+                containerRoots.append((identifier, kind, entry))
             }
-            let bundleID = try PatchPathValidator.canonicalBundleIdentifier(bundleURL.lastPathComponent)
-            guard bundleID == bundleURL.lastPathComponent else {
-                throw PatchPackageError.invalidBundleIdentifier
+        }
+
+        var discoveredBundles: [String] = []
+        var discoveredAppGroups: [String] = []
+        var directories: [PatchDirectory] = []
+        var rules: [PatchRule] = []
+
+        for container in containerRoots.sorted(by: {
+            targetKey(bundleID: $0.bundleID, kind: $0.kind, relativePath: "")
+                < targetKey(bundleID: $1.bundleID, kind: $1.kind, relativePath: "")
+        }) {
+            if container.kind == .appGroup {
+                discoveredAppGroups.append(container.bundleID)
+            } else {
+                discoveredBundles.append(container.bundleID)
             }
-            discoveredBundles.append(bundleID)
 
             var enumerationFailed = false
             guard let enumerator = fileManager.enumerator(
-                at: bundleURL,
-                includingPropertiesForKeys: [
-                    .isDirectoryKey,
-                    .isRegularFileKey,
-                    .isSymbolicLinkKey
-                ],
+                at: container.url,
+                includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey],
                 options: [],
-                errorHandler: { _, _ in
-                    enumerationFailed = true
-                    return false
-                }
+                errorHandler: { _, _ in enumerationFailed = true; return false }
             ) else {
                 throw PatchPackageError.invalidProject
             }
+
             while let item = enumerator.nextObject() as? URL {
                 let itemValues = try item.resourceValues(
                     forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
@@ -287,36 +323,62 @@ enum PatchWorkspaceService {
                     if itemValues.isDirectory == true { enumerator.skipDescendants() }
                     throw PatchPackageError.symbolicLinkUnsupported
                 }
-                let relativePath = try relativePath(for: item, bundleRoot: bundleURL)
-                let key = targetKey(bundleID: bundleID, relativePath: relativePath)
+                let workspacePath = try relativePath(for: item, bundleRoot: container.url)
+                let hasMergePrefix = !itemValues.isDirectory! &&
+                    (item.lastPathComponent.hasPrefix("%3105_Overwrite%"))
+                let relativePath: String
+                if hasMergePrefix {
+                    let strippedName = String(item.lastPathComponent.dropFirst("%3105_Overwrite%".count))
+                    guard !strippedName.isEmpty else { throw PatchPackageError.invalidProject }
+                    relativePath = try PatchPathValidator.canonicalRelativePath(
+                        (workspacePath as NSString).deletingLastPathComponent == "." ?
+                            strippedName :
+                            ((workspacePath as NSString).deletingLastPathComponent as NSString)
+                                .appendingPathComponent(strippedName)
+                    )
+                } else {
+                    relativePath = workspacePath
+                }
+                let key = targetKey(
+                    bundleID: container.bundleID,
+                    kind: container.kind,
+                    relativePath: relativePath
+                )
+
                 if itemValues.isDirectory == true {
                     directories.append(PatchDirectory(
                         id: oldDirectoryIDs[key] ?? UUID(),
-                        bundleID: bundleID,
-                        relativePath: relativePath
+                        bundleID: container.bundleID,
+                        relativePath: relativePath,
+                        containerKind: container.kind
                     ))
                 } else if itemValues.isRegularFile == true {
+                    let oldRule = oldRuleIDs[key]
+                    let operation: PatchRuleOperation
+                    if hasMergePrefix {
+                        switch (relativePath as NSString).pathExtension.lowercased() {
+                        case "plist": operation = .mergePlist
+                        case "json": operation = .mergeJson
+                        default: operation = oldRule?.operation ?? .replace
+                        }
+                    } else {
+                        operation = oldRule?.operation ?? .replace
+                    }
+                    let replacementFilename = (relativePath as NSString).lastPathComponent
                     rules.append(PatchRule(
-                        id: oldRuleIDs[key] ?? UUID(),
-                        bundleID: bundleID,
+                        id: oldRule?.id ?? UUID(),
+                        bundleID: container.bundleID,
                         relativePath: relativePath,
-                        replacementFilename: item.lastPathComponent,
-                        replacementData: try Data(contentsOf: item, options: .mappedIfSafe)
+                        replacementFilename: replacementFilename,
+                        replacementData: try Data(contentsOf: item, options: .mappedIfSafe),
+                        operation: operation,
+                        containerKind: container.kind
                     ))
                 } else {
                     throw PatchPackageError.invalidProject
                 }
             }
             guard !enumerationFailed else { throw PatchPackageError.invalidProject }
-        }
-
-        var orderedBundles: [String] = []
-        let discoveredSet = Set(discoveredBundles)
-        for bundleID in baseProject.bundleIdentifiers where discoveredSet.contains(bundleID) {
-            if !orderedBundles.contains(bundleID) { orderedBundles.append(bundleID) }
-        }
-        for bundleID in discoveredBundles where !orderedBundles.contains(bundleID) {
-            orderedBundles.append(bundleID)
         }
 
         let project = PatchProject(
@@ -326,17 +388,20 @@ enum PatchWorkspaceService {
             isPrivate: baseProject.isPrivate,
             createdAt: baseProject.createdAt,
             updatedAt: Date(),
-            bundleIdentifiers: orderedBundles,
+            bundleIdentifiers: discoveredBundles,
+            appGroups: discoveredAppGroups,
             directories: directories.sorted {
-                targetKey(bundleID: $0.bundleID, relativePath: $0.relativePath)
-                    < targetKey(bundleID: $1.bundleID, relativePath: $1.relativePath)
+                targetKey(bundleID: $0.bundleID, kind: $0.containerKind, relativePath: $0.relativePath)
+                    < targetKey(bundleID: $1.bundleID, kind: $1.containerKind, relativePath: $1.relativePath)
             },
             rules: rules.sorted {
-                targetKey(bundleID: $0.bundleID, relativePath: $0.relativePath)
-                    < targetKey(bundleID: $1.bundleID, relativePath: $1.relativePath)
-            }
+                targetKey(bundleID: $0.bundleID, kind: $0.containerKind, relativePath: $0.relativePath)
+                    < targetKey(bundleID: $1.bundleID, kind: $1.containerKind, relativePath: $1.relativePath)
+            },
+            settings: settings
         )
         try PatchPackageCodec.validate(project)
+        try project.settings?.validate()
         return project
     }
 
