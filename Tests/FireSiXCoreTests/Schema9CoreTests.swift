@@ -139,6 +139,30 @@ final class PatchTransactionSafetyTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: second, encoding: .utf8), "second-original")
     }
 
+    func testRestoreRefusesToOverwriteExternalChanges() throws {
+        let roots = try temporaryRoots()
+        defer { try? FileManager.default.removeItem(at: roots.base) }
+        let target = roots.app.appendingPathComponent("prefs/config.txt")
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("original".utf8).write(to: target)
+        let project = PatchProject(name: "Changed target test", rules: [
+            rule("com.example.game", "prefs/config.txt", "patched")
+        ])
+        let receipt = try PatchTransaction.apply(
+            project: project, backupRoot: roots.backups,
+            containerResolver: { _ in roots.app }
+        )
+        try Data("external-change".utf8).write(to: target)
+        let inspection = try PatchTransaction.inspectRestore(
+            receipt: receipt, containerResolver: { _ in roots.app }
+        )
+        XCTAssertEqual(inspection.changedTargets.count, 1)
+        XCTAssertThrowsError(try PatchTransaction.restore(
+            receipt: receipt, containerResolver: { _ in roots.app }
+        ))
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "external-change")
+    }
+
     func testAppGroupUsesDistinctResolverTokenAndRestores() throws {
         let roots = try temporaryRoots()
         defer { try? FileManager.default.removeItem(at: roots.base) }
