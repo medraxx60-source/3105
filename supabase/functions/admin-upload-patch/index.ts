@@ -418,6 +418,11 @@ Deno.serve(async (request: Request) => {
       let diagnosticCode = "database_rejected_request";
       try {
         const databaseError = await result.json();
+        if (databaseError?.code === "23514" &&
+            typeof databaseError.message === "string" &&
+            /licensed_patch_packages_schema_version_check/i.test(databaseError.message)) {
+          return reply(409, { error: "schema_version_not_supported" });
+        }
         if (typeof databaseError?.code === "string" && /^[A-Z0-9]{2,10}$/.test(databaseError.code)) {
           diagnosticCode = databaseError.code;
         }
