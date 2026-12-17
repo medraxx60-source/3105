@@ -101,7 +101,6 @@ final class PatchProjectStore: ObservableObject {
 
     init() {
         licensedPackageDisplayNames = Self.loadCachedPackageDisplayNames()
-        let patchDisplayName = displayName(for: item)
         isBusy = true
         Task.detached(priority: .userInitiated) { [weak self] in
             let loadedItems = PatchProjectLibrary.load()
@@ -149,6 +148,7 @@ final class PatchProjectStore: ObservableObject {
         if shouldApply, DevicePatchService.latestReceipt(projectID: item.id) != nil { return }
         guard shouldApply || DevicePatchService.latestReceipt(projectID: item.id) != nil else { return }
 
+        let patchDisplayName = displayName(for: item)
         isBusy = true
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
