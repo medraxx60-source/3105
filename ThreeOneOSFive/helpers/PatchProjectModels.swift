@@ -479,7 +479,16 @@ struct PatchProject: Codable, Identifiable, Hashable {
             }
             return normalized
         }
-        rules = try container.decode([PatchRule].self, forKey: .rules)
+        let decodedRules = try container.decode([PatchRule].self, forKey: .rules)
+        // Schema 9 App Group membership is also declared by project.appGroups.
+        // Infer the container when a rule omits the redundant containerKind.
+        rules = decodedRules.map { rule in
+            var normalized = rule
+            if appGroups.contains(rule.bundleID) {
+                normalized.containerKind = .appGroup
+            }
+            return normalized
+        }
         settings = try container.decodeIfPresent(PatchSettings.self, forKey: .settings)
     }
 
