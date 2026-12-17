@@ -354,10 +354,19 @@ struct PatchProject: Codable, Identifiable, Hashable {
             forKey: .bundleIdentifiers
         ) ?? []
         appGroups = try container.decodeIfPresent([String].self, forKey: .appGroups) ?? []
-        directories = try container.decodeIfPresent(
+        let decodedDirectories = try container.decodeIfPresent(
             [PatchDirectory].self,
             forKey: .directories
         ) ?? []
+        // Some schema 9 packages identify directory mappings through the
+        // project.appGroups catalog rather than repeating containerKind.
+        directories = decodedDirectories.map { directory in
+            var normalized = directory
+            if appGroups.contains(directory.bundleID) {
+                normalized.containerKind = .appGroup
+            }
+            return normalized
+        }
         rules = try container.decode([PatchRule].self, forKey: .rules)
         settings = try container.decodeIfPresent(PatchSettings.self, forKey: .settings)
     }
