@@ -624,7 +624,7 @@ enum PatchOperationProcessor {
             guard let currentData else { throw PatchPackageError.applyFailed }
             let current = try JSONSerialization.jsonObject(with: currentData, options: [.fragmentsAllowed])
             let patch = try JSONSerialization.jsonObject(with: replacementData, options: [.fragmentsAllowed])
-            let merged = merge(current: current, patch: patch)
+            let merged = try merge(current: current, patch: patch, settings: settings, jsonMode: true)
             return try JSONSerialization.data(
                 withJSONObject: merged,
                 options: [.sortedKeys, .fragmentsAllowed]
@@ -632,10 +632,10 @@ enum PatchOperationProcessor {
         }
     }
 
-    private static func merge(current: Any, patch: Any, settings: PatchSettings?) throws -> Any {
+    private static func merge(current: Any, patch: Any, settings: PatchSettings?, jsonMode: Bool = false) throws -> Any {
         guard let currentDictionary = current as? [String: Any],
               let patchDictionary = patch as? [String: Any] else {
-            return try resolve(value: patch, settings: settings)
+            return try resolve(value: patch, settings: settings, jsonMode: jsonMode)
         }
         var result = currentDictionary
         var overwrite = false
@@ -654,12 +654,12 @@ enum PatchOperationProcessor {
                 guard matches.count == 1, let matchedKey = matches.first else {
                     throw PatchPackageError.applyFailed
                 }
-                let value = try resolve(value: rawValue, settings: settings)
+                let value = try resolve(value: rawValue, settings: settings, jsonMode: jsonMode)
                 if let string = value as? String, string == "%3105_Remove%" {
                     result.removeValue(forKey: matchedKey)
                 } else if let patchDictionary = value as? [String: Any] {
                     let currentValue = result[matchedKey] as? [String: Any] ?? [:]
-                    result[matchedKey] = try merge(current: currentValue, patch: patchDictionary, settings: settings)
+                    result[matchedKey] = try merge(current: currentValue, patch: patchDictionary, settings: settings, jsonMode: jsonMode)
                 } else {
                     result[matchedKey] = value
                 }
@@ -675,7 +675,7 @@ enum PatchOperationProcessor {
                 let currentValue = result[key] as? [String: Any] ?? [:]
                 result[key] = try merge(current: currentValue, patch: patchDictionary, settings: settings)
             } else if let currentValue = result[key] {
-                result[key] = try merge(current: currentValue, patch: value, settings: settings)
+                result[key] = try merge(current: currentValue, patch: value, settings: settings, jsonMode: jsonMode)
             } else {
                 result[key] = value
             }
@@ -683,7 +683,7 @@ enum PatchOperationProcessor {
         return result
     }
 
-    private static func resolve(value: Any, settings: PatchSettings?) throws -> Any {
+    private static func resolve(value: Any, settings: PatchSettings?, jsonMode: Bool) throws -> Any {
         guard let string = value as? String,
               let settings else { return value }
         let fields = settings.fieldsByID
@@ -691,7 +691,18 @@ enum PatchOperationProcessor {
            string.count > 4, !string.dropFirst(2).dropLast(2).contains("{{") {
             let identifier = String(string.dropFirst(2).dropLast(2))
             guard let field = fields[identifier] else { throw PatchPackageError.applyFailed }
-            return try field.resolvedDefault()
+            let resolved = try field.resolvedDefault()
+            if jsonMode {
+                if let data = resolved as? Data {
+                    if field.encoding == "utf8" {
+                        guard let text = String(data: data, encoding: .utf8) else { throw PatchPackageError.applyFailed }
+                        return text
+                    }
+                    return data.base64EncodedString()
+                }
+                if let date = resolved as? Date { return ISO8601DateFormatter().string(from: date) }
+            }
+            return resolved
         }
         guard string.contains("{{") else { return value }
         var output = string
