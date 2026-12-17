@@ -145,7 +145,7 @@ enum PatchTransaction {
         for directory in project.directories {
             let bundleID = try PatchPathValidator.canonicalBundleIdentifier(directory.bundleID)
             guard bundleID == directory.bundleID else { throw PatchPackageError.invalidProject }
-            requestedDirectories.insert(containerToken(bundleID: bundleID, kind: .app) + "\0" + directory.relativePath)
+            requestedDirectories.insert(containerToken(bundleID: bundleID, kind: directory.containerKind) + "\0" + directory.relativePath)
         }
         for rule in project.rules {
             let components = try PatchPathValidator.canonicalRelativePath(rule.relativePath)
