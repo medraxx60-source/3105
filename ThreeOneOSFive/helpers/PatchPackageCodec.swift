@@ -338,7 +338,7 @@ enum PatchPackageCodec {
             if !bundles.isEmpty, !bundles.contains(bundleID) {
                 throw PatchPackageError.invalidProject
             }
-            guard directoryTargets.insert(bundleID + "\0" + relativePath).inserted else {
+            guard directoryTargets.insert(PatchContainerKind.app.rawValue + "\0" + bundleID + "\0" + relativePath).inserted else {
                 throw PatchPackageError.duplicateTarget
             }
         }
