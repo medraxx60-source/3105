@@ -718,12 +718,21 @@
 
 /* FireSiX reminder before applying game patches. */
 "game_reminder.title" = "Before applying patches";
-"game_reminder.message" = "To help ensure everything works correctly, open the game normally before applying patches.\n\nWait for any updates to finish, then return to FireSiX.\n\nThis is especially important after game updates.";
 "game_reminder.acknowledge" = "Got it";
 "game_reminder.open_game" = "Got it, open game";
 "game_reminder.open_failed_title" = "Couldn’t open the game";
 "game_reminder.open_failed" = "FireSiX couldn’t open Free Fire automatically. Open Free Fire manually, then return to FireSiX.";
 
+"game_reminder.title" = "Open the game first";
+"game_reminder.intro" = "Before applying patches, open Free Fire and let all updates finish.";
+"game_reminder.step1.title" = "Open Free Fire";
+"game_reminder.step1.detail" = "Launch the game normally.";
+"game_reminder.step2.title" = "Wait for updates";
+"game_reminder.step2.detail" = "Let all downloads and updates complete.";
+"game_reminder.step3.title" = "Return to FireSiX";
+"game_reminder.step3.detail" = "You can now apply your patches.";
+"game_reminder.open_game" = "OPEN FREE FIRE";
+"game_reminder.later" = "Not now";
 /* Current device compatibility status in onboarding. */
 "onboarding.compatibility_supported" = "This iOS version is supported";
 "onboarding.compatibility_supported_detail" = "iOS compatibility confirmed for %@ (build %@).";
