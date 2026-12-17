@@ -201,7 +201,7 @@ final class PatchProjectStore: ObservableObject {
         guard !isBusy, let confirmation = restoreConfirmation,
               let receipt = DevicePatchService.latestReceipt(projectID: confirmation.packageID) else { return }
         restoreConfirmation = nil
-        let patchDisplayName = items.first(where: { $0.id == confirmation.packageID }).map(displayName(for:)) ?? "Patch"
+        let patchDisplayName = items.first(where: { $0.id == confirmation.packageID }).map { displayName(for: $0) } ?? "Patch"
         isBusy = true
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
