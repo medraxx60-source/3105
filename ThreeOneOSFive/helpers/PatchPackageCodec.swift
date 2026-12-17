@@ -297,7 +297,10 @@ enum PatchPackageCodec {
         }
         for rule in payload.project.rules {
             let actual = Data(SHA256.hash(data: rule.replacementData))
-            guard payload.replacementDigests[rule.id.uuidString] == actual else {
+            let expected = payload.replacementDigests.first {
+                $0.key.caseInsensitiveCompare(rule.id.uuidString) == .orderedSame
+            }?.value
+            guard expected == actual else {
                 throw PatchPackageError.invalidPasswordOrCorruptedPackage
             }
         }
