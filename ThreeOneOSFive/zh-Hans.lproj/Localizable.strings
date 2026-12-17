@@ -700,3 +700,9 @@
 "game_reminder.open_game" = "知道了，打开游戏";
 "game_reminder.open_failed_title" = "无法打开游戏";
 "game_reminder.open_failed" = "FireSiX 无法自动打开 Free Fire。请手动打开 Free Fire，然后返回 FireSiX。";
+
+/* Current device compatibility status in onboarding. */
+"onboarding.compatibility_supported" = "此 iOS 版本受支持";
+"onboarding.compatibility_supported_detail" = "已确认兼容 iOS %@（版本 %@）。";
+"onboarding.compatibility_unsupported" = "此 iOS 版本不受支持";
+"onboarding.compatibility_unsupported_detail" = "尚未确认 FireSiX 兼容 iOS %@（版本 %@）。";
