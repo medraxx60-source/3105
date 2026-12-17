@@ -153,9 +153,12 @@ final class PatchProjectStore: ObservableObject {
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 if shouldApply {
-                    let project = item.summary.schemaVersion >= 2 && item.canInspectContents
+                    var project = item.summary.schemaVersion >= 2 && item.canInspectContents
                         ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
                         : baseProject
+                    if let settings = project.settings {
+                        project.settings = PatchSettingsStore.applying(settings, projectID: project.id)
+                    }
                     _ = try DevicePatchService.apply(project: project)
                     await self?.finishPatchToggle(isActivated: true, displayName: patchDisplayName)
                 } else if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
@@ -1210,3 +1213,45 @@ private enum LicensedPackageDeliveryClient {
     }
 }
 
+
+
+private struct PatchSettingsState: Codable {
+    var values: [String: PatchSettingValue]
+    var removedFields: [String]
+}
+
+enum PatchSettingsStore {
+    private static func storageKey(for projectID: UUID) -> String {
+        "FireSiX.patch-settings.\(projectID.uuidString)"
+    }
+
+    static func load(for projectID: UUID) -> PatchSettingsState {
+        guard let data = UserDefaults.standard.data(forKey: storageKey(for: projectID)),
+              let state = try? JSONDecoder().decode(PatchSettingsState.self, from: data) else {
+            return PatchSettingsState(values: [:], removedFields: [])
+        }
+        return state
+    }
+
+    static func save(
+        values: [String: PatchSettingValue],
+        removedFields: Set<String>,
+        for projectID: UUID
+    ) {
+        let state = PatchSettingsState(
+            values: values,
+            removedFields: removedFields.sorted()
+        )
+        guard let data = try? JSONEncoder().encode(state) else { return }
+        UserDefaults.standard.set(data, forKey: storageKey(for: projectID))
+    }
+
+    static func applying(_ settings: PatchSettings, projectID: UUID) -> PatchSettings {
+        var runtime = settings
+        let state = load(for: projectID)
+        let allowedIDs = Set(settings.fields.map(\.id))
+        runtime.values = state.values.filter { allowedIDs.contains($0.key) }
+        runtime.removedFields = Set(state.removedFields.filter { allowedIDs.contains($0) })
+        return runtime
+    }
+}
