@@ -1,4 +1,6 @@
 import Foundation
+
+// Core integration tests run sequentially to keep filesystem transaction fixtures isolated.
 import XCTest
 @testable import FireSiXCore
 
