@@ -694,6 +694,16 @@ enum PatchOperationProcessor {
     }
 
     private static func resolve(value: Any, settings: PatchSettings?, jsonMode: Bool) throws -> Any {
+        if let array = value as? [Any] {
+            return try array.map { try resolve(value: $0, settings: settings, jsonMode: jsonMode) }
+        }
+        if let dictionary = value as? [String: Any] {
+            var resolved: [String: Any] = [:]
+            for (key, nested) in dictionary {
+                resolved[key] = try resolve(value: nested, settings: settings, jsonMode: jsonMode)
+            }
+            return resolved
+        }
         guard let string = value as? String else { return value }
         guard let settings else {
             if string.contains("{{") { throw PatchPackageError.applyFailed }
