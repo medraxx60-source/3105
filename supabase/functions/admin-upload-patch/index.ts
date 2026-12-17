@@ -162,7 +162,8 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
     }
     const settingIDs = new Set<string>();
     for (const field of settings.fields) {
-      if (!isRecord(field) || typeof field.id !== "string" || !field.id ||
+      if (!isRecord(field) || typeof field.id !== "string" ||
+          !/^[A-Za-z0-9_.-]{1,128}$/.test(field.id) ||
           new TextEncoder().encode(field.id).length > 128 ||
           typeof field.label !== "string" || !field.label ||
           new TextEncoder().encode(field.label).length > 256 ||
