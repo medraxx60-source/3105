@@ -9,7 +9,7 @@ let package = Package(
         .target(
             name: "FireSiXCore",
             path: "ThreeOneOSFive/helpers",
-            sources: ["PatchProjectModels.swift", "PatchTransaction.swift"]
+            sources: ["PatchProjectModels.swift", "PatchTransaction.swift", "PatchPackageCodec.swift", "PatchWorkspaceService.swift"]
         ),
         .testTarget(
             name: "FireSiXCoreTests",
