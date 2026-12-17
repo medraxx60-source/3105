@@ -1215,7 +1215,7 @@ private enum LicensedPackageDeliveryClient {
 
 
 
-private struct PatchSettingsState: Codable {
+struct PatchSettingsState: Codable {
     var values: [String: PatchSettingValue]
     var removedFields: [String]
 }
