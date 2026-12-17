@@ -54,8 +54,8 @@ enum PatchWorkspaceService {
             try fileManager.createDirectory(at: appGroupRoot, withIntermediateDirectories: true)
 
             let appIDs = Set(project.bundleIdentifiers
-                + project.directories.filter { $0.containerKind == .app }.map(\\.bundleID)
-                + project.rules.filter { $0.containerKind == .app }.map(\\.bundleID))
+                + project.directories.filter { $0.containerKind == .app }.map(\.bundleID)
+                + project.rules.filter { $0.containerKind == .app }.map(\.bundleID))
             for bundleID in appIDs.sorted() {
                 let canonical = try PatchPathValidator.canonicalBundleIdentifier(bundleID)
                 guard canonical == bundleID else { throw PatchPackageError.invalidProject }
@@ -65,8 +65,8 @@ enum PatchWorkspaceService {
                 )
             }
             let groupIDs = Set(project.appGroups
-                + project.directories.filter { $0.containerKind == .appGroup }.map(\\.bundleID)
-                + project.rules.filter { $0.containerKind == .appGroup }.map(\\.bundleID))
+                + project.directories.filter { $0.containerKind == .appGroup }.map(\.bundleID)
+                + project.rules.filter { $0.containerKind == .appGroup }.map(\.bundleID))
             for groupID in groupIDs.sorted() {
                 let canonical = try PatchPathValidator.canonicalBundleIdentifier(groupID)
                 guard canonical == groupID, groupID.hasPrefix("group.") else {
