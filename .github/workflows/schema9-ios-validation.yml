@@ -41,7 +41,7 @@ jobs:
           done <<< "$run_ids"
 
   build-ios-simulator:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     name: Compile iOS app (simulator, unsigned)
     runs-on: macos-15
     timeout-minutes: 45
