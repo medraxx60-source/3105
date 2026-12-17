@@ -70,7 +70,7 @@ struct OnboardingView: View {
         .padding(.top, 16)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
-        .background(AppTheme.pageBackground)
+        .background(Color.clear)
     }
 
     @ViewBuilder
