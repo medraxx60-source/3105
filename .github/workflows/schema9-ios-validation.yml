@@ -1,17 +1,47 @@
 name: FireSiX schema 9 iOS validation
 
 on:
+  pull_request:
+    types: [synchronize]
+    paths:
+      - ".github/workflows/schema9-ios-validation.yml"
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: read
 
-concurrency:
-  group: firesix-schema9-ios-validation
-  cancel-in-progress: true
-
 jobs:
+  cancel-stale-queued-runs:
+    if: github.event_name == 'pull_request'
+    name: Cancel stale validation queue
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cancel older queued macOS runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          run_ids="$(gh run list \
+            --workflow "FireSiX schema 9 iOS validation" \
+            --branch "$HEAD_BRANCH" \
+            --limit 100 \
+            --json databaseId,status \
+            --jq '.[] | select(.status == "queued") | .databaseId')"
+          if [ -z "$run_ids" ]; then
+            echo "No stale queued validation runs remain."
+            exit 0
+          fi
+          while IFS= read -r run_id; do
+            [ -n "$run_id" ] || continue
+            gh run cancel "$run_id" --repo "$GH_REPO"
+          done <<< "$run_ids"
+
   build-ios-simulator:
+    if: github.event_name == 'workflow_dispatch'
     name: Compile iOS app (simulator, unsigned)
     runs-on: macos-15
     timeout-minutes: 45
