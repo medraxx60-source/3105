@@ -427,19 +427,26 @@ enum PatchProjectLibrary {
             workspaceURL: workspace,
             fileManager: fileManager
         )
-        let original = try readPackage(at: item.packageURL)
-        let updated = try PatchPackageCodec.update(
-            original,
-            project: project,
-            contentKey: contentKey,
-            schemaVersion: PatchPackageCodec.latestSchemaVersion
-        )
-        _ = try save(
-            data: updated,
-            projectName: project.name,
-            existingURL: item.packageURL,
-            fileManager: fileManager
-        )
+        // The current writer intentionally remains schema 1–3. For schema 9,
+        // use the synchronized workspace snapshot for this apply without
+        // rewriting or downgrading the encrypted source package.
+        if item.summary.schemaVersion <= PatchPackageCodec.latestSchemaVersion {
+            let original = try readPackage(at: item.packageURL)
+            let updated = try PatchPackageCodec.update(
+                original,
+                project: project,
+                contentKey: contentKey,
+                schemaVersion: PatchPackageCodec.latestSchemaVersion
+            )
+            _ = try save(
+                data: updated,
+                projectName: project.name,
+                existingURL: item.packageURL,
+                fileManager: fileManager
+            )
+        } else {
+            log("patch: schema 9 workspace synchronized for apply; package writer remains disabled")
+        }
         return project
     }
 
