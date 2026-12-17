@@ -812,14 +812,16 @@ enum PatchOperationProcessor {
                         throw PatchPackageError.applyFailed
                     }
                 }
-                let value = try resolve(value: rawValue, settings: settings, jsonMode: jsonMode)
-                if let string = value as? String, string == "%3105_Remove%" {
-                    result.removeValue(forKey: matchedKey)
-                } else if let patchDictionary = value as? [String: Any] {
+                if let patchDictionary = rawValue as? [String: Any] {
                     let currentValue = result[matchedKey] as? [String: Any] ?? [:]
                     result[matchedKey] = try merge(current: currentValue, patch: patchDictionary, settings: settings, jsonMode: jsonMode)
                 } else {
-                    result[matchedKey] = value
+                    let value = try resolve(value: rawValue, settings: settings, jsonMode: jsonMode)
+                    if let string = value as? String, string == "%3105_Remove%" {
+                        result.removeValue(forKey: matchedKey)
+                    } else {
+                        result[matchedKey] = value
+                    }
                 }
                 continue
             }
@@ -832,11 +834,13 @@ enum PatchOperationProcessor {
                 result.removeValue(forKey: key)
                 continue
             }
-            let value = try resolve(value: rawValue, settings: settings, jsonMode: jsonMode)
-            if let patchDictionary = value as? [String: Any] {
+            if let patchDictionary = rawValue as? [String: Any] {
                 let currentValue = result[key] as? [String: Any] ?? [:]
                 result[key] = try merge(current: currentValue, patch: patchDictionary, settings: settings, jsonMode: jsonMode)
-            } else if let currentValue = result[key] {
+                continue
+            }
+            let value = try resolve(value: rawValue, settings: settings, jsonMode: jsonMode)
+            if let currentValue = result[key] {
                 result[key] = try merge(current: currentValue, patch: value, settings: settings, jsonMode: jsonMode)
             } else {
                 result[key] = value
