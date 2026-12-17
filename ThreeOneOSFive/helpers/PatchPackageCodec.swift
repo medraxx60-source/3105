@@ -6,6 +6,7 @@ import Security
 enum PatchPackageCodec {
     private static let magic = Data("3105PATCH\0".utf8)
     static let latestSchemaVersion = 3
+    static let maximumReadableSchemaVersion = 9
     private static let minimumSchemaVersion = 1
 
     private struct Envelope: Codable {
@@ -355,10 +356,10 @@ enum PatchPackageCodec {
             else {
                 throw PatchPackageError.invalidProject
             }
-            if !bundles.isEmpty, !bundles.contains(bundleID) {
+            if !bundles.isEmpty, !bundles.contains(bundleID), rule.containerKind != .appGroup {
                 throw PatchPackageError.invalidProject
             }
-            let targetKey = bundleID + "\0" + relativePath
+            let targetKey = rule.containerKind.rawValue + "\0" + bundleID + "\0" + relativePath
             guard targets.insert(targetKey).inserted,
                   !directoryTargets.contains(targetKey) else {
                 throw PatchPackageError.duplicateTarget
@@ -379,7 +380,7 @@ enum PatchPackageCodec {
         } catch {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
-        guard (minimumSchemaVersion...latestSchemaVersion).contains(envelope.schemaVersion) else {
+        guard (minimumSchemaVersion...maximumReadableSchemaVersion).contains(envelope.schemaVersion) else {
             throw PatchPackageError.unsupportedVersion
         }
         guard envelope.keyFingerprint.count == 32,
@@ -389,7 +390,7 @@ enum PatchPackageCodec {
         }
         if envelope.isPasswordProtected {
             guard envelope.publicContentKey == nil,
-                  (minimumSchemaVersion...latestSchemaVersion).contains(
+                  (minimumSchemaVersion...maximumReadableSchemaVersion).contains(
                     envelope.keyAADVersion ?? envelope.schemaVersion
                   ),
                   envelope.kdfSalt?.count == 16,
