@@ -333,6 +333,14 @@ enum PatchPackageCodec {
                 throw PatchPackageError.invalidProject
             }
         }
+        var appGroups = Set<String>()
+        for groupID in project.appGroups {
+            let canonical = try PatchPathValidator.canonicalBundleIdentifier(groupID)
+            guard canonical == groupID, groupID.hasPrefix("group."),
+                  appGroups.insert(groupID).inserted else {
+                throw PatchPackageError.invalidProject
+            }
+        }
         var targets = Set<String>()
         var ruleIDs = Set<UUID>()
         var directoryIDs = Set<UUID>()
@@ -345,6 +353,7 @@ enum PatchPackageCodec {
                   directoryIDs.insert(directory.id).inserted else {
                 throw PatchPackageError.invalidProject
             }
+            if directory.containerKind == .appGroup && !bundleID.hasPrefix("group.") { throw PatchPackageError.invalidProject }
             if !bundles.isEmpty, !bundles.contains(bundleID), directory.containerKind != .appGroup {
                 throw PatchPackageError.invalidProject
             }
@@ -366,6 +375,7 @@ enum PatchPackageCodec {
             else {
                 throw PatchPackageError.invalidProject
             }
+            if rule.containerKind == .appGroup && !bundleID.hasPrefix("group.") { throw PatchPackageError.invalidProject }
             if !bundles.isEmpty, !bundles.contains(bundleID), rule.containerKind != .appGroup {
                 throw PatchPackageError.invalidProject
             }
