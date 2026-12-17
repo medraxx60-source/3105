@@ -105,6 +105,46 @@ final class Schema9DirectiveTests: XCTestCase {
     }
 }
 
+final class Schema9ProjectDecodeTests: XCTestCase {
+    private func decodeProject(settings: String) throws -> PatchProject {
+        let json = """
+        {
+          "id": "D505A5DD-80E8-4FF5-A178-A8692F14FE0F",
+          "name": "Schema 9 decoder",
+          "createdAt": "2026-12-17T00:00:00Z",
+          "updatedAt": "2026-12-17T00:00:00Z",
+          "bundleIdentifiers": [],
+          "appGroupIdentifiers": ["group.example.shared"],
+          "directories": [{
+            "id": "11111111-2222-3333-4444-555555555555",
+            "bundleID": "group.example.shared",
+            "relativePath": "Library/Preferences"
+          }],
+          "rules": [],
+          "settings": \(settings)
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(PatchProject.self, from: Data(json.utf8))
+    }
+
+    func testSchema9EmptySettingsCatalogAndAppGroupInferenceDecode() throws {
+        let project = try decodeProject(settings: "[]")
+        XCTAssertEqual(project.appGroups, ["group.example.shared"])
+        XCTAssertEqual(project.directories.first?.containerKind, .appGroup)
+        XCTAssertNil(project.settings)
+    }
+
+    func testSchema9NonEmptyUnmappedSettingsCatalogIsRejected() throws {
+        XCTAssertThrowsError(try decodeProject(settings: #"[{"id":"legacy-setting"}]"#)) { error in
+            guard case PatchPackageError.unsupportedVersion = error else {
+                return XCTFail("Expected unsupportedVersion, got: \\(error)")
+            }
+        }
+    }
+}
+
 final class PatchTransactionSafetyTests: XCTestCase {
     private func temporaryRoots() throws -> (base: URL, app: URL, groups: URL, backups: URL) {
         let base = FileManager.default.temporaryDirectory
