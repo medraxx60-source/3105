@@ -171,7 +171,8 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
     if (targets.has(target) || directoryTargets.has(target)) throw new Error("duplicate_rule_target");
     ruleIDs.add(rule.id.toUpperCase());
     targets.add(target);
-    const digest = digests[rule.id.toUpperCase()] ?? digests[rule.id] ??\n      Object.entries(digests).find(([key]) => key.toLowerCase() === rule.id.toLowerCase())?.[1];
+    const digest = digests[rule.id.toUpperCase()] ?? digests[rule.id] ??
+      Object.entries(digests).find(([key]) => key.toLowerCase() === rule.id.toLowerCase())?.[1];
     if (!(digest instanceof Uint8Array) || !equalBytes(await sha256(replacementData), digest)) {
       throw new Error("replacement_digest_mismatch");
     }
