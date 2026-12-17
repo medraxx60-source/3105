@@ -249,15 +249,36 @@ struct PatchDirectory: Codable, Identifiable, Hashable {
     var id: UUID
     var bundleID: String
     var relativePath: String
+    var containerKind: PatchContainerKind
 
     init(
         id: UUID = UUID(),
         bundleID: String,
-        relativePath: String
+        relativePath: String,
+        containerKind: PatchContainerKind = .app
     ) {
         self.id = id
         self.bundleID = bundleID
         self.relativePath = relativePath
+        self.containerKind = containerKind
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, bundleID, relativePath, containerKind }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        bundleID = try values.decode(String.self, forKey: .bundleID)
+        relativePath = try values.decode(String.self, forKey: .relativePath)
+        containerKind = try values.decodeIfPresent(PatchContainerKind.self, forKey: .containerKind) ?? .app
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(bundleID, forKey: .bundleID)
+        try values.encode(relativePath, forKey: .relativePath)
+        if containerKind != .app { try values.encode(containerKind, forKey: .containerKind) }
     }
 }
 
