@@ -328,6 +328,68 @@ Deno.serve(async (request: Request) => {
     const mode = form.get("mode");
     const rawDisplayName = form.get("display_name");
     const displayName = typeof rawDisplayName === "string" ? rawDisplayName.trim() : "";
+
+    // Re-read an already staged object through the private service-role path.
+    // The caller must still be an authenticated admin; the password is never persisted.
+    if (mode === "inspect-staged") {
+      stage = "staging_read";
+      const rawPackageID = form.get("package_id");
+      const requestedPackageID = typeof rawPackageID === "string" ? decodeUUID(rawPackageID) : null;
+      if (!requestedPackageID) return reply(400, { error: "invalid_package_id" });
+      if (passwordValue !== null && typeof passwordValue !== "string") {
+        return reply(400, { error: "invalid_password" });
+      }
+      const stagingPath = requestedPackageID + "/" + user.id + ".3105";
+      let stored = await fetch(url + "/storage/v1/object/firesix-patch-staging/" + stagingPath, {
+        headers: { apikey: service, authorization: "Bearer " + service },
+      });
+      let actualPath = stagingPath;
+      if (!stored.ok) {
+        const alternatePath = requestedPackageID + "/" + user.id + ".3106";
+        stored = await fetch(url + "/storage/v1/object/firesix-patch-staging/" + alternatePath, {
+          headers: { apikey: service, authorization: "Bearer " + service },
+        });
+        actualPath = alternatePath;
+      }
+      if (!stored.ok) return reply(404, { error: "staged_package_not_found" });
+      const stagedBytes = new Uint8Array(await stored.arrayBuffer());
+      if (stagedBytes.length < 40 || stagedBytes.length > 25 * 1024 * 1024) {
+        return reply(400, { error: "invalid_package_size" });
+      }
+      let stagedEnvelope: ReturnType<typeof decodePatchEnvelope>;
+      try {
+        stagedEnvelope = decodePatchEnvelope(stagedBytes);
+      } catch {
+        return reply(400, { error: "invalid_package_format" });
+      }
+      if (decodeUUID(stagedEnvelope.packageID) !== requestedPackageID) {
+        return reply(409, { error: "staged_package_identity_mismatch" });
+      }
+      try {
+        const unlocked = await unlockContentKey(stagedEnvelope, password);
+        return reply(200, {
+          inspected: true,
+          package_id: requestedPackageID,
+          staging_path: actualPath,
+          file_size: stagedBytes.byteLength,
+          schema_version: stagedEnvelope.schemaVersion,
+          password_protected: stagedEnvelope.isPasswordProtected,
+          key_fingerprint_verified: true,
+          payload_integrity: "verified",
+          content_sha256: toHex(await sha256(stagedBytes)),
+          ...unlocked.report,
+        });
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : "invalid_package";
+        const safeReasons = new Set(["password_required", "password_too_long", "key_fingerprint_mismatch",
+          "invalid_package_id", "invalid_project_payload", "invalid_project_author",
+          "invalid_project_contents", "invalid_bundle_identifier", "invalid_project_directory",
+          "directory_bundle_mismatch", "duplicate_directory_target", "invalid_project_rule",
+          "rule_bundle_mismatch", "duplicate_rule_target", "replacement_digest_mismatch",
+          "unsupported_system_app_group"]);
+        return reply(400, { error: safeReasons.has(reason) ? reason : "package_password_or_integrity_invalid" });
+      }
+    }
     if (rawDisplayName !== null && typeof rawDisplayName !== "string") {
       return reply(400, { error: "invalid_display_name" });
     }
