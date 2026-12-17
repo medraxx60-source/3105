@@ -7,6 +7,9 @@ on:
     paths:
       - "ThreeOneOSFive/helpers/PatchProjectModels.swift"
       - "ThreeOneOSFive/helpers/PatchTransaction.swift"
+      - "ThreeOneOSFive/helpers/PatchPackageCodec.swift"
+      - "ThreeOneOSFive/helpers/PatchWorkspaceService.swift"
+      - "ThreeOneOSFive/helpers/DevicePatchService.swift"
       - "Package.swift"
       - "Tests/FireSiXCoreTests/**"
       - ".github/workflows/firesix-core-tests.yml"
@@ -14,6 +17,9 @@ on:
     paths:
       - "ThreeOneOSFive/helpers/PatchProjectModels.swift"
       - "ThreeOneOSFive/helpers/PatchTransaction.swift"
+      - "ThreeOneOSFive/helpers/PatchPackageCodec.swift"
+      - "ThreeOneOSFive/helpers/PatchWorkspaceService.swift"
+      - "ThreeOneOSFive/helpers/DevicePatchService.swift"
       - "Package.swift"
       - "Tests/FireSiXCoreTests/**"
       - ".github/workflows/firesix-core-tests.yml"
