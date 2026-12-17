@@ -403,6 +403,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
     var updatedAt: Date
     var bundleIdentifiers: [String]
     var appGroups: [String]
+    var systemAppGroupIdentifiers: [String]
     var directories: [PatchDirectory]
     var rules: [PatchRule]
     var settings: PatchSettings?
@@ -416,6 +417,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         updatedAt: Date = Date(),
         bundleIdentifiers: [String] = [],
         appGroups: [String] = [],
+        systemAppGroupIdentifiers: [String] = [],
         directories: [PatchDirectory] = [],
         rules: [PatchRule],
         settings: PatchSettings? = nil
@@ -428,6 +430,7 @@ struct PatchProject: Codable, Identifiable, Hashable {
         self.updatedAt = updatedAt
         self.bundleIdentifiers = bundleIdentifiers
         self.appGroups = appGroups
+        self.systemAppGroupIdentifiers = systemAppGroupIdentifiers
         self.directories = directories
         self.rules = rules
         self.settings = settings
@@ -470,12 +473,12 @@ struct PatchProject: Codable, Identifiable, Hashable {
         let declaredAppGroups = try container.decodeIfPresent([String].self, forKey: .appGroups)
             ?? container.decodeIfPresent([String].self, forKey: .appGroupIdentifiers)
             ?? []
-        let declaredSystemAppGroups = try container.decodeIfPresent(
-            [String].self, forKey: .systemAppGroupIdentifiers
-        ) ?? []
-        appGroups = (declaredAppGroups + declaredSystemAppGroups).reduce(into: [String]()) { result, groupID in
+        appGroups = declaredAppGroups.reduce(into: [String]()) { result, groupID in
             if !result.contains(groupID) { result.append(groupID) }
         }
+        systemAppGroupIdentifiers = try container.decodeIfPresent(
+            [String].self, forKey: .systemAppGroupIdentifiers
+        ) ?? []
         let decodedDirectories = try container.decodeIfPresent(
             [PatchDirectory].self,
             forKey: .directories
@@ -524,6 +527,9 @@ struct PatchProject: Codable, Identifiable, Hashable {
         try container.encode(updatedAt, forKey: .updatedAt)
         try container.encode(bundleIdentifiers, forKey: .bundleIdentifiers)
         if !appGroups.isEmpty { try container.encode(appGroups, forKey: .appGroups) }
+        if !systemAppGroupIdentifiers.isEmpty {
+            try container.encode(systemAppGroupIdentifiers, forKey: .systemAppGroupIdentifiers)
+        }
         try container.encode(directories, forKey: .directories)
         try container.encode(rules, forKey: .rules)
         try container.encodeIfPresent(settings, forKey: .settings)
