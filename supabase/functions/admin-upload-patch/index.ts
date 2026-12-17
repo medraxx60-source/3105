@@ -339,18 +339,42 @@ Deno.serve(async (request: Request) => {
       if (passwordValue !== null && typeof passwordValue !== "string") {
         return reply(400, { error: "invalid_password" });
       }
-      const stagingPath = requestedPackageID + "/" + user.id + ".3105";
-      let stored = await fetch(url + "/storage/v1/object/firesix-patch-staging/" + stagingPath, {
+      // Staging objects are namespaced by the uploading admin. Resolve by
+      // package ID instead of assuming the inspecting admin uploaded the file.
+      const listing = await fetch(url + "/storage/v1/object/list/firesix-patch-staging", {
+        method: "POST",
+        headers: {
+          apikey: service,
+          authorization: "Bearer " + service,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          prefix: requestedPackageID + "/",
+          limit: 100,
+          offset: 0,
+          sortBy: { column: "name", order: "asc" },
+        }),
+      });
+      if (!listing.ok) return reply(503, { error: "staging_lookup_failed" });
+      const listedObjects = await listing.json().catch(() => null);
+      if (!Array.isArray(listedObjects) || listedObjects.length >= 100) {
+        return reply(409, { error: "staged_package_lookup_ambiguous" });
+      }
+      const stagedNames = listedObjects
+        .filter((entry: unknown) => isRecord(entry) &&
+          typeof entry.name === "string" &&
+          /\\.(?:3105|3106)$/i.test(entry.name))
+        .map((entry: Record<string, unknown>) => entry.name as string);
+      if (stagedNames.length === 0) {
+        return reply(404, { error: "staged_package_not_found" });
+      }
+      if (stagedNames.length !== 1) {
+        return reply(409, { error: "staged_package_lookup_ambiguous" });
+      }
+      const actualPath = requestedPackageID + "/" + stagedNames[0];
+      const stored = await fetch(url + "/storage/v1/object/firesix-patch-staging/" + actualPath, {
         headers: { apikey: service, authorization: "Bearer " + service },
       });
-      let actualPath = stagingPath;
-      if (!stored.ok) {
-        const alternatePath = requestedPackageID + "/" + user.id + ".3106";
-        stored = await fetch(url + "/storage/v1/object/firesix-patch-staging/" + alternatePath, {
-          headers: { apikey: service, authorization: "Bearer " + service },
-        });
-        actualPath = alternatePath;
-      }
       if (!stored.ok) return reply(404, { error: "staged_package_not_found" });
       const stagedBytes = new Uint8Array(await stored.arrayBuffer());
       if (stagedBytes.length < 40 || stagedBytes.length > 25 * 1024 * 1024) {
