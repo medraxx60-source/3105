@@ -33,4 +33,4 @@ jobs:
       - name: Show Swift version
         run: swift --version
       - name: Run isolated core tests
-        run: swift test --parallel
+        run: swift test --parallel --verbose
