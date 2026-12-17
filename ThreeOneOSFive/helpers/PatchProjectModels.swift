@@ -750,21 +750,32 @@ enum PatchOperationProcessor {
             }
             let resolved = try field.resolvedDefault()
             let replacement: String
-            if let value = resolved as? String {
+            switch field.type {
+            case "string":
+                guard let value = resolved as? String else { throw PatchPackageError.applyFailed }
                 replacement = value
-            } else if let value = resolved as? Data {
+            case "boolean":
+                guard case .bool(let value)? = field.defaultValue else { throw PatchPackageError.applyFailed }
+                replacement = value ? "true" : "false"
+            case "integer":
+                guard case .integer(let value)? = field.defaultValue else { throw PatchPackageError.applyFailed }
+                replacement = String(value)
+            case "double":
+                guard case .double(let value)? = field.defaultValue else { throw PatchPackageError.applyFailed }
+                replacement = String(value)
+            case "date":
+                guard let value = resolved as? Date else { throw PatchPackageError.applyFailed }
+                replacement = ISO8601DateFormatter().string(from: value)
+            case "data":
+                guard let value = resolved as? Data else { throw PatchPackageError.applyFailed }
                 if field.encoding == "utf8" {
                     guard let text = String(data: value, encoding: .utf8) else { throw PatchPackageError.applyFailed }
                     replacement = text
                 } else {
                     replacement = value.base64EncodedString()
                 }
-            } else if let value = resolved as? Date {
-                replacement = ISO8601DateFormatter().string(from: value)
-            } else if let value = resolved as? NSNumber {
-                replacement = value.stringValue
-            } else {
-                replacement = String(describing: resolved)
+            default:
+                throw PatchPackageError.applyFailed
             }
             output.replaceSubrange(fullRange, with: replacement)
         }
