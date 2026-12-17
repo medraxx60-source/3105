@@ -624,6 +624,8 @@ enum PatchOperationProcessor {
             guard let currentData else { throw PatchPackageError.applyFailed }
             let current = try JSONSerialization.jsonObject(with: currentData, options: [.fragmentsAllowed])
             let patch = try JSONSerialization.jsonObject(with: replacementData, options: [.fragmentsAllowed])
+            guard current is [String: Any], patch is [String: Any] else { throw PatchPackageError.applyFailed }
+            try settings?.validate()
             let merged = try merge(current: current, patch: patch, settings: settings, jsonMode: true)
             return try JSONSerialization.data(
                 withJSONObject: merged,
@@ -670,10 +672,10 @@ enum PatchOperationProcessor {
                 result.removeValue(forKey: key)
                 continue
             }
-            let value = try resolve(value: rawValue, settings: settings)
+            let value = try resolve(value: rawValue, settings: settings, jsonMode: jsonMode)
             if let patchDictionary = value as? [String: Any] {
                 let currentValue = result[key] as? [String: Any] ?? [:]
-                result[key] = try merge(current: currentValue, patch: patchDictionary, settings: settings)
+                result[key] = try merge(current: currentValue, patch: patchDictionary, settings: settings, jsonMode: jsonMode)
             } else if let currentValue = result[key] {
                 result[key] = try merge(current: currentValue, patch: value, settings: settings, jsonMode: jsonMode)
             } else {
