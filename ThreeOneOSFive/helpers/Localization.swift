@@ -3,10 +3,10 @@ import SwiftUI
 enum AppLanguage: String, CaseIterable, Identifiable {
     static let storageKey = "appLanguage"
 
+    case portugueseBrazil = "pt-BR"
     case english = "en"
     case vietnamese = "vi"
     case simplifiedChinese = "zh-Hans"
-    case portugueseBrazil = "pt-BR"
 
     var id: String { rawValue }
     var locale: Locale { Locale(identifier: rawValue) }
