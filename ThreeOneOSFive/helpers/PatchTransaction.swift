@@ -19,7 +19,10 @@ struct PatchTargetChange: Equatable {
     let kind: PatchTargetChangeKind
 
     var displayPath: String {
-        bundleID + "/" + relativePath
+        let displayBundleID = bundleID.hasPrefix("appGroup:")
+            ? String(bundleID.dropFirst("appGroup:".count)) + " (App Group)"
+            : bundleID
+        return displayBundleID + "/" + relativePath
     }
 }
 
