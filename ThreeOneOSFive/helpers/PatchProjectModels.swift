@@ -473,7 +473,9 @@ struct PatchProject: Codable, Identifiable, Hashable {
         let declaredSystemAppGroups = try container.decodeIfPresent(
             [String].self, forKey: .systemAppGroupIdentifiers
         ) ?? []
-        appGroups = Array(NSOrderedSet(array: declaredAppGroups + declaredSystemAppGroups)) as? [String] ?? []
+        appGroups = (declaredAppGroups + declaredSystemAppGroups).reduce(into: [String]()) { result, groupID in
+            if !result.contains(groupID) { result.append(groupID) }
+        }
         let decodedDirectories = try container.decodeIfPresent(
             [PatchDirectory].self,
             forKey: .directories
