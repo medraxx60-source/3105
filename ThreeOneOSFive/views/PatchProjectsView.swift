@@ -1158,7 +1158,8 @@ private struct PatchProjectDetailView: View {
                     }
                 }
 
-                if let settings = project.settings, !settings.fields.isEmpty {
+                if (!project.isPrivate || item.canInspectContents),
+                   let settings = project.settings, !settings.fields.isEmpty {
                     PatchSettingsEditor(project: project)
                 }
 
