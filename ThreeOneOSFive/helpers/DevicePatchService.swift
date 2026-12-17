@@ -97,21 +97,24 @@ enum DevicePatchService {
         var roots: [String: URL] = [:]
 
         for identifier in bundleIDs {
-            let path: String?
+            let resolvedPath: String
             if identifier.hasPrefix("appGroup:") {
                 let groupIdentifier = String(identifier.dropFirst("appGroup:".count))
-                path = ContainerStore.resolveAppGroupContainerPath(groupIdentifier: groupIdentifier)
-                guard let path, ContainerStore.isAppGroupContainerPath(path) else {
+                guard let path = ContainerStore.resolveAppGroupContainerPath(
+                    groupIdentifier: groupIdentifier
+                ), ContainerStore.isAppGroupContainerPath(path) else {
                     throw PatchPackageError.targetAppUnavailable(groupIdentifier)
                 }
+                resolvedPath = path
             } else {
-                path = ContainerStore.resolveAppContainerPath(bundleID: identifier)
-                guard let path, ContainerStore.isApplicationContainerPath(path) else {
+                guard let path = ContainerStore.resolveAppContainerPath(bundleID: identifier),
+                      ContainerStore.isApplicationContainerPath(path) else {
                     throw PatchPackageError.targetAppUnavailable(identifier)
                 }
+                resolvedPath = path
             }
             roots[identifier] = PatchPathValidator.canonicalFileURL(
-                URL(fileURLWithPath: path, isDirectory: true)
+                URL(fileURLWithPath: resolvedPath, isDirectory: true)
             )
         }
         return try operation(roots)
