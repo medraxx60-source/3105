@@ -1448,7 +1448,7 @@ private struct PatchProjectDetailView: View {
 
     private func prepareRestore() {
         guard !isWorking, let receipt else { return }
-        let patchDisplayName = item.map(store.displayName(for:)) ?? "Patch"
+        let patchDisplayName = item.map { store.displayName(for: $0) } ?? "Patch"
         workingMessage = "Verificando arquivos para restauração..."
         isWorking = true
         Task.detached(priority: .userInitiated) {
