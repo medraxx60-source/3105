@@ -195,6 +195,7 @@ struct PatchSettings: Codable, Hashable {
                 throw PatchPackageError.invalidProject
             }
             if field.defaultValue != nil { _ = try field.resolvedDefault() }
+            if values[field.id] != nil { _ = try field.resolvedValue(values[field.id]) }
         }
         guard values.keys.allSatisfy({ ids.contains($0) }),
               removedFields.allSatisfy({ fieldsByID[$0]?.canRemove == true }) else {
@@ -716,6 +717,10 @@ enum PatchOperationProcessor {
                 guard matches.count == 1, let matchedKey = matches.first else {
                     throw PatchPackageError.applyFailed
                 }
+                if let identifier = wholePlaceholderIdentifier(rawValue), settings?.shouldRemove(identifier) == true {
+                    result.removeValue(forKey: matchedKey)
+                    continue
+                }
                 let value = try resolve(value: rawValue, settings: settings, jsonMode: jsonMode)
                 if let string = value as? String, string == "%3105_Remove%" {
                     result.removeValue(forKey: matchedKey)
@@ -732,6 +737,10 @@ enum PatchOperationProcessor {
                 result.removeValue(forKey: key)
                 continue
             }
+            if let identifier = wholePlaceholderIdentifier(rawValue), settings?.shouldRemove(identifier) == true {
+                result.removeValue(forKey: key)
+                continue
+            }
             let value = try resolve(value: rawValue, settings: settings, jsonMode: jsonMode)
             if let patchDictionary = value as? [String: Any] {
                 let currentValue = result[key] as? [String: Any] ?? [:]
@@ -743,6 +752,15 @@ enum PatchOperationProcessor {
             }
         }
         return result
+    }
+
+    private static func wholePlaceholderIdentifier(_ value: Any) -> String? {
+        guard let string = value as? String,
+              string.hasPrefix("{{"), string.hasSuffix("}}"),
+              string.count > 4,
+              !string.dropFirst(2).dropLast(2).contains("{{"),
+              !string.dropFirst(2).dropLast(2).contains("}}") else { return nil }
+        return String(string.dropFirst(2).dropLast(2))
     }
 
     private static func resolve(value: Any, settings: PatchSettings?, jsonMode: Bool) throws -> Any {
@@ -800,14 +818,17 @@ enum PatchOperationProcessor {
                 guard let value = resolved as? String else { throw PatchPackageError.applyFailed }
                 replacement = value
             case "boolean":
-                guard case .bool(let value)? = field.defaultValue else { throw PatchPackageError.applyFailed }
-                replacement = value ? "true" : "false"
+                guard let value = settings.values[field.id] ?? field.defaultValue,
+                      case .bool(let selected) = value else { throw PatchPackageError.applyFailed }
+                replacement = selected ? "true" : "false"
             case "integer":
-                guard case .integer(let value)? = field.defaultValue else { throw PatchPackageError.applyFailed }
-                replacement = String(value)
+                guard let value = settings.values[field.id] ?? field.defaultValue,
+                      case .integer(let selected) = value else { throw PatchPackageError.applyFailed }
+                replacement = String(selected)
             case "double":
-                guard case .double(let value)? = field.defaultValue else { throw PatchPackageError.applyFailed }
-                replacement = String(value)
+                guard let value = settings.values[field.id] ?? field.defaultValue,
+                      case .double(let selected) = value else { throw PatchPackageError.applyFailed }
+                replacement = String(selected)
             case "date":
                 guard let value = resolved as? Date else { throw PatchPackageError.applyFailed }
                 replacement = ISO8601DateFormatter().string(from: value)
