@@ -9,6 +9,10 @@ on:
       - ".github/workflows/schema9-backend-validation.yml"
   workflow_dispatch:
 
+concurrency:
+  group: schema9-backend-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
