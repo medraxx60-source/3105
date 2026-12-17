@@ -48,7 +48,6 @@ jobs:
             -target 3105 \
             -configuration Debug \
             -sdk iphonesimulator \
-            -derivedDataPath "$RUNNER_TEMP/FireSiXDerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             build 2>&1 | tee "$RUNNER_TEMP/firesix-schema9-build.log"
