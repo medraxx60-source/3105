@@ -143,6 +143,21 @@ final class Schema9ProjectDecodeTests: XCTestCase {
             }
         }
     }
+
+    func testStrictTargetListIncludesDeclaredContainersWithoutRules() throws {
+        let project = try decodeProject(settings: "[]")
+        let complete = PatchProject(
+            name: project.name,
+            bundleIdentifiers: ["com.example.game"],
+            appGroups: project.appGroups,
+            directories: project.directories,
+            rules: []
+        )
+        XCTAssertEqual(
+            complete.allContainerTokens,
+            ["com.example.game", "appGroup:group.example.shared"]
+        )
+    }
 }
 
 final class PatchTransactionSafetyTests: XCTestCase {
