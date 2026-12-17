@@ -353,7 +353,10 @@ enum PatchPackageCodec {
                   directoryIDs.insert(directory.id).inserted else {
                 throw PatchPackageError.invalidProject
             }
-            if directory.containerKind == .appGroup && !bundleID.hasPrefix("group.") { throw PatchPackageError.invalidProject }
+            if directory.containerKind == .appGroup &&
+                (!bundleID.hasPrefix("group.") || (!appGroups.isEmpty && !appGroups.contains(bundleID))) {
+                throw PatchPackageError.invalidProject
+            }
             if !bundles.isEmpty, !bundles.contains(bundleID), directory.containerKind != .appGroup {
                 throw PatchPackageError.invalidProject
             }
@@ -375,7 +378,10 @@ enum PatchPackageCodec {
             else {
                 throw PatchPackageError.invalidProject
             }
-            if rule.containerKind == .appGroup && !bundleID.hasPrefix("group.") { throw PatchPackageError.invalidProject }
+            if rule.containerKind == .appGroup &&
+                (!bundleID.hasPrefix("group.") || (!appGroups.isEmpty && !appGroups.contains(bundleID))) {
+                throw PatchPackageError.invalidProject
+            }
             if !bundles.isEmpty, !bundles.contains(bundleID), rule.containerKind != .appGroup {
                 throw PatchPackageError.invalidProject
             }
