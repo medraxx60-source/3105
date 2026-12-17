@@ -1159,7 +1159,7 @@ private struct PatchProjectDetailView: View {
                 }
 
                 if let settings = project.settings, !settings.fields.isEmpty {
-                    PatchSettingsEditor(projectID: project.id, fields: settings.fields)
+                    PatchSettingsEditor(project: project)
                 }
 
                 Section(language.text("patch.password")) {
@@ -1662,16 +1662,17 @@ private struct PatchToggleToastView: View {
 
 
 private struct PatchSettingsEditor: View {
-    let projectID: UUID
-    let fields: [PatchSettingField]
+    let project: PatchProject
+    private var projectID: UUID { project.id }
+    private var fields: [PatchSettingField] { project.settings?.fields ?? [] }
 
     @State private var values: [String: PatchSettingValue]
     @State private var removedFields: Set<String>
+    @State private var didPrefill = false
 
-    init(projectID: UUID, fields: [PatchSettingField]) {
-        self.projectID = projectID
-        self.fields = fields
-        let state = PatchSettingsStore.load(for: projectID)
+    init(project: PatchProject) {
+        self.project = project
+        let state = PatchSettingsStore.load(for: project.id)
         _values = State(initialValue: state.values)
         _removedFields = State(initialValue: Set(state.removedFields))
     }
@@ -1713,6 +1714,25 @@ private struct PatchSettingsEditor: View {
             Text("Personalizações do patch")
         } footer: {
             Text("Os valores e as opções de exclusão ficam salvos somente neste dispositivo e neste patch.")
+        }
+        .onAppear(perform: prefillFromCurrentFiles)
+    }
+
+    private func prefillFromCurrentFiles() {
+        guard !didPrefill else { return }
+        didPrefill = true
+        let projectCopy = project
+        DispatchQueue.global(qos: .utility).async {
+            let prefilled = (try? DevicePatchService.loadSettingsPrefillValues(project: projectCopy)) ?? [:]
+            DispatchQueue.main.async {
+                for (fieldID, value) in prefilled where values[fieldID] == nil {
+                    values[fieldID] = value
+                }
+                PatchSettingsStore.mergePrefill(prefilled, for: projectID)
+                let stored = PatchSettingsStore.load(for: projectID)
+                values = stored.values
+                removedFields = Set(stored.removedFields)
+            }
         }
     }
 
@@ -1772,8 +1792,8 @@ private struct PatchSettingsEditor: View {
         default:
             if let options = field.options, !options.isEmpty {
                 Picker(field.label, selection: optionBinding(for: field)) {
-                    ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                        Text(option.label).tag(option.value)
+                    ForEach(Array(options.enumerated()), id: \.offset) { entry in
+                        Text(entry.element.label).tag(entry.element.value)
                     }
                 }
                 .pickerStyle(.menu)
