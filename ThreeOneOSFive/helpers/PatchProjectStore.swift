@@ -1246,6 +1246,22 @@ enum PatchSettingsStore {
         UserDefaults.standard.set(data, forKey: storageKey(for: projectID))
     }
 
+    static func mergePrefill(
+        _ prefilledValues: [String: PatchSettingValue],
+        for projectID: UUID
+    ) {
+        guard !prefilledValues.isEmpty else { return }
+        var state = load(for: projectID)
+        for (fieldID, value) in prefilledValues where state.values[fieldID] == nil {
+            state.values[fieldID] = value
+        }
+        save(
+            values: state.values,
+            removedFields: Set(state.removedFields),
+            for: projectID
+        )
+    }
+
     static func applying(_ settings: PatchSettings, projectID: UUID) -> PatchSettings {
         var runtime = settings
         let state = load(for: projectID)
