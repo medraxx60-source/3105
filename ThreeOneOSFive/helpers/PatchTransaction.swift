@@ -455,11 +455,29 @@ enum PatchTransaction {
                 }
                 guard let rule = fallbackRules[item.record.ruleID],
                       rule.bundleID == item.record.bundleID,
-                      rule.relativePath == item.record.relativePath,
-                      digest(rule.replacementData) == item.record.replacementDigest else {
+                      rule.relativePath == item.record.relativePath else {
                     throw PatchPackageError.resetFailed
                 }
-                return .data(rule.replacementData)
+                let fallbackData: Data
+                if rule.operation == .replace {
+                    fallbackData = rule.replacementData
+                } else {
+                    guard item.record.originalExisted,
+                          let backupFilename = item.record.backupFilename else {
+                        throw PatchPackageError.resetFailed
+                    }
+                    let originalURL = transactionDirectory.appendingPathComponent(backupFilename)
+                    let originalData = try Data(contentsOf: originalURL, options: [.mappedIfSafe])
+                    fallbackData = try PatchOperationProcessor.makeAppliedData(
+                        operation: rule.operation,
+                        currentData: originalData,
+                        replacementData: rule.replacementData
+                    )
+                }
+                guard digest(fallbackData) == item.record.replacementDigest else {
+                    throw PatchPackageError.resetFailed
+                }
+                return .data(fallbackData)
             }
 
             try withCurrentStateRecovery(
