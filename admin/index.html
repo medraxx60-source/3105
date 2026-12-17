@@ -815,6 +815,8 @@ async function analyzePackage(){
       unexpected_password_or_missing_key:'A senha informada não corresponde à proteção deste pacote.',
       registration_failed:'A análise passou, mas houve falha ao gravar no banco.',
       registration_confirmation_failed:'O servidor não confirmou o registro no banco.',
+      staging_storage_failed:'A análise passou, mas não foi possível guardar o arquivo no armazenamento privado.',
+      staging_link_failed:'O arquivo foi recebido, mas não foi possível gerar o link temporário de acesso.',
       processing_failed:'Falha interna durante o processamento.'
     };
     throw Error(messages[result?.error]||'Falha na análise (HTTP '+response.status+'). Nenhum dado foi cadastrado.');
@@ -828,6 +830,7 @@ async function analyzePackage(){
     ['Proteção',result.password_protected?'Protegido por senha':'Sem senha'],
     ['ID do pacote',result.package_id],
     ['SHA-256 do arquivo',result.content_sha256||'Calculado na publicação'],
+    ['Armazenamento temporário','Supabase Storage privado (link válido por 24 horas)'],
     ['Projeto',result.projectName],
     ['Autor',result.author||'Não informado'],
     ['Privado',result.isPrivate?'Sim':'Não'],
@@ -839,7 +842,23 @@ async function analyzePackage(){
     ['Integridade AES-GCM e SHA-256','Verificada']
   ];
   for(const [label,value] of rows){const p=document.createElement('p');p.textContent=label+': '+String(value);details.append(p);}
-  const ok=document.createElement('p');ok.textContent='Análise concluída. O pacote pode seguir para publicação.';details.append(ok);
+  if(result.staging_download_url){
+    const link=document.createElement('a');
+    link.href=result.staging_download_url;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    link.textContent='Abrir/baixar pacote armazenado no Supabase';
+    link.style.display='inline-block';
+    link.style.margin='10px 0';
+    link.style.color='var(--accent)';
+    details.append(link);
+    const copy=document.createElement('button');
+    copy.type='button';
+    copy.textContent='Copiar link temporário para análise';
+    copy.onclick=async()=>{await navigator.clipboard.writeText(result.staging_download_url);el('upload-status').textContent='Link temporário copiado. Ele expira em 24 horas.';};
+    details.append(copy);
+  }
+  const ok=document.createElement('p');ok.textContent='Análise concluída. O arquivo original foi guardado temporariamente no Supabase privado; ainda não foi publicado no catálogo do aplicativo.';details.append(ok);
   el('package-analysis').hidden=false;
   analyzedPackageSignature=await packageSignature();
   el('publish-package').disabled=false;
