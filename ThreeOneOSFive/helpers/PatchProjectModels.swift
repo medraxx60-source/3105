@@ -25,6 +25,11 @@ enum PatchContainerKind: String, Codable, CaseIterable, Hashable {
             )
         }
     }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
 }
 
 struct PatchRule: Codable, Identifiable, Hashable {
