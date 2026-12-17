@@ -1,17 +1,30 @@
 import Foundation
 
 enum DevicePatchService {
-    static func apply(project: PatchProject) throws -> PatchTransactionReceipt {
-        let bundleIDs = orderedBundleIdentifiers(in: project)
-        return try withResolvedContainers(bundleIDs: bundleIDs, skipUnavailable: true) { roots in
+    static func apply(
+        project: PatchProject,
+        requireAllTargets: Bool = false
+    ) throws -> PatchTransactionReceipt {
+        // Schema 9 packages must be applied as one complete transaction. Older
+        // package versions retain the historical behavior of skipping targets
+        // that are not installed on the device.
+        let bundleIDs = requireAllTargets
+            ? orderedTargetBundleIdentifiers(in: project)
+            : orderedBundleIdentifiers(in: project)
+        return try withResolvedContainers(
+            bundleIDs: bundleIDs,
+            skipUnavailable: !requireAllTargets
+        ) { roots in
             var applicableProject = project
-            applicableProject.bundleIdentifiers = project.bundleIdentifiers.filter { roots[$0] != nil }
-            applicableProject.appGroups = project.appGroups.filter { roots["appGroup:" + $0] != nil }
-            applicableProject.directories = project.directories.filter { directory in
-                roots[containerToken(bundleID: directory.bundleID, kind: directory.containerKind)] != nil
-            }
-            applicableProject.rules = project.rules.filter { rule in
-                roots[containerToken(bundleID: rule.bundleID, kind: rule.containerKind)] != nil
+            if !requireAllTargets {
+                applicableProject.bundleIdentifiers = project.bundleIdentifiers.filter { roots[$0] != nil }
+                applicableProject.appGroups = project.appGroups.filter { roots["appGroup:" + $0] != nil }
+                applicableProject.directories = project.directories.filter { directory in
+                    roots[containerToken(bundleID: directory.bundleID, kind: directory.containerKind)] != nil
+                }
+                applicableProject.rules = project.rules.filter { rule in
+                    roots[containerToken(bundleID: rule.bundleID, kind: rule.containerKind)] != nil
+                }
             }
             guard !applicableProject.rules.isEmpty || !applicableProject.directories.isEmpty else {
                 throw PatchPackageError.targetAppUnavailable(bundleIDs.first ?? "unknown")
@@ -183,6 +196,16 @@ enum DevicePatchService {
     static func hasActiveReceipt(projectID: UUID) throws -> Bool {
         let backupRoot = try PatchProjectLibrary.backupRootURL()
         return try PatchTransaction.hasActiveReceipt(projectID: projectID, backupRoot: backupRoot)
+    }
+
+    private static func orderedTargetBundleIdentifiers(in project: PatchProject) -> [String] {
+        let identifiers = project.directories.map { directory in
+            containerToken(bundleID: directory.bundleID, kind: directory.containerKind)
+        } + project.rules.map { rule in
+            containerToken(bundleID: rule.bundleID, kind: rule.containerKind)
+        }
+        var seen = Set<String>()
+        return identifiers.filter { seen.insert($0).inserted }
     }
 
     private static func orderedBundleIdentifiers(in project: PatchProject) -> [String] {
