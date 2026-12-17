@@ -67,6 +67,7 @@ enum PatchTransaction {
         let rule: PatchRule
         let containerRoot: URL
         let target: URL
+        let appliedData: Data
     }
 
     private struct ResolvedDirectory {
@@ -186,7 +187,20 @@ enum PatchTransaction {
                 allowMissingParents: true,
                 fileManager: fileManager
             )
-            resolvedRules.append(ResolvedRule(rule: rule, containerRoot: root, target: target))
+            let currentData = fileManager.fileExists(atPath: target.path)
+                ? try Data(contentsOf: target, options: [.mappedIfSafe])
+                : nil
+            let appliedData = try PatchOperationProcessor.makeAppliedData(
+                operation: rule.operation,
+                currentData: currentData,
+                replacementData: rule.replacementData
+            )
+            resolvedRules.append(ResolvedRule(
+                rule: rule,
+                containerRoot: root,
+                target: target,
+                appliedData: appliedData
+            ))
         }
 
         let transactionID = UUID()
@@ -221,10 +235,10 @@ enum PatchTransaction {
                     try fileManager.copyItem(at: resolved.target, to: backupURL)
                     originalDigest = try digestFile(backupURL)
                 }
-                let replacementDigest = digest(resolved.rule.replacementData)
+                let replacementDigest = digest(resolved.appliedData)
                 if let appliedFilename {
                     let appliedURL = transactionDirectory.appendingPathComponent(appliedFilename)
-                    try resolved.rule.replacementData.write(to: appliedURL, options: .atomic)
+                    try resolved.appliedData.write(to: appliedURL, options: .atomic)
                     guard try digestFile(appliedURL) == replacementDigest else {
                         throw PatchPackageError.applyFailed
                     }
@@ -273,7 +287,7 @@ enum PatchTransaction {
             for (index, resolved) in resolvedRules.enumerated() {
                 try beforeWrite?(index)
                 try atomicWrite(
-                    resolved.rule.replacementData,
+                    resolved.appliedData,
                     to: resolved.target,
                     preservingExistingAttributes: true,
                     fileManager: fileManager
