@@ -119,11 +119,7 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   const appGroups = Array.isArray(declaredAppGroups) &&
       Array.isArray(declaredAppGroupIdentifiers) &&
       Array.isArray(declaredSystemAppGroupIdentifiers)
-    ? [...new Set([
-      ...declaredAppGroups,
-      ...declaredAppGroupIdentifiers,
-      ...declaredSystemAppGroupIdentifiers,
-    ])]
+    ? [...new Set([...declaredAppGroups, ...declaredAppGroupIdentifiers])]
     : null;
   const directories = project.directories == null ? [] : project.directories;
 
@@ -139,6 +135,11 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
       !Array.isArray(appGroups) ||
       !Array.isArray(directories) || !Array.isArray(project.rules)) {
     throw new Error("invalid_project_payload");
+  }
+  // System App Groups use a distinct container identity and are not routed
+  // through the ordinary App Group resolver until that path is implemented.
+  if (declaredSystemAppGroupIdentifiers.length > 0) {
+    throw new Error("unsupported_system_app_group");
   }
   const bundles = new Set<string>();
   for (const id of bundleIdentifiers) {
@@ -350,7 +351,8 @@ Deno.serve(async (request: Request) => {
         "invalid_package_id", "unexpected_password_or_missing_key", "invalid_project_payload",
         "invalid_project_author", "invalid_project_contents", "invalid_bundle_identifier",
         "invalid_project_directory", "directory_bundle_mismatch", "duplicate_directory_target",
-        "invalid_project_rule", "rule_bundle_mismatch", "duplicate_rule_target", "replacement_digest_mismatch"]);
+        "invalid_project_rule", "rule_bundle_mismatch", "duplicate_rule_target", "replacement_digest_mismatch",
+        "unsupported_system_app_group"]);
       return reply(400, { error: safeReasons.has(reason) ? reason : "package_password_or_integrity_invalid" });
     }
     if (mode === "analyze") {
