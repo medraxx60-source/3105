@@ -106,6 +106,46 @@ final class PatchTransactionSafetyTests: XCTestCase {
         )
     }
 
+    func testWorkspaceKeepsApplicationAndAppGroupSeparate() throws {
+        let roots = try temporaryRoots()
+        defer { try? FileManager.default.removeItem(at: roots.base) }
+        let patchesRoot = roots.base.appendingPathComponent("Patches", isDirectory: true)
+        let project = PatchProject(
+            name: "Workspace containers",
+            bundleIdentifiers: ["com.example.game"],
+            appGroups: ["group.example.shared"],
+            rules: [
+                rule("com.example.game", "prefs/app.txt", "app-data"),
+                rule("group.example.shared", "prefs/group.txt", "group-data", kind: .appGroup)
+            ]
+        )
+        let workspace = try PatchWorkspaceService.createWorkspace(
+            for: project, patchesRoot: patchesRoot
+        )
+        let appFile = workspace
+            .appendingPathComponent("Application/com.example.game/prefs/app.txt")
+        let groupFile = workspace
+            .appendingPathComponent("AppGroup/group.example.shared/prefs/group.txt")
+        XCTAssertEqual(try String(contentsOf: appFile, encoding: .utf8), "app-data")
+        XCTAssertEqual(try String(contentsOf: groupFile, encoding: .utf8), "group-data")
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: workspace.appendingPathComponent("settings.json").path
+        ))
+
+        let snapshot = try PatchWorkspaceService.snapshot(
+            baseProject: project, workspaceURL: workspace
+        )
+        XCTAssertEqual(snapshot.rules.count, 2)
+        XCTAssertEqual(
+            snapshot.rules.first(where: { $0.bundleID == "com.example.game" })?.containerKind,
+            .app
+        )
+        XCTAssertEqual(
+            snapshot.rules.first(where: { $0.bundleID == "group.example.shared" })?.containerKind,
+            .appGroup
+        )
+    }
+
     func testApplyAndRestoreReturnsOriginalFile() throws {
         let roots = try temporaryRoots()
         defer { try? FileManager.default.removeItem(at: roots.base) }
