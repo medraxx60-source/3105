@@ -492,8 +492,12 @@ enum PatchWorkspaceService {
         )
     }
 
-    private static func targetKey(bundleID: String, relativePath: String) -> String {
-        bundleID + "\0" + relativePath
+    private static func targetKey(
+        bundleID: String,
+        kind: PatchContainerKind,
+        relativePath: String
+    ) -> String {
+        kind.rawValue + "\0" + bundleID + "\0" + relativePath
     }
 
     private static func uniqueWorkspaceURL(
