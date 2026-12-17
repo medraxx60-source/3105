@@ -606,6 +606,9 @@ enum PatchPackageLimits {
     static let minimumKDFIterations = 100_000
     static let defaultKDFIterations = 250_000
     static let maximumKDFIterations = 1_000_000
+    static let maximumStructuredDataBytes = 16 * 1_024 * 1_024
+    static let maximumStructuredDepth = 64
+    static let maximumStructuredNodes = 100_000
 }
 
 enum PatchPathValidator {
@@ -716,7 +719,11 @@ enum PatchOperationProcessor {
         case .replace:
             return replacementData
         case .mergePlist:
-            guard let currentData else { throw PatchPackageError.applyFailed }
+            guard let currentData,
+                  currentData.count <= PatchPackageLimits.maximumStructuredDataBytes,
+                  replacementData.count <= PatchPackageLimits.maximumStructuredDataBytes else {
+                throw PatchPackageError.applyFailed
+            }
             let current = try PropertyListSerialization.propertyList(
                 from: currentData, options: [], format: nil
             )
@@ -726,6 +733,8 @@ enum PatchOperationProcessor {
             guard current is [String: Any], patch is [String: Any] else {
                 throw PatchPackageError.applyFailed
             }
+            try validateStructuredValue(current)
+            try validateStructuredValue(patch)
             try settings?.validate()
             let merged = try merge(current: current, patch: patch, settings: settings)
             guard PropertyListSerialization.propertyList(merged, isValidFor: .binary) else {
@@ -735,10 +744,16 @@ enum PatchOperationProcessor {
                 fromPropertyList: merged, format: .xml, options: 0
             )
         case .mergeJson:
-            guard let currentData else { throw PatchPackageError.applyFailed }
+            guard let currentData,
+                  currentData.count <= PatchPackageLimits.maximumStructuredDataBytes,
+                  replacementData.count <= PatchPackageLimits.maximumStructuredDataBytes else {
+                throw PatchPackageError.applyFailed
+            }
             let current = try JSONSerialization.jsonObject(with: currentData, options: [.fragmentsAllowed])
             let patch = try JSONSerialization.jsonObject(with: replacementData, options: [.fragmentsAllowed])
             guard current is [String: Any], patch is [String: Any] else { throw PatchPackageError.applyFailed }
+            try validateStructuredValue(current)
+            try validateStructuredValue(patch)
             try settings?.validate()
             let merged = try merge(current: current, patch: patch, settings: settings, jsonMode: true)
             return try JSONSerialization.data(
@@ -807,6 +822,55 @@ enum PatchOperationProcessor {
             }
         }
         return result
+    }
+
+    private static func validateStructuredValue(
+        _ value: Any,
+        depth: Int = 0,
+        nodeCount: inout Int
+    ) throws {
+        guard depth <= PatchPackageLimits.maximumStructuredDepth else {
+            throw PatchPackageError.applyFailed
+        }
+        nodeCount += 1
+        guard nodeCount <= PatchPackageLimits.maximumStructuredNodes else {
+            throw PatchPackageError.applyFailed
+        }
+        if let dictionary = value as? [String: Any] {
+            for (key, nested) in dictionary {
+                nodeCount += 1
+                guard key.utf8.count <= 65_536,
+                      nodeCount <= PatchPackageLimits.maximumStructuredNodes else {
+                    throw PatchPackageError.applyFailed
+                }
+                try validateStructuredValue(
+                    nested,
+                    depth: depth + 1,
+                    nodeCount: &nodeCount
+                )
+            }
+        } else if let array = value as? [Any] {
+            for nested in array {
+                try validateStructuredValue(
+                    nested,
+                    depth: depth + 1,
+                    nodeCount: &nodeCount
+                )
+            }
+        } else if let string = value as? String {
+            guard string.utf8.count <= PatchPackageLimits.maximumStructuredDataBytes else {
+                throw PatchPackageError.applyFailed
+            }
+        } else if let data = value as? Data {
+            guard data.count <= PatchPackageLimits.maximumStructuredDataBytes else {
+                throw PatchPackageError.applyFailed
+            }
+        }
+    }
+
+    private static func validateStructuredValue(_ value: Any) throws {
+        var nodeCount = 0
+        try validateStructuredValue(value, depth: 0, nodeCount: &nodeCount)
     }
 
     private static func wholePlaceholderIdentifier(_ value: Any) -> String? {
