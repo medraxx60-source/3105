@@ -448,6 +448,8 @@ struct PatchProject: Codable, Identifiable, Hashable {
         case updatedAt
         case bundleIdentifiers
         case appGroups
+        case appGroupIdentifiers
+        case systemAppGroupIdentifiers
         case directories
         case rules
         case settings
@@ -465,7 +467,13 @@ struct PatchProject: Codable, Identifiable, Hashable {
             [String].self,
             forKey: .bundleIdentifiers
         ) ?? []
-        appGroups = try container.decodeIfPresent([String].self, forKey: .appGroups) ?? []
+        let declaredAppGroups = try container.decodeIfPresent([String].self, forKey: .appGroups)
+            ?? container.decodeIfPresent([String].self, forKey: .appGroupIdentifiers)
+            ?? []
+        let declaredSystemAppGroups = try container.decodeIfPresent(
+            [String].self, forKey: .systemAppGroupIdentifiers
+        ) ?? []
+        appGroups = Array(NSOrderedSet(array: declaredAppGroups + declaredSystemAppGroups)) as? [String] ?? []
         let decodedDirectories = try container.decodeIfPresent(
             [PatchDirectory].self,
             forKey: .directories
@@ -489,7 +497,19 @@ struct PatchProject: Codable, Identifiable, Hashable {
             }
             return normalized
         }
-        settings = try container.decodeIfPresent(PatchSettings.self, forKey: .settings)
+        if container.contains(.settings) {
+            if let decoded = try? container.decode(PatchSettings.self, forKey: .settings) {
+                settings = decoded
+            } else if let emptyFields = try? container.decode([PatchSettingField].self, forKey: .settings),
+                      emptyFields.isEmpty {
+                // Some schema 9 manifests encode an empty settings catalog as [].
+                settings = nil
+            } else {
+                throw PatchPackageError.invalidProject
+            }
+        } else {
+            settings = nil
+        }
     }
 
     func encode(to encoder: Encoder) throws {
