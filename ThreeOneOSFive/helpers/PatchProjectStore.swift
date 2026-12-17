@@ -338,7 +338,9 @@ final class PatchProjectStore: ObservableObject {
                             deviceToken: deviceToken,
                             packageID: packageID.uuidString
                         )
-                        guard let delivered = response.packages.first,
+                        guard response.packages.count == 1,
+                              let delivered = response.packages.first,
+                              delivered.package_id.caseInsensitiveCompare(packageID.uuidString) == .orderedSame,
                               let packageDataValue = delivered.package_data_base64,
                               let contentKeyValue = delivered.content_key_base64,
                               let packageData = Data(base64Encoded: packageDataValue),
@@ -355,6 +357,11 @@ final class PatchProjectStore: ObservableObject {
                             .map { String(format: "%02x", $0) }
                             .joined()
                         guard summary.packageID == packageID,
+                              (listed.schema_version == nil || listed.schema_version == summary.schemaVersion),
+                              (delivered.schema_version == nil || delivered.schema_version == summary.schemaVersion),
+                              (delivered.content_sha256 == nil ||
+                               delivered.content_sha256?.caseInsensitiveCompare(listed.content_sha256 ?? "") == .orderedSame),
+                              (delivered.file_size == nil || delivered.file_size == listed.file_size),
                               fingerprint == listed.key_fingerprint.lowercased(),
                               fingerprint == delivered.key_fingerprint.lowercased(),
                               contentKey.count == 32 else {
@@ -928,7 +935,9 @@ final class PatchProjectStore: ObservableObject {
                 let response = try await LicensedPackageDeliveryClient.fetch(
                     licenseID: licenseID, deviceToken: deviceToken, packageID: packageID.uuidString
                 )
-                guard let delivered = response.packages.first,
+                guard response.packages.count == 1,
+                      let delivered = response.packages.first,
+                      delivered.package_id.caseInsensitiveCompare(packageID.uuidString) == .orderedSame,
                       let packageDataValue = delivered.package_data_base64,
                       let contentKeyValue = delivered.content_key_base64,
                       let packageData = Data(base64Encoded: packageDataValue),
@@ -943,6 +952,7 @@ final class PatchProjectStore: ObservableObject {
                 let summary = try PatchPackageCodec.inspect(packageData)
                 let fingerprint = summary.keyFingerprint.map { String(format: "%02x", $0) }.joined()
                 guard summary.packageID == packageID,
+                      (delivered.schema_version == nil || delivered.schema_version == summary.schemaVersion),
                       fingerprint == delivered.key_fingerprint.lowercased(),
                       contentKey.count == 32 else {
                     throw PatchPackageError.invalidPasswordOrCorruptedPackage
