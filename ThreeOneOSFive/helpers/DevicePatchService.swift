@@ -76,7 +76,7 @@ enum DevicePatchService {
                 guard !prefix.isEmpty else { continue }
                 let matches = current.keys.filter {
                     let suffix = $0.dropFirst(prefix.count)
-                    return $0.hasPrefix(prefix) && !suffix.isEmpty && !suffix.contains("/")
+                    return $0.hasPrefix(prefix) && !suffix.contains("/")
                 }
                 guard matches.count == 1, let matchedKey = matches.first,
                       let placeholder = patchValue as? String,
