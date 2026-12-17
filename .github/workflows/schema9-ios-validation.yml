@@ -1,13 +1,6 @@
 name: FireSiX schema 9 iOS validation
 
 on:
-  push:
-    branches:
-      - feat/firesix-3105-schema9
-    paths:
-      - "ThreeOneOSFive/**"
-      - "ThreeOneOSFive.xcodeproj/**"
-      - ".github/workflows/schema9-ios-validation.yml"
   workflow_dispatch:
 
 permissions:
