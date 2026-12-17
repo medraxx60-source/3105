@@ -210,7 +210,8 @@ enum PatchTransaction {
             let appliedData = try PatchOperationProcessor.makeAppliedData(
                 operation: rule.operation,
                 currentData: currentData,
-                replacementData: rule.replacementData
+                replacementData: rule.replacementData,
+                settings: project.settings
             )
             resolvedRules.append(ResolvedRule(
                 rule: rule,
@@ -474,7 +475,7 @@ enum PatchTransaction {
                     return .file(source)
                 }
                 guard let rule = fallbackRules[item.record.ruleID],
-                      rule.bundleID == item.record.bundleID,
+                      containerToken(bundleID: rule.bundleID, kind: rule.containerKind) == item.record.bundleID,
                       rule.relativePath == item.record.relativePath else {
                     throw PatchPackageError.resetFailed
                 }
@@ -491,7 +492,8 @@ enum PatchTransaction {
                     fallbackData = try PatchOperationProcessor.makeAppliedData(
                         operation: rule.operation,
                         currentData: originalData,
-                        replacementData: rule.replacementData
+                        replacementData: rule.replacementData,
+                        settings: fallbackProject?.settings
                     )
                 }
                 guard digest(fallbackData) == item.record.replacementDigest else {
