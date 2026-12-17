@@ -648,7 +648,8 @@ enum PatchOperationProcessor {
         var result = currentDictionary
         var overwrite = false
         for (key, value) in patchDictionary where key == "%3105_Overwrite%" {
-            overwrite = (value as? Bool) == true
+            guard let flag = value as? Bool else { throw PatchPackageError.applyFailed }
+            overwrite = flag
         }
         if overwrite { result.removeAll(keepingCapacity: true) }
 
@@ -725,10 +726,26 @@ enum PatchOperationProcessor {
         for match in matches.reversed() {
             guard let fullRange = Range(match.range, in: output),
                   let idRange = Range(match.range(at: 1), in: output),
-                  let field = fields[String(output[idRange])],
-                  field.type == "string",
-                  case .string(let replacement)? = field.defaultValue else {
+                  let field = fields[String(output[idRange])] else {
                 throw PatchPackageError.applyFailed
+            }
+            let resolved = try field.resolvedDefault()
+            let replacement: String
+            if let value = resolved as? String {
+                replacement = value
+            } else if let value = resolved as? Data {
+                if field.encoding == "utf8" {
+                    guard let text = String(data: value, encoding: .utf8) else { throw PatchPackageError.applyFailed }
+                    replacement = text
+                } else {
+                    replacement = value.base64EncodedString()
+                }
+            } else if let value = resolved as? Date {
+                replacement = ISO8601DateFormatter().string(from: value)
+            } else if let value = resolved as? NSNumber {
+                replacement = value.stringValue
+            } else {
+                replacement = String(describing: resolved)
             }
             output.replaceSubrange(fullRange, with: replacement)
         }
