@@ -6,6 +6,7 @@ import Security
 enum PatchPackageCodec {
     private static let magic = Data("3105PATCH\0".utf8)
     static let latestSchemaVersion = 3
+    static let maximumReadableSchemaVersion = 9
     private static let minimumSchemaVersion = 1
 
     private struct Envelope: Codable {
@@ -72,7 +73,14 @@ enum PatchPackageCodec {
         kdfIterations: Int
     ) throws -> EncodedPatchPackage {
         try validate(project)
-        guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion) else {
+        try project.settings?.validate()
+        guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion),
+              project.appGroups.isEmpty,
+              project.settings?.fields.isEmpty ?? true,
+              project.directories.allSatisfy({ $0.containerKind == .app }),
+              project.rules.allSatisfy({ $0.operation == .replace && $0.containerKind == .app }) else {
+            // The legacy writer must never emit schema 1–3 packages containing
+            // schema 9-only operations or App Group targets.
             throw PatchPackageError.unsupportedVersion
         }
         let contentKey = try randomData(count: 32)
@@ -206,8 +214,13 @@ enum PatchPackageCodec {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
         try validate(project)
+        try project.settings?.validate()
         let schemaVersion = requestedSchemaVersion ?? oldEnvelope.schemaVersion
-        guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion) else {
+        guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion),
+              project.appGroups.isEmpty,
+              project.settings?.fields.isEmpty ?? true,
+              project.directories.allSatisfy({ $0.containerKind == .app }),
+              project.rules.allSatisfy({ $0.operation == .replace && $0.containerKind == .app }) else {
             throw PatchPackageError.unsupportedVersion
         }
         guard !project.isPrivate || oldEnvelope.isPasswordProtected else {
@@ -291,12 +304,16 @@ enum PatchPackageCodec {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
         try validate(payload.project)
+        try payload.project.settings?.validate()
         guard payload.replacementDigests.count == payload.project.rules.count else {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
         for rule in payload.project.rules {
             let actual = Data(SHA256.hash(data: rule.replacementData))
-            guard payload.replacementDigests[rule.id.uuidString] == actual else {
+            let expected = payload.replacementDigests.first {
+                $0.key.caseInsensitiveCompare(rule.id.uuidString) == .orderedSame
+            }?.value
+            guard expected == actual else {
                 throw PatchPackageError.invalidPasswordOrCorruptedPackage
             }
         }
@@ -304,6 +321,11 @@ enum PatchPackageCodec {
     }
 
     static func validate(_ project: PatchProject) throws {
+        // System App Group containers have a distinct identity and resolver.
+        // Do not silently route them through the ordinary App Group resolver.
+        guard project.systemAppGroupIdentifiers.isEmpty else {
+            throw PatchPackageError.unsupportedVersion
+        }
         let name = project.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let author = project.author.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty,
@@ -322,6 +344,14 @@ enum PatchPackageCodec {
                 throw PatchPackageError.invalidProject
             }
         }
+        var appGroups = Set<String>()
+        for groupID in project.appGroups {
+            let canonical = try PatchPathValidator.canonicalBundleIdentifier(groupID)
+            guard canonical == groupID, groupID.hasPrefix("group."),
+                  appGroups.insert(groupID).inserted else {
+                throw PatchPackageError.invalidProject
+            }
+        }
         var targets = Set<String>()
         var ruleIDs = Set<UUID>()
         var directoryIDs = Set<UUID>()
@@ -334,10 +364,14 @@ enum PatchPackageCodec {
                   directoryIDs.insert(directory.id).inserted else {
                 throw PatchPackageError.invalidProject
             }
-            if !bundles.isEmpty, !bundles.contains(bundleID) {
+            if directory.containerKind == .appGroup &&
+                (!bundleID.hasPrefix("group.") || (!appGroups.isEmpty && !appGroups.contains(bundleID))) {
                 throw PatchPackageError.invalidProject
             }
-            guard directoryTargets.insert(bundleID + "\0" + relativePath).inserted else {
+            if !bundles.isEmpty, !bundles.contains(bundleID), directory.containerKind != .appGroup {
+                throw PatchPackageError.invalidProject
+            }
+            guard directoryTargets.insert(directory.containerKind.rawValue + "\0" + bundleID + "\0" + relativePath).inserted else {
                 throw PatchPackageError.duplicateTarget
             }
         }
@@ -355,10 +389,14 @@ enum PatchPackageCodec {
             else {
                 throw PatchPackageError.invalidProject
             }
-            if !bundles.isEmpty, !bundles.contains(bundleID) {
+            if rule.containerKind == .appGroup &&
+                (!bundleID.hasPrefix("group.") || (!appGroups.isEmpty && !appGroups.contains(bundleID))) {
                 throw PatchPackageError.invalidProject
             }
-            let targetKey = bundleID + "\0" + relativePath
+            if !bundles.isEmpty, !bundles.contains(bundleID), rule.containerKind != .appGroup {
+                throw PatchPackageError.invalidProject
+            }
+            let targetKey = rule.containerKind.rawValue + "\0" + bundleID + "\0" + relativePath
             guard targets.insert(targetKey).inserted,
                   !directoryTargets.contains(targetKey) else {
                 throw PatchPackageError.duplicateTarget
@@ -379,7 +417,7 @@ enum PatchPackageCodec {
         } catch {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
-        guard (minimumSchemaVersion...latestSchemaVersion).contains(envelope.schemaVersion) else {
+        guard (minimumSchemaVersion...maximumReadableSchemaVersion).contains(envelope.schemaVersion) else {
             throw PatchPackageError.unsupportedVersion
         }
         guard envelope.keyFingerprint.count == 32,
@@ -389,7 +427,7 @@ enum PatchPackageCodec {
         }
         if envelope.isPasswordProtected {
             guard envelope.publicContentKey == nil,
-                  (minimumSchemaVersion...latestSchemaVersion).contains(
+                  (minimumSchemaVersion...maximumReadableSchemaVersion).contains(
                     envelope.keyAADVersion ?? envelope.schemaVersion
                   ),
                   envelope.kdfSalt?.count == 16,

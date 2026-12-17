@@ -177,12 +177,12 @@ export function decodePatchEnvelope(file: Uint8Array): PatchEnvelope {
   const publicContentKey = p.publicContentKey == null ? undefined : needBytes("publicContentKey");
   const keyFingerprint = needBytes("keyFingerprint");
   const encryptedPayload = needBytes("encryptedPayload");
-  if (schemaVersion < 1 || schemaVersion > 3 || keyFingerprint.length !== 32 || encryptedPayload.length < 28) {
+  if (schemaVersion < 1 || schemaVersion > 9 || keyFingerprint.length !== 32 || encryptedPayload.length < 28) {
     throw new Error("invalid_envelope");
   }
   if (protectedFlag) {
     if (publicContentKey !== undefined || (keyAADVersion ?? schemaVersion) < 1 ||
-        (keyAADVersion ?? schemaVersion) > 3 || kdfSalt?.length !== 16 ||
+        (keyAADVersion ?? schemaVersion) > 9 || kdfSalt?.length !== 16 ||
         !kdfIterations || kdfIterations < 100000 || kdfIterations > 1000000 ||
         !wrappedContentKey || wrappedContentKey.length < 28) throw new Error("invalid_protected_envelope");
   } else if (kdfSalt !== undefined || kdfIterations !== undefined ||

@@ -114,6 +114,46 @@ enum ContainerStore {
         return nil
     }
 
+    static let sharedAppGroupRoot = "/var/mobile/Containers/Shared/AppGroup"
+
+    /// Resolve a shared App Group container by its MCM metadata identifier.
+    /// This deliberately avoids guessing a UUID from the group identifier.
+    static func resolveAppGroupContainerPath(groupIdentifier: String) -> String? {
+        guard groupIdentifier.hasPrefix("group."),
+              (try? PatchPathValidator.canonicalBundleIdentifier(groupIdentifier)) == groupIdentifier else {
+            return nil
+        }
+        for directory in enumerateDirectories(path: sharedAppGroupRoot) {
+            guard UUID(uuidString: (directory as NSString).lastPathComponent) != nil,
+                  let values = try? URL(fileURLWithPath: directory, isDirectory: true)
+                    .resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  values.isDirectory == true,
+                  values.isSymbolicLink != true,
+                  readContainerMetadata(containerPath: directory)?.bundleID == groupIdentifier else {
+                continue
+            }
+            let canonical = PatchPathValidator.canonicalFileURL(
+                URL(fileURLWithPath: directory, isDirectory: true)
+            ).path
+            guard isAppGroupContainerPath(canonical) else { continue }
+            log("patch: App Group metadata resolved \(groupIdentifier)")
+            return canonical
+        }
+        log("patch: App Group metadata could not resolve \(groupIdentifier)")
+        return nil
+    }
+
+    static func isAppGroupContainerPath(_ path: String) -> Bool {
+        let root = PatchPathValidator.canonicalFileURL(
+            URL(fileURLWithPath: sharedAppGroupRoot, isDirectory: true)
+        ).path
+        let canonical = PatchPathValidator.canonicalFileURL(
+            URL(fileURLWithPath: path, isDirectory: true)
+        ).path
+        guard canonical.hasPrefix(root + "/") else { return false }
+        return UUID(uuidString: (canonical as NSString).lastPathComponent) != nil
+    }
+
     static func resolveAppContainerPathByMetadataScan(bundleID: String) -> String? {
         // iOS < 26: kernel R/W is enough, no need to require full sandbox escape
         if KernelExploit.requiresSandboxEscape, !KernelExploit.hasSandboxAccess() {
