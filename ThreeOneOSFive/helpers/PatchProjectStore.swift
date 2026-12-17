@@ -1227,7 +1227,7 @@ enum PatchSettingsStore {
 
     static func load(for projectID: UUID) -> PatchSettingsState {
         guard let data = UserDefaults.standard.data(forKey: storageKey(for: projectID)),
-              let state = try? JSONDecoder().decode(PatchSettingsState.self, from: data) else {
+              let state = try? PropertyListDecoder().decode(PatchSettingsState.self, from: data) else {
             return PatchSettingsState(values: [:], removedFields: [])
         }
         return state
@@ -1242,7 +1242,9 @@ enum PatchSettingsStore {
             values: values,
             removedFields: removedFields.sorted()
         )
-        guard let data = try? JSONEncoder().encode(state) else { return }
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        guard let data = try? encoder.encode(state) else { return }
         UserDefaults.standard.set(data, forKey: storageKey(for: projectID))
     }
 
