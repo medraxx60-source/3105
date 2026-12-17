@@ -315,9 +315,20 @@ struct PatchRule: Codable, Identifiable, Hashable {
         } else {
             replacementData = try values.decode(Data.self, forKey: .bytes)
         }
-        operation = try values.decodeIfPresent(
+        if let declaredOperation = try values.decodeIfPresent(
             PatchRuleOperation.self, forKey: .operation
-        ) ?? .replace
+        ) {
+            operation = declaredOperation
+        } else if replacementFilename.hasPrefix("%3105_Overwrite%") {
+            switch (relativePath as NSString).pathExtension.lowercased() {
+            case "plist": operation = .mergePlist
+            case "json": operation = .mergeJson
+            default: operation = .replace
+            }
+            replacementFilename = String(replacementFilename.dropFirst("%3105_Overwrite%".count))
+        } else {
+            operation = .replace
+        }
         containerKind = try values.decodeIfPresent(
             PatchContainerKind.self, forKey: .containerKind
         ) ?? .app
