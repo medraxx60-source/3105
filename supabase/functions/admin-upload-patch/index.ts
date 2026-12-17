@@ -145,20 +145,34 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
   for (const rule of project.rules) {
     if (!isRecord(rule) || !validUUID(rule.id) ||
         !validBundleID(rule.bundleID) || !validRelativePath(rule.relativePath) ||
-        typeof rule.replacementFilename !== "string" || !rule.replacementFilename ||
-        new TextEncoder().encode(rule.replacementFilename).length > 255 ||
-        rule.replacementFilename.includes("/") || rule.replacementFilename.includes("\\") ||
-        /[\u0000-\u001f\u007f-\u009f]/.test(rule.replacementFilename) ||
-        !(rule.replacementData instanceof Uint8Array) || ruleIDs.has(rule.id.toUpperCase())) {
+        ruleIDs.has(rule.id.toUpperCase())) {
       throw new Error("invalid_project_rule");
     }
-    if (bundles.size && !bundles.has(rule.bundleID)) throw new Error("rule_bundle_mismatch");
-    const target = rule.bundleID + "\0" + rule.relativePath;
+    // Legacy schemas use replacementData; schema 9 stores these bytes as bytes.
+    const replacementData = rule.replacementData ?? rule.bytes;
+    const replacementFilename = rule.replacementFilename ??
+      rule.relativePath.split("/").at(-1);
+    const operation = rule.operation ?? "replace";
+    const containerKind = rule.containerKind ?? "app";
+    if (!(replacementData instanceof Uint8Array) ||
+        typeof replacementFilename !== "string" || !replacementFilename ||
+        new TextEncoder().encode(replacementFilename).length > 255 ||
+        replacementFilename.includes("/") || replacementFilename.includes("\\") ||
+        /[\\u0000-\\u001f\\u007f-\\u009f]/.test(replacementFilename) ||
+        !["replace", "mergePlist", "mergeJson"].includes(String(operation)) ||
+        !["app", "application", "appGroup", "app_group"].includes(String(containerKind))) {
+      throw new Error("invalid_project_rule");
+    }
+    if (bundles.size && !bundles.has(rule.bundleID) &&
+        containerKind !== "appGroup" && containerKind !== "app_group") {
+      throw new Error("rule_bundle_mismatch");
+    }
+    const target = String(containerKind) + "\0" + rule.bundleID + "\0" + rule.relativePath;
     if (targets.has(target) || directoryTargets.has(target)) throw new Error("duplicate_rule_target");
     ruleIDs.add(rule.id.toUpperCase());
     targets.add(target);
-    const digest = digests[rule.id.toUpperCase()];
-    if (!(digest instanceof Uint8Array) || !equalBytes(await sha256(rule.replacementData), digest)) {
+    const digest = digests[rule.id.toUpperCase()] ?? digests[rule.id];
+    if (!(digest instanceof Uint8Array) || !equalBytes(await sha256(replacementData), digest)) {
       throw new Error("replacement_digest_mismatch");
     }
   }
@@ -174,8 +188,10 @@ async function validateDecryptedPayload(plaintext: Uint8Array, packageID: string
     bundleIdentifierCount: allBundles.size,
     directoryCount: directories.length,
     ruleCount: project.rules.length,
-    replacementBytes: project.rules.reduce((total: number, rule: Record<string, unknown>) =>
-      total + (rule.replacementData as Uint8Array).byteLength, 0),
+    replacementBytes: project.rules.reduce((total: number, rule: Record<string, unknown>) => {
+      const data = (rule.replacementData ?? rule.bytes) as Uint8Array;
+      return total + data.byteLength;
+    }, 0),
     integrity: "verified",
   };
 }
