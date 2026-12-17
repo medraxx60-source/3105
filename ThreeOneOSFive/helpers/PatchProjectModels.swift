@@ -108,7 +108,11 @@ struct PatchSettingField: Codable, Hashable, Identifiable {
     }
 
     func resolvedDefault() throws -> Any {
-        guard let defaultValue else { throw PatchPackageError.applyFailed }
+        try resolvedValue(defaultValue)
+    }
+
+    func resolvedValue(_ selectedValue: PatchSettingValue?) throws -> Any {
+        guard let defaultValue = selectedValue ?? self.defaultValue else { throw PatchPackageError.applyFailed }
         if type == "data" {
             switch defaultValue {
             case .data(let data): return data
@@ -136,9 +140,44 @@ struct PatchSettingField: Codable, Hashable, Identifiable {
 struct PatchSettings: Codable, Hashable {
     let schemaVersion: Int
     let fields: [PatchSettingField]
+    // Runtime values are stored locally per package and are deliberately
+    // excluded from the encrypted package manifest.
+    var values: [String: PatchSettingValue] = [:]
+    var removedFields: Set<String> = []
+
+    private enum CodingKeys: String, CodingKey { case schemaVersion, fields }
+
+    init(schemaVersion: Int, fields: [PatchSettingField]) {
+        self.schemaVersion = schemaVersion
+        self.fields = fields
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
+        fields = try values.decode([PatchSettingField].self, forKey: .fields)
+        self.values = [:]
+        removedFields = []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(schemaVersion, forKey: .schemaVersion)
+        try values.encode(fields, forKey: .fields)
+    }
 
     var fieldsByID: [String: PatchSettingField] {
         Dictionary(fields.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func resolvedValue(for field: PatchSettingField) throws -> Any {
+        try field.resolvedValue(values[field.id])
+    }
+
+    func shouldRemove(_ fieldID: String) -> Bool {
+        guard removedFields.contains(fieldID),
+              fieldsByID[fieldID]?.canRemove == true else { return false }
+        return true
     }
 
     func validate() throws {
@@ -156,6 +195,10 @@ struct PatchSettings: Codable, Hashable {
                 throw PatchPackageError.invalidProject
             }
             if field.defaultValue != nil { _ = try field.resolvedDefault() }
+        }
+        guard values.keys.allSatisfy({ ids.contains($0) }),
+              removedFields.allSatisfy({ fieldsByID[$0]?.canRemove == true }) else {
+            throw PatchPackageError.invalidProject
         }
     }
 }
@@ -723,7 +766,8 @@ enum PatchOperationProcessor {
            string.count > 4, !string.dropFirst(2).dropLast(2).contains("{{") {
             let identifier = String(string.dropFirst(2).dropLast(2))
             guard let field = fields[identifier] else { throw PatchPackageError.applyFailed }
-            let resolved = try field.resolvedDefault()
+            if settings.shouldRemove(identifier) { throw PatchPackageError.applyFailed }
+            let resolved = try settings.resolvedValue(for: field)
             if jsonMode {
                 if let data = resolved as? Data {
                     if field.encoding == "utf8" {
@@ -748,7 +792,8 @@ enum PatchOperationProcessor {
                   let field = fields[String(output[idRange])] else {
                 throw PatchPackageError.applyFailed
             }
-            let resolved = try field.resolvedDefault()
+            if settings.shouldRemove(String(output[idRange])) { throw PatchPackageError.applyFailed }
+            let resolved = try settings.resolvedValue(for: field)
             let replacement: String
             switch field.type {
             case "string":
