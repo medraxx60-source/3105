@@ -609,6 +609,9 @@ enum PatchOperationProcessor {
             let patch = try PropertyListSerialization.propertyList(
                 from: replacementData, options: [], format: nil
             )
+            guard current is [String: Any], patch is [String: Any] else {
+                throw PatchPackageError.applyFailed
+            }
             try settings?.validate()
             let merged = try merge(current: current, patch: patch, settings: settings)
             guard PropertyListSerialization.propertyList(merged, isValidFor: .binary) else {
@@ -654,8 +657,9 @@ enum PatchOperationProcessor {
                 let value = try resolve(value: rawValue, settings: settings)
                 if let string = value as? String, string == "%3105_Remove%" {
                     result.removeValue(forKey: matchedKey)
-                } else if let currentValue = result[matchedKey] {
-                    result[matchedKey] = try merge(current: currentValue, patch: value, settings: settings)
+                } else if let patchDictionary = value as? [String: Any] {
+                    let currentValue = result[matchedKey] as? [String: Any] ?? [:]
+                    result[matchedKey] = try merge(current: currentValue, patch: patchDictionary, settings: settings)
                 } else {
                     result[matchedKey] = value
                 }
@@ -667,7 +671,10 @@ enum PatchOperationProcessor {
                 continue
             }
             let value = try resolve(value: rawValue, settings: settings)
-            if let currentValue = result[key] {
+            if let patchDictionary = value as? [String: Any] {
+                let currentValue = result[key] as? [String: Any] ?? [:]
+                result[key] = try merge(current: currentValue, patch: patchDictionary, settings: settings)
+            } else if let currentValue = result[key] {
                 result[key] = try merge(current: currentValue, patch: value, settings: settings)
             } else {
                 result[key] = value
