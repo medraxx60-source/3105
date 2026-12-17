@@ -73,7 +73,10 @@ enum PatchPackageCodec {
         kdfIterations: Int
     ) throws -> EncodedPatchPackage {
         try validate(project)
-        guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion) else {
+        guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion),
+              project.rules.allSatisfy({ $0.operation == .replace && $0.containerKind == .app }) else {
+            // The legacy writer must never emit schema 1–3 packages containing
+            // schema 9-only operations or App Group targets.
             throw PatchPackageError.unsupportedVersion
         }
         let contentKey = try randomData(count: 32)
@@ -208,7 +211,8 @@ enum PatchPackageCodec {
         }
         try validate(project)
         let schemaVersion = requestedSchemaVersion ?? oldEnvelope.schemaVersion
-        guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion) else {
+        guard (minimumSchemaVersion...latestSchemaVersion).contains(schemaVersion),
+              project.rules.allSatisfy({ $0.operation == .replace && $0.containerKind == .app }) else {
             throw PatchPackageError.unsupportedVersion
         }
         guard !project.isPrivate || oldEnvelope.isPasswordProtected else {
