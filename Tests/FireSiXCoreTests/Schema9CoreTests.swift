@@ -188,6 +188,10 @@ final class PatchTransactionSafetyTests: XCTestCase {
         let roots = try temporaryRoots()
         defer { try? FileManager.default.removeItem(at: roots.base) }
         let patchesRoot = roots.base.appendingPathComponent("Patches", isDirectory: true)
+        let settings = try JSONDecoder().decode(
+            PatchSettings.self,
+            from: Data(#"{"schemaVersion":1,"fields":[{"id":"mode","label":"Mode","type":"string","default":"high","options":[{"label":"High","value":"high"},{"label":"Low","value":"low"}]}]}"#.utf8)
+        )
         let project = PatchProject(
             name: "Workspace containers",
             bundleIdentifiers: ["com.example.game"],
@@ -195,7 +199,8 @@ final class PatchTransactionSafetyTests: XCTestCase {
             rules: [
                 rule("com.example.game", "prefs/app.txt", "app-data"),
                 rule("group.example.shared", "prefs/group.txt", "group-data", kind: .appGroup)
-            ]
+            ],
+            settings: settings
         )
         let workspace = try PatchWorkspaceService.createWorkspace(
             for: project, patchesRoot: patchesRoot
@@ -214,6 +219,8 @@ final class PatchTransactionSafetyTests: XCTestCase {
             baseProject: project, workspaceURL: workspace
         )
         XCTAssertEqual(snapshot.rules.count, 2)
+        XCTAssertEqual(snapshot.settings, settings)
+        XCTAssertEqual(snapshot.settings?.fields.first?.id, "mode")
         XCTAssertEqual(
             snapshot.rules.first(where: { $0.bundleID == "com.example.game" })?.containerKind,
             .app
