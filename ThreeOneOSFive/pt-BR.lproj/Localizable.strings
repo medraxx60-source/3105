@@ -75,12 +75,21 @@
 
 /* FireSiX reminder before applying game patches. */
 "game_reminder.title" = "Antes de aplicar os patches";
-"game_reminder.message" = "Para garantir o funcionamento correto, abra o jogo normalmente antes de aplicar os patches.\n\nAguarde o jogo concluir possíveis atualizações e depois retorne ao FireSiX.\n\nEsse procedimento é especialmente importante após atualizações do jogo.";
 "game_reminder.acknowledge" = "Entendi";
 "game_reminder.open_game" = "Entendi, abrir jogo";
 "game_reminder.open_failed_title" = "Não foi possível abrir o jogo";
 "game_reminder.open_failed" = "O FireSiX não conseguiu abrir o Free Fire automaticamente. Abra o Free Fire manualmente e depois volte ao FireSiX.";
 
+"game_reminder.title" = "Abra o jogo primeiro";
+"game_reminder.intro" = "Antes de aplicar os patches, abra o Free Fire e deixe todas as atualizações terminarem.";
+"game_reminder.step1.title" = "Abra o Free Fire";
+"game_reminder.step1.detail" = "Entre no jogo normalmente.";
+"game_reminder.step2.title" = "Aguarde as atualizações";
+"game_reminder.step2.detail" = "Espere downloads e atualizações serem concluídos.";
+"game_reminder.step3.title" = "Volte ao FireSiX";
+"game_reminder.step3.detail" = "Depois disso, você pode aplicar seus patches.";
+"game_reminder.open_game" = "ABRIR FREE FIRE";
+"game_reminder.later" = "Agora não";
 /* Current device compatibility status in onboarding. */
 "onboarding.compatibility_supported" = "Esta versão do iOS é compatível";
 "onboarding.compatibility_supported_detail" = "Compatibilidade confirmada para iOS %@ (build %@).";
