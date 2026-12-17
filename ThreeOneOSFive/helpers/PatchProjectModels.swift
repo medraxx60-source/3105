@@ -791,6 +791,14 @@ enum PatchOperationProcessor {
                     result.removeValue(forKey: matchedKey)
                     continue
                 }
+                if let identifier = wholePlaceholderIdentifier(rawValue),
+                   let field = settings?.fieldsByID[identifier],
+                   field.type == "data", field.encoding == "utf8" {
+                    guard let currentData = currentDictionary[matchedKey] as? Data,
+                          String(data: currentData, encoding: .utf8) != nil else {
+                        throw PatchPackageError.applyFailed
+                    }
+                }
                 let value = try resolve(value: rawValue, settings: settings, jsonMode: jsonMode)
                 if let string = value as? String, string == "%3105_Remove%" {
                     result.removeValue(forKey: matchedKey)
