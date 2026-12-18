@@ -137,7 +137,7 @@ final class Schema9ProjectDecodeTests: XCTestCase {
     }
 
     func testSchema9NonEmptyUnmappedSettingsCatalogIsRejected() throws {
-        XCTAssertThrowsError(try decodeProject(settings: #"[{"id":"legacy-setting"}]"#)) { error in
+        XCTAssertThrowsError(try decodeProject(settings: #"["legacy-setting"]"#)) { error in
             guard case PatchPackageError.unsupportedVersion = error else {
                 return XCTFail("Expected unsupportedVersion, got: \\(error)")
             }
