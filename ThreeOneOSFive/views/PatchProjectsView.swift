@@ -20,7 +20,11 @@ struct PatchProjectsView: View {
     @EnvironmentObject private var store: PatchProjectStore
     @EnvironmentObject private var licenseManager: LicenseManager
     @EnvironmentObject private var bannerStore: FireSiXBannerStore
+    @AppStorage("firesix.lastGamePreparationAt") private var lastGamePreparationAt: Double = 0
+    @AppStorage("firesix.pendingGamePreparation") private var pendingGamePreparation = false
+    @AppStorage("firesix.didLeaveForGamePreparation") private var didLeaveForGamePreparation = false
     @AppStorage(FeatureVisibility.cleanerStorageKey) private var cleanerEnabled = true
+    @State private var showGamePreparationRequired = false
     @State private var showCreate = false
     @State private var showImporter = false
     @State private var showWallpaperImporter = false
@@ -308,6 +312,16 @@ struct PatchProjectsView: View {
                     }
                 }
             }
+            .alert("Antes de aplicar os patches", isPresented: $showGamePreparationRequired) {
+                Button("ABRIR FREE FIRE") {
+                    pendingGamePreparation = false
+                    didLeaveForGamePreparation = false
+                    openFreeFireForPreparation(using: ["freefire://", "freefireth://"], at: 0)
+                }
+                Button("Agora não", role: .cancel) {}
+            } message: {
+                Text("Abra o Free Fire e aguarde as atualizações. Ao voltar ao FireSiX, a preparação será registrada automaticamente.")
+            }
             .alert(item: $store.alert) { alert in
                 Alert(
                     title: Text(language.text(alert.titleKey)),
@@ -540,6 +554,24 @@ struct PatchProjectsView: View {
         .padding(.vertical, 4)
     }
 
+    private var gamePreparationIsDue: Bool {
+        let lastPreparation = lastGamePreparationAt > 0
+            ? Date(timeIntervalSince1970: lastGamePreparationAt)
+            : nil
+        return GamePreparationSchedule.isDue(lastPreparationAt: lastPreparation)
+    }
+
+    private func openFreeFireForPreparation(using schemes: [String], at index: Int) {
+        guard index < schemes.count, let url = URL(string: schemes[index]) else { return }
+        UIApplication.shared.open(url, options: [:]) { success in
+            if success {
+                pendingGamePreparation = true
+            } else {
+                openFreeFireForPreparation(using: schemes, at: index + 1)
+            }
+        }
+    }
+
     private func applyPendingPackageToggle() {
         guard let operation = pendingPackageToggle,
               let item = store.items.first(where: { $0.id == operation.packageID }) else { return }
@@ -676,6 +708,10 @@ struct PatchProjectsView: View {
 
             Button {
                 guard !item.isLocked, !store.isBusy else { return }
+                if !isApplied && gamePreparationIsDue {
+                    showGamePreparationRequired = true
+                    return
+                }
                 pendingPackageToggle = PendingPackageToggle(
                     packageID: item.id,
                     shouldApply: !isApplied
