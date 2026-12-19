@@ -46,7 +46,7 @@ struct ThreeOneOSFiveApp: App {
 
     private func openGameAfterReminder() {
         showGameReminder = false
-        pendingGamePreparation = false
+        pendingGamePreparation = true
         didLeaveForGamePreparation = false
         openFreeFire(using: ["freefire://", "freefireth://"], at: 0)
     }
@@ -62,7 +62,6 @@ struct ThreeOneOSFiveApp: App {
 
         UIApplication.shared.open(gameURL, options: [:]) { success in
             if success {
-                pendingGamePreparation = true
                 log("game: iOS accepted Free Fire launch request; waiting for return")
             } else {
                 log("game: Free Fire URL scheme failed: \(schemes[index])")
