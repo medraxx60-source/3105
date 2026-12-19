@@ -312,16 +312,6 @@ struct PatchProjectsView: View {
                     }
                 }
             }
-            .alert("Antes de aplicar os patches", isPresented: $showGamePreparationRequired) {
-                Button("ABRIR FREE FIRE") {
-                    pendingGamePreparation = true
-                    didLeaveForGamePreparation = false
-                    openFreeFireForPreparation(using: ["freefire://", "freefireth://"], at: 0)
-                }
-                Button("Agora não", role: .cancel) {}
-            } message: {
-                Text("Abra o Free Fire e aguarde as atualizações. Ao voltar ao FireSiX, a preparação será registrada automaticamente.")
-            }
             .alert(item: $store.alert) { alert in
                 Alert(
                     title: Text(language.text(alert.titleKey)),
@@ -744,6 +734,16 @@ struct PatchProjectsView: View {
             .accessibilityLabel(store.displayName(for: item))
             .accessibilityValue(displayedApplied ? "Active" : "Inactive")
             .accessibilityAddTraits(.isButton)
+            .alert("Antes de aplicar os patches", isPresented: $showGamePreparationRequired) {
+                Button("ABRIR FREE FIRE") {
+                    pendingGamePreparation = true
+                    didLeaveForGamePreparation = false
+                    openFreeFireForPreparation(using: ["freefire://", "freefireth://"], at: 0)
+                }
+                Button("Agora não", role: .cancel) {}
+            } message: {
+                Text("Abra o Free Fire e aguarde as atualizações. Ao voltar ao FireSiX, a preparação será registrada automaticamente.")
+            }
         }
         .padding(.vertical, 8)
         .listRowBackground(AppTheme.cardBackground)
