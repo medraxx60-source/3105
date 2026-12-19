@@ -13,8 +13,9 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var licenseManager = LicenseManager()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showOnboarding = OnboardingStore.shouldShow()
-    @AppStorage("firesix.freeFireLaunchAcceptedAt") private var freeFireLaunchAcceptedAt = ""
-    @AppStorage("firesix.lastGameReminderDay") private var lastGameReminderDay = ""
+    @AppStorage("firesix.lastGamePreparationAt") private var lastGamePreparationAt: Double = 0
+    @AppStorage("firesix.pendingGamePreparation") private var pendingGamePreparation = false
+    @AppStorage("firesix.didLeaveForGamePreparation") private var didLeaveForGamePreparation = false
     @State private var showGameReminder = false
     @State private var showGameLaunchError = false
     @State private var showAttribution = false
@@ -28,27 +29,32 @@ struct ThreeOneOSFiveApp: App {
 
     private func presentGameReminderIfDue() {
         guard licenseManager.isLicensed, !showOnboarding, !showGameReminder else { return }
-        guard freeFireLaunchAcceptedAt.isEmpty else { return }
-
-        let today = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-        guard let year = today.year, let month = today.month, let day = today.day else { return }
-        let todayKey = String(format: "%04d-%02d-%02d", year, month, day)
-        guard lastGameReminderDay != todayKey else { return }
-
-        // Record presentation, not dismissal, so foreground changes cannot repeat it today.
-        lastGameReminderDay = todayKey
+        let lastPreparation = lastGamePreparationAt > 0
+            ? Date(timeIntervalSince1970: lastGamePreparationAt)
+            : nil
+        guard GamePreparationSchedule.isDue(lastPreparationAt: lastPreparation) else { return }
         showGameReminder = true
+    }
+
+    private func completeGamePreparationIfReturned() {
+        guard pendingGamePreparation, didLeaveForGamePreparation else { return }
+        lastGamePreparationAt = Date().timeIntervalSince1970
+        pendingGamePreparation = false
+        didLeaveForGamePreparation = false
+        log("game: preparation automatically recorded after returning to FireSiX")
     }
 
     private func openGameAfterReminder() {
         showGameReminder = false
-
-        let gameSchemes = ["freefire://", "freefireth://"]
-        openFreeFire(using: gameSchemes, at: 0)
+        pendingGamePreparation = false
+        didLeaveForGamePreparation = false
+        openFreeFire(using: ["freefire://", "freefireth://"], at: 0)
     }
 
     private func openFreeFire(using schemes: [String], at index: Int) {
         guard index < schemes.count, let gameURL = URL(string: schemes[index]) else {
+            pendingGamePreparation = false
+            didLeaveForGamePreparation = false
             log("game: no Free Fire URL scheme could be opened")
             showGameLaunchError = true
             return
@@ -56,12 +62,8 @@ struct ThreeOneOSFiveApp: App {
 
         UIApplication.shared.open(gameURL, options: [:]) { success in
             if success {
-                if freeFireLaunchAcceptedAt.isEmpty {
-                    freeFireLaunchAcceptedAt = ISO8601DateFormatter().string(from: Date())
-                    log("game: first Free Fire launch request accepted by iOS")
-                } else {
-                    log("game: Free Fire launch request accepted by iOS")
-                }
+                pendingGamePreparation = true
+                log("game: iOS accepted Free Fire launch request; waiting for return")
             } else {
                 log("game: Free Fire URL scheme failed: \(schemes[index])")
                 openFreeFire(using: schemes, at: index + 1)
@@ -152,6 +154,7 @@ struct ThreeOneOSFiveApp: App {
             .onChange(of: scenePhase) { phase in
                 switch phase {
                 case .active:
+                    completeGamePreparationIfReturned()
                     patchStore.startRealtime()
                     bannerStore.startRealtime()
                     bannerStore.refresh()
@@ -160,6 +163,9 @@ struct ThreeOneOSFiveApp: App {
                         presentGameReminderIfDue()
                     }
                 case .inactive, .background:
+                    if phase == .background && pendingGamePreparation {
+                        didLeaveForGamePreparation = true
+                    }
                     patchStore.stopRealtime()
                     bannerStore.stopRealtime()
                 @unknown default:
@@ -170,6 +176,23 @@ struct ThreeOneOSFiveApp: App {
                 await licenseManager.checkOnLaunch()
             }
         }
+    }
+}
+
+enum GamePreparationSchedule {
+    static func isDue(lastPreparationAt: Date?, now: Date = Date()) -> Bool {
+        guard let lastPreparationAt else { return true }
+        let calendar = Calendar.current
+        let resetToday = calendar.date(
+            bySettingHour: 2,
+            minute: 0,
+            second: 0,
+            of: lastPreparationAt
+        ) ?? lastPreparationAt
+        let nextDailyReset = resetToday > lastPreparationAt
+            ? resetToday
+            : (calendar.date(byAdding: .day, value: 1, to: resetToday) ?? resetToday)
+        return now >= nextDailyReset || now.timeIntervalSince(lastPreparationAt) >= 24 * 60 * 60
     }
 }
 
