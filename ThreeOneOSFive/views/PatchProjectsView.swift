@@ -314,7 +314,7 @@ struct PatchProjectsView: View {
             }
             .alert("Antes de aplicar os patches", isPresented: $showGamePreparationRequired) {
                 Button("ABRIR FREE FIRE") {
-                    pendingGamePreparation = false
+                    pendingGamePreparation = true
                     didLeaveForGamePreparation = false
                     openFreeFireForPreparation(using: ["freefire://", "freefireth://"], at: 0)
                 }
@@ -562,11 +562,13 @@ struct PatchProjectsView: View {
     }
 
     private func openFreeFireForPreparation(using schemes: [String], at index: Int) {
-        guard index < schemes.count, let url = URL(string: schemes[index]) else { return }
+        guard index < schemes.count, let url = URL(string: schemes[index]) else {
+            pendingGamePreparation = false
+            didLeaveForGamePreparation = false
+            return
+        }
         UIApplication.shared.open(url, options: [:]) { success in
-            if success {
-                pendingGamePreparation = true
-            } else {
+            if !success {
                 openFreeFireForPreparation(using: schemes, at: index + 1)
             }
         }
