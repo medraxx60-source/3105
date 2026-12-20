@@ -270,21 +270,6 @@ struct OnboardingView: View {
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 26", value: ExploitSupportPolicy.verifiedIOS26Range, color: .green)
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 27", value: ExploitSupportPolicy.verifiedIOS27Range, color: .green)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Compatibilidade adicional reportada")
-                        .font(.subheadline.weight(.semibold))
-                    Text("Estas versões aparecem em projetos de referência, mas ainda não estão habilitadas na política atual do FireSiX.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    versionRow(icon: "info.circle.fill", title: "iOS 26", value: "26.7.3", color: .orange)
-                    versionRow(icon: "info.circle.fill", title: "iOS 27", value: "27.3 beta 1", color: .orange)
-                }
-                .padding(12)
-                .background(
-                    Color(uiColor: .secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                )
             }
 
             Text(language.text("onboarding.versions_footer", AppInfo.osVersion, AppInfo.osBuild))
