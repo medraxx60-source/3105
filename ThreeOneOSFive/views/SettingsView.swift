@@ -91,11 +91,7 @@ struct SettingsView: View {
                     deviceStatusRow(
                         icon: "checkmark.seal.fill",
                         label: language.text("device_status.support"),
-                        value: language.text(
-                            currentDeviceIsSupported
-                                ? "device_status.supported"
-                                : "device_status.unsupported"
-                        ),
+                        value: currentDeviceSupportText,
                         iconColor: currentDeviceIsSupported ? AppTheme.accent : .orange,
                         valueColor: currentDeviceIsSupported ? AppTheme.accent : .orange
                     )
@@ -154,6 +150,17 @@ private var currentDeviceIsSupported: Bool {
             patch: version.patch,
             build: AppInfo.osBuild
         )
+    }
+
+    private var currentDeviceSupportText: String {
+        let version = AppInfo.versionTuple
+        guard currentDeviceIsSupported else {
+            return language.text("device_status.unsupported")
+        }
+        if version.major == 27 {
+            return language.text("device_status.supported") + " • iOS 27"
+        }
+        return language.text("device_status.supported")
     }
 
     private func deviceStatusRow(
