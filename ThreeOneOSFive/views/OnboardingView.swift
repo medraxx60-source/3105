@@ -268,35 +268,17 @@ struct OnboardingView: View {
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 17", value: ExploitSupportPolicy.verifiedIOS17Range, color: .green)
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 18", value: ExploitSupportPolicy.verifiedIOS18Range, color: .green)
                 versionRow(icon: "checkmark.circle.fill", title: "iOS 26", value: ExploitSupportPolicy.verifiedIOS26Range, color: .green)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                        Text("iOS 27.0").font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Text(language.text("onboarding.beta")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    }
-                    ForEach(ExploitSupportPolicy.verifiedIOS27Builds, id: \.build) { v in
-                        let betaLabel = language.text("onboarding.developer_beta", "\(v.beta)")
-                            + (v.publicBeta.map {
-                                " · " + language.text("onboarding.public_beta", "\($0)")
-                            } ?? "")
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 12) {
-                                Text(betaLabel)
-                                Spacer()
-                                Text(v.build)
-                                    .font(.caption.monospaced().weight(.medium))
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(betaLabel)
-                                Text(v.build)
-                                    .font(.caption.monospaced().weight(.medium))
-                            }
-                        }
-                        .font(.caption.weight(.medium))
+                versionRow(icon: "checkmark.circle.fill", title: "iOS 27", value: ExploitSupportPolicy.verifiedIOS27Range, color: .green)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Compatibilidade adicional reportada")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Estas versões aparecem em projetos de referência, mas ainda não estão habilitadas na política atual do FireSiX.")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                        .padding(.leading, 24)
-                    }
+                        .fixedSize(horizontal: false, vertical: true)
+                    versionRow(icon: "info.circle.fill", title: "iOS 26", value: "26.7.3", color: .orange)
+                    versionRow(icon: "info.circle.fill", title: "iOS 27", value: "27.3 beta 1", color: .orange)
                 }
                 .padding(12)
                 .background(
