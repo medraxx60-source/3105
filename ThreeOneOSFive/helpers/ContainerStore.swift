@@ -522,12 +522,26 @@ enum ContainerStore {
         )
     }
 
-    static func grantContainerAccess(_ containerPath: String) -> Int64 {
-        guard shouldUseBadQuery else { return -1 }
+        static func grantContainerAccess(_ containerPath: String) -> Int64 {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        let backend = ExploitSupportPolicy.activeBackend(
+            major: os.majorVersion,
+            minor: os.minorVersion,
+            patch: os.patchVersion
+        )
         let clean = containerPath.hasSuffix("/") ? String(containerPath.dropLast()) : containerPath
         var pathC = clean.utf8CString.map { Int8($0) }
-        return bad_query(&pathC, true, nil, false)
+
+        switch backend {
+        case .badQuery:
+            return bad_query(&pathC, true, nil, false)
+        case .worseQuery:
+            return worse_query(&pathC, true, nil, false)
+        default:
+            return -1
+        }
     }
+
 
     static func containersFromFilesystem() -> [InstalledApp] {
         let grantedDirectories = enumerateDirectoriesWithTraversalGrant(path: appDataRoot)
