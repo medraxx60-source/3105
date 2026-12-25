@@ -685,12 +685,9 @@ struct PatchProjectsView: View {
                 .buttonStyle(.plain)
                 .disabled(store.isBusy)
             } else {
-                Button {
-                    selectedPackageID = item.id
-                } label: {
-                    packageRowContent(item)
-                }
-                .buttonStyle(.plain)
+                // Installed IPA patches are controlled only by the dedicated
+                // activate/deactivate button. The package row must not open details.
+                packageRowContent(item)
             }
 
             let isApplied = DevicePatchService.latestReceipt(projectID: item.id) != nil
